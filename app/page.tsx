@@ -535,8 +535,10 @@ export default function Home() {
             </div>
             {loadError && <p className="gc-vcf bad" role="alert"><IconAlert size={18} /><span>Could not load the synthetic patient. Try again.</span></p>}
           </div>
-          <div className="gc-orbit-stage">
-            <GenomeOrbitLazy medications={orbit?.meds} genes={orbit?.genes} links={orbit?.links} stage={orbitStage} />
+          <div className="gc-orbit-wrap">
+            <div className="gc-orbit-stage">
+              <GenomeOrbitLazy medications={orbit?.meds} genes={orbit?.genes} links={orbit?.links} stage={orbitStage} />
+            </div>
             <ul className="gc-orbit-legend" aria-label="What the picture shows">
               <li><i className="dna" />Your DNA</li>
               <li><i className="pill" />Your medications</li>

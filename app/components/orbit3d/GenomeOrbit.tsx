@@ -174,7 +174,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
     // ---- Dynamic parts: gene markers, capsules, links ----
     const dyn = new THREE.Group();
     scene.add(dyn);
-    type Capsule = { id: string; group: THREE.Group; angle: number; status: string; body: THREE.Mesh };
+    type Capsule = { id: string; group: THREE.Group; angle: number; status: string; body: THREE.Mesh; label: CSS2DObject };
     type GeneMark = { gene: string; node: THREE.Mesh; status: string };
     type Link = { line: THREE.Line; a: () => THREE.Vector3; b: () => THREE.Vector3; status: string; pulse: THREE.Mesh };
     let capsules: Capsule[] = [], geneMarks: GeneMark[] = [], linkObjs: Link[] = [];
@@ -228,7 +228,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
         group.add(label);
         a.userData.med = b.userData.med = m.id;
         dyn.add(group);
-        capsules.push({ id: m.id, group, angle: (i / meds.length) * Math.PI * 2, status: m.status, body: a });
+        capsules.push({ id: m.id, group, angle: (i / meds.length) * Math.PI * 2, status: m.status, body: a, label });
       });
 
       // Links: a line from a capsule to a gene marker, or to another capsule.
@@ -276,7 +276,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
       renderer.setSize(w, h, false);
       labels.setSize(w, h);
       camera.aspect = w / h;
-      camera.position.setLength(w / h < 0.75 ? 31 : w / h < 1.35 ? 23.5 : 19.5);
+      camera.position.setLength(w / h < 0.75 ? 31 : w / h < 1.35 ? 22.5 : 20);
       camera.updateProjectionMatrix();
     };
     const ro = new ResizeObserver(resize);
@@ -303,8 +303,10 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
       capsules.forEach((c, i) => {
         const a = c.angle + time * 0.16;
         const r = ORBIT + (1 - medsIn) * 9;
-        c.group.position.set(Math.cos(a) * r, (i - (capsules.length - 1) / 2) * 1.55 + Math.sin(a * 2 + i) * 0.25, Math.sin(a) * r * 0.55);
+        c.group.position.set(Math.cos(a) * r, (i - (capsules.length - 1) / 2) * 1.4 + 0.5 + Math.sin(a * 2 + i) * 0.2, Math.sin(a) * r * 0.55);
         c.group.scale.setScalar(0.001 + medsIn * 1.45);
+        // Labels sit on the outer side of each capsule, so they never cover the helix.
+        c.label.position.set(Math.cos(a) >= 0 ? 1.75 : -1.75, -0.05, 0);
         c.group.children[0].rotation.y = time * 0.9 + i;
         const ring = c.group.children.find((k) => k.userData.ring);
         if (ring) { ring.lookAt(camera.position); ring.scale.setScalar(1 + (c.status === "review" ? (Math.sin(time * 3.4 + i) + 1) * 0.09 : 0)); }

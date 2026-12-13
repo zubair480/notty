@@ -7,3 +7,4 @@ jobs/
 node_modules/
 traceroot-harbor/
 smolvm/
+personal-agent-bench/

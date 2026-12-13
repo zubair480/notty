@@ -1,0 +1,28 @@
+{
+  "runId": "exp-016-dev-d",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp016",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "variantRowMatch": "stated_variant",
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v3-exp016",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T22:49:41.278Z",
+  "endedAt": "2026-12-13T22:49:48.072Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-exp-016-dev-d",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

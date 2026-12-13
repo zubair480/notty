@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "../config";
-import { recordPhotonInbound, parsePhotonInbound, type PhotonEvent } from "../adapters/photon";
+import { recordPhotonInbound, parsePhotonInbound, sendPhoton, type PhotonEvent } from "../adapters/photon";
 import { handleUserMessage } from "./assistant";
 import { update, id, now } from "../store";
 
@@ -59,48 +59,52 @@ async function pollOnce() {
 }
 
 /**
- * A photo from the phone. Photon's attachment format has not been seen live yet, so this looks for an image
- * link anywhere in the message content, fetches it, and hands it to the buddy. The shape is logged (keys only)
- * so the first real photo shows what needs adjusting.
+ * A photo from the phone. Photon delivers `{ type: "attachment", attachmentId }`; the bytes come from
+ * GET /projects/{id}/attachments/{attachmentId}/content. iPhones send HEIC, which is converted to JPEG here
+ * because the vision model does not read HEIC.
  */
 async function handlePhoto(content: Record<string, unknown>) {
-  const shape = (o: unknown, d = 0): unknown => (o && typeof o === "object" && d < 4 ? (Array.isArray(o) ? [shape(o[0], d + 1)] : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "object" && v ? shape(v, d + 1) : typeof v]))) : typeof o);
-  console.log("[phone] non-text message shape:", JSON.stringify(shape(content)));
-  const strings: string[] = [];
-  const walk = (o: unknown) => { if (typeof o === "string") strings.push(o); else if (o && typeof o === "object") Object.values(o).forEach(walk); };
-  walk(content);
+  const attachmentId = typeof content.attachmentId === "string" ? content.attachmentId : undefined;
   const caption = typeof content.text === "string" ? content.text : typeof content.caption === "string" ? content.caption : "";
-  const link = strings.find((x) => /^data:image\//.test(x)) ?? strings.find((x) => /^https:\/\//.test(x));
   update((db) => void db.messages.push({ id: id("msg"), channel: "photon", direction: "in", text: `[Photo] ${caption}`.trim(), at: now() }));
-  if (!link) return handleUserMessage(caption || "I sent a photo", "photon");
-  let image = link;
-  if (link.startsWith("https://")) {
-    const host = new URL(link).hostname;
-    // Only send the Photon key to Photon's own hosts.
-    const res = await fetch(link, /(^|\.)photon\.codes$/.test(host) ? { headers: { Authorization: `Bearer ${config.photon.apiKey}`, "Photon-Version": "2026-07-01" } } : {});
-    if (!res.ok) throw new Error(`could not fetch the photo: HTTP ${res.status}`);
-    const type = res.headers.get("content-type") ?? "image/jpeg";
-    if (!type.startsWith("image/")) throw new Error(`attachment is ${type}, not an image`);
-    image = `data:${type.split(";")[0]};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+  if (!attachmentId) {
+    console.log("[phone] non-text message without an attachment id; keys:", Object.keys(content).join(","));
+    return sendPhoton("I got something I could not open. Could you send it as a photo, or tell me in words?");
   }
-  await handleUserMessage(caption, "photon", image);
+  const res = await fetch(`https://api.photon.codes/v1/projects/${config.photon.projectId}/attachments/${attachmentId}/content`, {
+    headers: { Authorization: `Bearer ${config.photon.apiKey}`, "Photon-Version": "2026-07-01" },
+  });
+  if (!res.ok) throw new Error(`could not fetch the photo: HTTP ${res.status}`);
+  let type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
+  let bytes = Buffer.from(await res.arrayBuffer());
+  if (!type.startsWith("image/")) return sendPhoton("I can only look at photos for now. Could you send that as a picture, or tell me in words?");
+  if (/heic|heif/.test(type)) {
+    const convert = (await import("heic-convert")).default as (o: { buffer: Buffer; format: "JPEG"; quality: number }) => Promise<ArrayBuffer>;
+    bytes = Buffer.from(await convert({ buffer: bytes, format: "JPEG", quality: 0.8 }));
+    type = "image/jpeg";
+  }
+  if (bytes.length > 12_000_000) return sendPhoton("That photo is too large for me to open. Could you send a smaller one?");
+  await handleUserMessage(caption, "photon", `data:${type};base64,${bytes.toString("base64")}`);
 }
 
-/** Start reading inbound texts. Safe to call on every request: it only ever starts one poller. */
+/** Start reading inbound texts. Safe to call on every request: one timer, which always runs the current code. */
 export function ensurePhonePoller() {
-  const g = globalThis as { __gcPhonePoller?: ReturnType<typeof setInterval> };
+  const g = globalThis as { __gcPhoneTimer?: ReturnType<typeof setInterval>; __gcPhonePoll?: () => Promise<void>; __gcPhoneBusy?: boolean; __gcPhonePoller?: ReturnType<typeof setInterval> };
   if (config.photon.mock || !config.photon.projectId) return;
   phoneStatus.enabled = true;
-  if (g.__gcPhonePoller) return;
-  let busy = false;
-  g.__gcPhonePoller = setInterval(async () => {
-    if (busy) return;
-    busy = true;
+  // After a code reload this points the running timer at the new function.
+  g.__gcPhonePoll = pollOnce;
+  // A timer left over from an older version of this file runs stale code: replace it.
+  if (g.__gcPhonePoller) { clearInterval(g.__gcPhonePoller); g.__gcPhonePoller = undefined; }
+  if (g.__gcPhoneTimer) return;
+  g.__gcPhoneTimer = setInterval(async () => {
+    if (g.__gcPhoneBusy) return;
+    g.__gcPhoneBusy = true;
     try {
-      await pollOnce();
+      await g.__gcPhonePoll?.();
     } catch (e) {
       phoneStatus.lastError = e instanceof Error ? e.message : String(e);
     }
-    busy = false;
+    g.__gcPhoneBusy = false;
   }, 2500);
 }

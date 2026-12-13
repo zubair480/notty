@@ -11,6 +11,9 @@ import { sendPhoton } from "../adapters/photon";
 import { runDispute } from "./dispute";
 import { runFollowup, buildReviewRequest } from "./followup";
 import { retrieveRecords, loadRetrievedRecords } from "./records";
+import { resetKey } from "../sim/store";
+import fs from "node:fs";
+import path from "node:path";
 import { checkMedications, wordingProblems } from "./rules";
 import { loadGenotype } from "./pharmcat";
 import { runGenome } from "./genome-run";
@@ -171,4 +174,45 @@ export async function handleUserMessage(text: string, channel: Channel): Promise
   // Small talk or anything unrecognised: answer briefly, and only show the full menu when it was asked for.
   if (!quick) return say("I am here whenever you need me. You can ask me to check your medications, ask your doctor about anything I flagged, or check your pharmacy bill.", channel);
   return say(HELP, channel);
+}
+
+/** The full walkthrough, started with one button: genome, records, medication check, doctor, bill, in order. */
+export type DemoState = { active: boolean; startedAt: string; stage: "" | "genome" | "records" | "medications" | "doctor" | "bill" | "done" | "stopped" };
+const demoHolder = globalThis as { __gcDemo?: DemoState };
+export const demoState = (): DemoState => (demoHolder.__gcDemo ??= { active: false, startedAt: "", stage: "" });
+
+export function startDemo(): { ok: boolean; reason?: string } {
+  const d = demoState();
+  if (d.active) return { ok: false, reason: "The walkthrough is already running." };
+  if (liveRun() || pendingApproval()) return { ok: false, reason: "The agent is busy. Let it finish first." };
+  // Start from a clean slate so every step visibly happens: records disconnected, no dispute or message on file.
+  fs.rmSync(path.resolve(config.dataDir, "records.json"), { force: true });
+  fs.rmSync(path.resolve(config.dataDir, "sim-messages.json"), { force: true });
+  resetKey();
+  Object.assign(d, { active: true, startedAt: now(), stage: "genome" });
+  const channel: Channel = "console";
+  void (async () => {
+    try {
+      await say("Starting the full walkthrough: your genome, your records, your medications, your doctor, then your pharmacy bill. I will ask before I send or file anything.", channel);
+      await genomeFlow(channel);
+      d.stage = "records";
+      await say("Next, your records. Signing in to your patient portal now.", channel);
+      if (!(await connectRecords())) throw new Error("portal");
+      d.stage = "medications";
+      await checkMedicationsFlow(channel);
+      d.stage = "doctor";
+      await doctorFlow(channel);
+      d.stage = "bill";
+      await billFlow(channel);
+      d.stage = "done";
+      await say("That is everything. Your genome is processed, your records are connected, your doctor has the review request, and your pharmacy bill is sorted.", channel);
+    } catch (e) {
+      d.stage = "stopped";
+      console.error("[demo]", e instanceof Error ? e.message : e);
+      await say("I had to stop the walkthrough part way. Nothing was sent or filed without your yes.", channel).catch(() => {});
+    } finally {
+      d.active = false;
+    }
+  })();
+  return { ok: true };
 }

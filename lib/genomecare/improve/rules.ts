@@ -191,7 +191,25 @@ export function revertsOfKept(history: { proposedChange?: { field: string; from:
   return out;
 }
 
-export function validateProposal(input: { proposal: Proposal; incumbent: Strategy; failedCaseIds: string[]; rejected: PriorChange[]; lexicon: Lexicon; allowedFields?: readonly Field[]; reverts?: PriorChange[] }): Validation {
+const OPTIONAL_VALUES: Record<(typeof OPTIONAL_FIELDS)[number], readonly string[]> = { genomeLookup: GENOME_LOOKUP, safetyCheck: SAFETY_CHECK, variantRowMatch: VARIANT_ROW_MATCH };
+/**
+ * Capabilities (values of the optional fields other than "off") that no experiment has ever measured, kept or
+ * rejected, and that the incumbent does not already use. The loop measures these before it returns to fields
+ * it has already tried: an unmeasured capability is the cheapest information available.
+ */
+export function untestedCapabilities(tested: PriorChange[], incumbent: Strategy, allowedFields: readonly string[] = FIELDS): PriorChange[] {
+  const out: PriorChange[] = [];
+  for (const f of OPTIONAL_FIELDS) {
+    if (!allowedFields.includes(f)) continue;
+    for (const v of OPTIONAL_VALUES[f]) {
+      if (v === "off" || (incumbent[f] ?? "off") === v) continue;
+      if (!tested.some((t) => t.field === f && norm(t.to) === norm(v))) out.push({ field: f, to: v });
+    }
+  }
+  return out;
+}
+
+export function validateProposal(input: { proposal: Proposal; incumbent: Strategy; failedCaseIds: string[]; rejected: PriorChange[]; lexicon: Lexicon; allowedFields?: readonly Field[]; reverts?: PriorChange[]; untested?: PriorChange[] }): Validation {
   const { proposal, incumbent, failedCaseIds, rejected, lexicon } = input;
   const errors: string[] = [];
   const allowed: readonly string[] = input.allowedFields ?? FIELDS;
@@ -208,6 +226,9 @@ export function validateProposal(input: { proposal: Proposal; incumbent: Strateg
   if (repeat) errors.push(`${field} -> ${JSON.stringify(to)} was already tried and REJECTED against this same incumbent strategy${field === "promptAddendum" && norm(repeat.to) !== norm(to) ? " (a reworded prompt addendum counts as the same change)" : ""}: propose a different kind of change`);
 
   if (!repeat && (input.reverts ?? []).some((r) => r.field === field && norm(r.to) === norm(to))) errors.push(`${field} -> ${JSON.stringify(to)} would undo a change the loop KEPT (that step was already measured, in the other direction): propose something else`);
+  const untested = input.untested ?? [];
+  if (untested.length && !untested.some((u) => u.field === field && norm(u.to) === norm(to)))
+    errors.push(`these capabilities have never been measured by any experiment and must be tried first: ${untested.map((u) => `${u.field} -> ${JSON.stringify(u.to)}`).join(", ")}. Propose one of them, the one the trace evidence supports best`);
   const rejectedAddenda = rejected.filter((r) => r.field === "promptAddendum").length;
   if (field === "promptAddendum" && !repeat && rejectedAddenda >= MAX_REJECTED_ADDENDA)
     errors.push(`${rejectedAddenda} prompt addenda were already REJECTED against this same incumbent strategy (the limit is ${MAX_REJECTED_ADDENDA}): propose a change to a different field`);

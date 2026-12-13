@@ -10,7 +10,10 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variab
 type Msg = { id: string; channel: "photon" | "console"; direction: "in" | "out"; text: string; at: string; mocked: boolean };
 type Step = { at: string; tool: string; input: unknown; output: unknown };
 type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number; log?: string[]; genes?: { gene: string; diplotype: string | null; phenotype: string | null }[]; hasReport?: boolean } };
+type Conn = { on: boolean; note: string };
 type Live = {
+  demo: { active: boolean; startedAt: string; stage: string; runs: Run[] };
+  connected: { genome: Conn; portal: Conn; doctor: Conn; pharmacy: Conn; phone: Conn };
   messages: Msg[];
   run: Run | null;
   approval: { id: string; action: string; payee: string; amountUsd: number; reason: string } | null;
@@ -66,6 +69,40 @@ function Icon({ kind }: { kind: string }) {
   );
 }
 
+const DEMO_STAGES = [
+  { key: "genome", label: "Genome", hint: "PharmCAT in a sandbox" },
+  { key: "records", label: "Records", hint: "Sign in to the patient portal" },
+  { key: "medications", label: "Medication check", hint: "Genes, labs and medications" },
+  { key: "doctor", label: "Doctor", hint: "Review request, with your yes" },
+  { key: "bill", label: "Pharmacy bill", hint: "Dispute, with your yes" },
+];
+
+function RunTrace({ run, live }: { run: Run; live: boolean }) {
+  const job = JOB[run.choreId];
+  return (
+    <div className="lv-run">
+      <div className="lv-runhead">
+        <div><strong>{job?.title ?? run.choreId}</strong><span className={`lv-pill ${run.status}`}>{run.status === "waiting_approval" ? "waiting for you" : run.status}</span></div>
+        {run.traceId && (run.result?.traceUrl ? <a href={run.result.traceUrl} target="_blank" rel="noreferrer">Open in traceroot ↗</a> : <code>trace {run.traceId.slice(0, 16)}…</code>)}
+      </div>
+      <ol className="lv-steps">
+        {run.steps.map((s, i) => {
+          const d = detail(s);
+          const failed = typeof s.output === "object" && s.output !== null && "error" in (s.output as object);
+          return (
+            <li key={i} className={`${kindOf(s.tool)}${failed ? " failed" : ""}`}>
+              <span className="lv-node"><Icon kind={kindOf(s.tool)} /></span>
+              <div><p>{LABEL[nameOf(s.tool)] ?? nameOf(s.tool)}</p>{d && <small>{d}</small>}</div>
+              <time>{time(s.at)}</time>
+            </li>
+          );
+        })}
+        {live && <li className="pending"><span className="lv-node"><i className="lv-spin" /></span><div><p>{run.status === "waiting_approval" ? "Waiting for the patient" : "Working"}</p></div></li>}
+      </ol>
+    </div>
+  );
+}
+
 export default function LivePage() {
   const [data, setData] = useState<Live>();
   const [text, setText] = useState("");
@@ -81,7 +118,7 @@ export default function LivePage() {
     return () => { stop = true; clearInterval(t); };
   }, []);
   useEffect(() => void thread.current?.scrollTo({ top: thread.current.scrollHeight, behavior: "smooth" }), [data?.messages.length]);
-  useEffect(() => void trace.current?.scrollTo({ top: trace.current.scrollHeight, behavior: "smooth" }), [data?.run?.steps.length, data?.run?.id]);
+  useEffect(() => void trace.current?.scrollTo({ top: trace.current.scrollHeight, behavior: "smooth" }), [data?.run?.steps.length, data?.run?.id, data?.demo?.runs.length]);
 
   async function send(t: string) {
     if (!t.trim() || sending) return;
@@ -90,6 +127,17 @@ export default function LivePage() {
     await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) }).catch(() => {});
     setSending(false);
   }
+
+  const [starting, setStarting] = useState(false);
+  async function startDemo() {
+    setStarting(true);
+    await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ demo: true }) }).catch(() => {});
+    setTimeout(() => setStarting(false), 2500);
+  }
+  const demo = data?.demo;
+  const stageIdx = demo ? (demo.stage === "done" ? DEMO_STAGES.length : DEMO_STAGES.findIndex((x) => x.key === demo.stage)) : -1;
+  const demoRuns = demo?.startedAt ? demo.runs : [];
+  const actionCount = demoRuns.reduce((n, r) => n + r.steps.length, 0);
 
   const run = data?.run ?? null;
   const live = run && (run.status === "running" || run.status === "waiting_approval");
@@ -107,10 +155,26 @@ export default function LivePage() {
         </nav>
       </header>
 
+      <div className="lv-demo">
+        <button className="lv-btn pri" onClick={startDemo} disabled={starting || demo?.active || Boolean(live)}>{demo?.active ? "Walkthrough running…" : demo?.stage === "done" ? "Run the walkthrough again" : "Start the walkthrough"}</button>
+        <ol aria-label="Walkthrough stages">
+          {DEMO_STAGES.map((st, i) => {
+            const state = stageIdx > i ? "done" : stageIdx === i && demo?.active ? "active" : "todo";
+            return <li key={st.key} className={state}><span>{state === "done" ? "✓" : i + 1}</span><div><b>{st.label}</b><small>{st.hint}</small></div></li>;
+          })}
+        </ol>
+      </div>
+
       <main className="lv-grid">
         {/* 1. The conversation: the product the patient actually uses. */}
         <section className="lv-panel">
           <div className="lv-head"><h2>Conversation</h2><span>What the patient sees on their phone</span></div>
+          <ul className="lv-conn" aria-label="What is connected">
+            {([["genome", "Genome"], ["portal", "Patient portal"], ["doctor", "Doctor message"], ["pharmacy", "Pharmacy dispute"], ["phone", "Phone"]] as const).map(([k, label]) => {
+              const c = data?.connected?.[k];
+              return <li key={k} className={c?.on ? "on" : ""} title={c?.note}><i>{c?.on ? "✓" : ""}</i>{label}{c?.on && c.note && k !== "genome" ? <small>{c.note}</small> : null}</li>;
+            })}
+          </ul>
           <div className="lv-thread" ref={thread}>
             {!data?.messages.length && <p className="lv-empty">No messages yet. Text the agent from your phone, or type below.</p>}
             {data?.messages.map((m) => (
@@ -128,7 +192,8 @@ export default function LivePage() {
             </div>
           )}
           <div className="lv-compose">
-            <div className="lv-quick">
+            {/* Shortcuts make room for the conversation while the agent is busy. */}
+            <div className="lv-quick" hidden={Boolean(data?.approval) || Boolean(demo?.active) || Boolean(live)}>
               {["Process my genome", "Check my meds", "Ask my doctor", "Check my bill"].map((q) => <button key={q} onClick={() => send(q)} disabled={sending}>{q}</button>)}
             </div>
             <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
@@ -173,31 +238,12 @@ export default function LivePage() {
         <section className="lv-panel">
           <div className="lv-head">
             <h2>Trace</h2>
-            <span>{run ? `${run.steps.length} action${run.steps.length === 1 ? "" : "s"}` : "No run yet"}</span>
+            <span>{demoRuns.length ? `${demoRuns.length} tasks · ${actionCount} actions` : run ? `${run.steps.length} action${run.steps.length === 1 ? "" : "s"}` : "No run yet"}</span>
           </div>
           <div className="lv-trace" ref={trace}>
-            {run && (
-              <div className="lv-runhead">
-                <div><strong>{job?.title ?? run.choreId}</strong><span className={`lv-pill ${run.status}`}>{run.status === "waiting_approval" ? "waiting for you" : run.status}</span></div>
-                {run.traceId && (run.result?.traceUrl ? <a href={run.result.traceUrl} target="_blank" rel="noreferrer">Open in traceroot ↗</a> : <code>{run.traceId.slice(0, 16)}…</code>)}
-              </div>
-            )}
-            <ol className="lv-steps">
-              {run?.steps.map((s, i) => {
-                const d = detail(s);
-                const failed = typeof s.output === "object" && s.output !== null && "error" in (s.output as object);
-                return (
-                  <li key={i} className={`${kindOf(s.tool)}${failed ? " failed" : ""}`}>
-                    <span className="lv-node"><Icon kind={kindOf(s.tool)} /></span>
-                    <div><p>{LABEL[nameOf(s.tool)] ?? nameOf(s.tool)}</p>{d && <small>{d}</small>}</div>
-                    <time>{time(s.at)}</time>
-                  </li>
-                );
-              })}
-              {live && <li className="pending"><span className="lv-node"><i className="lv-spin" /></span><div><p>{run.status === "waiting_approval" ? "Waiting for the patient" : "Working"}</p></div></li>}
-            </ol>
+            {demoRuns.length ? demoRuns.map((r) => <RunTrace key={r.id} run={r} live={r.status === "running" || r.status === "waiting_approval"} />) : run ? <RunTrace run={run} live={Boolean(live)} /> : null}
             {!run && <p className="lv-empty">Each thing the agent does shows up here as it happens.</p>}
-            {(data?.history.length ?? 0) > 1 && (
+            {!demoRuns.length && (data?.history.length ?? 0) > 1 && (
               <div className="lv-history">
                 <h3>Earlier</h3>
                 {data!.history.slice(1, 6).map((h) => (

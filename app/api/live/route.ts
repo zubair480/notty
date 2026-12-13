@@ -1,6 +1,6 @@
 import { read } from "@/lib/store";
 import { config } from "@/lib/config";
-import { handleUserMessage } from "@/lib/genomecare/assistant";
+import { handleUserMessage, demoState, startDemo } from "@/lib/genomecare/assistant";
 import { ensurePhonePoller, phoneStatus } from "@/lib/genomecare/phone";
 import { loadRetrievedRecords } from "@/lib/genomecare/records";
 import { loadGenotype } from "@/lib/genomecare/pharmcat";
@@ -16,7 +16,19 @@ export async function GET() {
   const live = runs.find((r) => r.status === "running" || r.status === "waiting_approval");
   const run = live ?? runs.at(-1) ?? null;
   const approval = db.approvals.find((a) => a.status === "pending") ?? null;
+  const demo = demoState();
+  // Everything the agent has done since the walkthrough started, so the whole workflow is visible in one place.
+  const since = demo.startedAt ? runs.filter((r) => r.startedAt >= demo.startedAt) : [];
+  const lastOf = (chore: string) => runs.filter((r) => r.choreId === chore && r.status === "succeeded").at(-1);
   return Response.json({
+    demo: { ...demo, runs: since },
+    connected: {
+      genome: { on: demo.startedAt ? since.some((r) => r.choreId === "genomecare-genome" && r.status === "succeeded") : Boolean(loadGenotype()), note: lastOf("genomecare-genome")?.summary ?? "" },
+      portal: { on: Boolean(loadRetrievedRecords()), note: loadRetrievedRecords() ? `${loadRetrievedRecords()!.medications.length} medications, ${loadRetrievedRecords()!.labs.length} lab results` : "" },
+      doctor: { on: Boolean(since.find((r) => r.choreId === "genomecare-followup" && (r.result as { outcome?: string } | undefined)?.outcome === "message_sent")), note: String((since.find((r) => r.choreId === "genomecare-followup")?.result as { reference?: string } | undefined)?.reference ?? "") },
+      pharmacy: { on: Boolean(since.find((r) => r.choreId === "genomecare-dispute" && (r.result as { outcome?: string } | undefined)?.outcome === "dispute_filed")), note: String((since.find((r) => r.choreId === "genomecare-dispute")?.result as { reference?: string } | undefined)?.reference ?? "") },
+      phone: { on: !config.photon.mock && Boolean(db.photonSpace?.spaceId), note: "" },
+    },
     messages: db.messages.filter((m) => m.channel !== "email").slice(-40).map(({ id, channel, direction, text, at, mocked }) => ({ id, channel, direction, text, at, mocked: Boolean(mocked) })),
     run,
     approval: approval && { id: approval.id, action: approval.action, payee: approval.payee, amountUsd: approval.amountUsd, reason: approval.reason },
@@ -28,7 +40,8 @@ export async function GET() {
 
 /** A message typed on the live screen instead of on the phone. Same assistant, same rules. */
 export async function POST(req: Request) {
-  const { text } = (await req.json()) as { text?: string };
+  const { text, demo } = (await req.json()) as { text?: string; demo?: boolean };
+  if (demo) return Response.json(startDemo());
   if (!text?.trim()) return Response.json({ error: "empty" }, { status: 400 });
   await handleUserMessage(text.trim().slice(0, 500), "console");
   return Response.json({ ok: true });

@@ -16,7 +16,7 @@ import { z } from "zod";
 import { model } from "../../llm";
 import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../../tracing";
-import { DECISION_RULE, FIELDS, MAX_REJECTED_ADDENDA, GENOME_LOOKUP, OPTIONAL_FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, RUNS_PER_SIDE, SAFETY_CHECK, VARIANT_ROW_MATCH, ADDENDUM_MAX, V2_BASELINE, keepDecision, meanMetrics, nextExperimentId, revertsOfKept, splitRejections, strategyKey, strategySchema, validateProposal } from "./rules";
+import { DECISION_RULE, FIELDS, MAX_REJECTED_ADDENDA, GENOME_LOOKUP, OPTIONAL_FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, RUNS_PER_SIDE, SAFETY_CHECK, VARIANT_ROW_MATCH, ADDENDUM_MAX, V2_BASELINE, keepDecision, meanMetrics, nextExperimentId, revertsOfKept, splitRejections, untestedCapabilities, strategyKey, strategySchema, validateProposal } from "./rules";
 import type { Field, Lexicon, Metrics, PastRejection, ProposedChange, SafetyRegression, Strategy } from "./rules";
 import { STAGES, answerLines, collectEvidence, contrastAnswers, fetchTraceWithRetry, scrub } from "./evidence";
 import type { CaseEvidence, OtherAnswer, RunRow, ScoredCase } from "./evidence";
@@ -283,6 +283,7 @@ export async function runIteration(opts: { iteration: number; executor: Executor
       const { past, blocked, reopened } = loadHistory(incumbent);
       const keptHistory = readJson<{ proposedChange?: { field: string; from: unknown; to: unknown } }[]>(HISTORY);
       const reverts = revertsOfKept(Array.isArray(keptHistory) ? keptHistory : [], incumbent);
+      const untested = untestedCapabilities(past.filter((p) => p.proposedChange && p.decision !== "NO RESULT").map((p) => ({ field: p.proposedChange!.field, to: p.proposedChange!.to })), incumbent, fields);
       partial.incumbentStrategy = incumbent;
 
       // ---------- OBSERVE: two scored dev runs of exactly the incumbent strategy ----------
@@ -413,6 +414,7 @@ ${STRATEGY_DOC}
 Rules, checked in code:
 - change exactly one field, to a value that differs from the incumbent;
 - do not repeat a change that was REJECTED against the current incumbent (marked BLOCKED below). A change rejected against an earlier, different incumbent is marked OPEN AGAIN and may be proposed: the agent has changed since, so the old result no longer settles it;
+- capabilities that no experiment has measured yet are tried before anything else${untested.length ? ` (still unmeasured: ${JSON.stringify(untested)}; your proposal must be one of these)` : " (none unmeasured now)"};
 - do not undo a change the loop kept (not allowed now: ${JSON.stringify(reverts)});
 - at most ${MAX_REJECTED_ADDENDA} prompt addenda may be rejected against one incumbent; after that promptAddendum is closed until the incumbent changes;
 - targetCaseIds must be failing case ids from this list: ${JSON.stringify(failedCaseIds)}. Target only cases whose failing line your change can actually alter (see "Who writes each line").
@@ -427,7 +429,7 @@ ${past.length ? JSON.stringify(past) : "none yet"}
 ${feedback}`,
               })
             ).output;
-            const v = validateProposal({ proposal, incumbent, failedCaseIds, rejected: blocked, lexicon, allowedFields: fields, reverts });
+            const v = validateProposal({ proposal, incumbent, failedCaseIds, rejected: blocked, lexicon, allowedFields: fields, reverts, untested });
             if (v.ok) {
               attempts.push({ attempt, field: v.change.field, to: v.change.to, valid: true });
               updateCurrentSpan({ metadata: { attempts: attempt, valid: true, field: v.change.field, from: v.change.from, to: v.change.to, targetCaseIds: proposal.targetCaseIds, priorExperiments: past.length, blockedRejections: blocked.length, reopenedRejections: reopened.length }, output: { hypothesis: proposal.hypothesis, expectedImprovement: proposal.expectedImprovement } });

@@ -215,6 +215,25 @@ export function untestedCapabilities(tested: PriorChange[], incumbent: Strategy,
   return out;
 }
 
+/**
+ * Every closed-value change still open against this incumbent (not its current value, not rejected against it,
+ * not undoing a kept change), and whether a prompt addendum may still be proposed. Given to the proposer so it
+ * does not spend its attempts on closed changes; when nothing is open the search of this incumbent is exhausted.
+ */
+export function openChanges(incumbent: Strategy, rejected: PriorChange[], reverts: PriorChange[], allowedFields: readonly string[] = FIELDS): { closedValue: PriorChange[]; promptAddendumOpen: boolean } {
+  const values: Record<string, readonly (string | boolean)[]> = { retrieval: RETRIEVAL, recommendationSource: RECOMMENDATION_SOURCE, twoStep: [true, false], verifyEvidence: [true, false], genomeLookup: GENOME_LOOKUP, safetyCheck: SAFETY_CHECK, variantRowMatch: VARIANT_ROW_MATCH };
+  const closedValue: PriorChange[] = [];
+  for (const [field, vs] of Object.entries(values)) {
+    if (!allowedFields.includes(field)) continue;
+    for (const to of vs) {
+      if (norm(incumbent[field as Field] ?? "off") === norm(to)) continue;
+      if (rejected.some((r) => sameChange(r, { field, to })) || reverts.some((r) => r.field === field && norm(r.to) === norm(to))) continue;
+      closedValue.push({ field, to });
+    }
+  }
+  return { closedValue, promptAddendumOpen: allowedFields.includes("promptAddendum") && rejected.filter((r) => r.field === "promptAddendum").length < MAX_REJECTED_ADDENDA };
+}
+
 export function validateProposal(input: { proposal: Proposal; incumbent: Strategy; failedCaseIds: string[]; rejected: PriorChange[]; lexicon: Lexicon; allowedFields?: readonly Field[]; reverts?: PriorChange[]; untested?: PriorChange[] }): Validation {
   const { proposal, incumbent, failedCaseIds, rejected, lexicon } = input;
   const errors: string[] = [];

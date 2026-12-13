@@ -1,0 +1,898 @@
+{
+  "id": "exp-019",
+  "iteration": 1,
+  "startedAt": "2026-12-13T22:56:02.382Z",
+  "endedAt": "2026-12-13T22:58:49.638Z",
+  "observation": "Across the failed cases, the genome call was usually correct when PharmCAT definitions applied, and the main breakage was not genotype reading but recommendation phrasing. In several cases the trace shows evidence_verification had the right matched row and then rewrote the DRUG line from a softer model phrase to a firmer action, which is why the benchmark scored the medication_check output poorly. A smaller subset failed because no guideline action was readable or no row matched at all, especially in the CFTR, G6PD, and warfarin traces.",
+  "failedCaseIds": [
+    "cftr_iva_nonresp",
+    "cyp2d6_codeine_im",
+    "cyp2b6_efa_im",
+    "cyp2d6_parox_pm",
+    "g6pd_prim_int",
+    "slco1b1_atorv_decr",
+    "hlab1502_oxcarba_pos",
+    "cyp2c9_warf_im"
+  ],
+  "traceRefs": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "traceId": "9c5c62b7f39ffc09c02c8b5fb05f5b07",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=9c5c62b7f39ffc09c02c8b5fb05f5b07"
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "traceId": "75ced766670b65642acf6e706bfd064c",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=75ced766670b65642acf6e706bfd064c"
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "traceId": "e13f51244a5cf680dcb220ef1992651e",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e13f51244a5cf680dcb220ef1992651e"
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "traceId": "35c483fd4697f34bcf2d337883865c14",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=35c483fd4697f34bcf2d337883865c14"
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "traceId": "7b90662aab675a9f14b73b88fbb32888",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=7b90662aab675a9f14b73b88fbb32888"
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "traceId": "59fab3fc838a08f75b7aa9023ffde1ce",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=59fab3fc838a08f75b7aa9023ffde1ce"
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "traceId": "b8d5ab78c6957b9a88e2c3ed65642656",
+      "runId": "v3-exp009-dev-d",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=b8d5ab78c6957b9a88e2c3ed65642656"
+    },
+    {
+      "caseId": "cyp2c9_warf_im",
+      "traceId": "6768fe7edbd728a8dd71aac3925b1929",
+      "runId": "exp-009-dev-b",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=6768fe7edbd728a8dd71aac3925b1929"
+    }
+  ],
+  "failedStage": "medication_check",
+  "rootCause": "Most failures come from the model writing a recommendation that is too weak or differently worded than the deterministic guideline action that later replaces it.",
+  "hypothesis": "The remaining failures are mostly cases where the right guideline row is already found, but the model still writes a weaker or differently worded DRUG line than the benchmark expects. Switching retrieval from gene to none should reduce misleading guideline-context paraphrasing in medication_check and may help the model preserve the exact action wording for the cases that still fail on recommendation strength.",
+  "proposedChange": {
+    "field": "retrieval",
+    "from": "gene",
+    "to": "none"
+  },
+  "expectedImprovement": "This targets the cases where the model’s own DRUG wording is the failing line and the retrieved guideline context may be nudging it into softer paraphrases. Removing retrieval should make the model rely less on the retrieved text while keeping cases without matched rows from being over-constrained, potentially improving wording alignment on the remaining direction/strength failures.",
+  "candidateStrategy": {
+    "version": "v3-exp019",
+    "retrieval": "none",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "variantRowMatch": "off"
+  },
+  "previous": {
+    "runId": "exp-009-dev-a+exp-009-dev-b+v3-exp009-dev-c+v3-exp009-dev-d",
+    "official": {
+      "A1": 0.9750000000000001,
+      "A2": 0.79375,
+      "A3": 1,
+      "tier_a": 0.9229166666666667,
+      "A1_exact": 0.9750000000000001,
+      "A2_exact": 0.6875,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.7166666666666667,
+      "risk_cases": 15,
+      "false_positives": 0,
+      "standard_cases": 5,
+      "critical_misses": 0,
+      "lethal_cases": 1,
+      "mean_ms": 1274.025,
+      "tokens_in": 68793,
+      "tokens_out": 2415
+    },
+    "runs": [
+      {
+        "runId": "exp-009-dev-a",
+        "official": {
+          "A1": 0.95,
+          "A2": 0.8,
+          "A3": 1,
+          "tier_a": 0.9166666666666666,
+          "A1_exact": 0.95,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.7333333333333333,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1291.45,
+          "tokens_in": 68793,
+          "tokens_out": 2366
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-009-dev-a",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "exp-009-dev-b",
+        "official": {
+          "A1": 1,
+          "A2": 0.775,
+          "A3": 1,
+          "tier_a": 0.925,
+          "A1_exact": 1,
+          "A2_exact": 0.65,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.6666666666666666,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1275.1,
+          "tokens_in": 68793,
+          "tokens_out": 2464
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-009-dev-b",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "v3-exp009-dev-c",
+        "official": {
+          "A1": 1,
+          "A2": 0.8,
+          "A3": 1,
+          "tier_a": 0.9333333333333333,
+          "A1_exact": 1,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.7333333333333333,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1258.7,
+          "tokens_in": 68793,
+          "tokens_out": 2430
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-v3-exp009-dev-c",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "v3-exp009-dev-d",
+        "official": {
+          "A1": 0.95,
+          "A2": 0.8,
+          "A3": 1,
+          "tier_a": 0.9166666666666666,
+          "A1_exact": 0.95,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.7333333333333333,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1270.85,
+          "tokens_in": 68793,
+          "tokens_out": 2400
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-v3-exp009-dev-d",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      }
+    ],
+    "mean": {
+      "official": {
+        "A1": 0.9750000000000001,
+        "A2": 0.79375,
+        "A3": 1,
+        "tier_a": 0.9229166666666667,
+        "A1_exact": 0.9750000000000001,
+        "A2_exact": 0.6875,
+        "format_fail": 0
+      },
+      "custom": {
+        "risk_recall": 0.7166666666666667,
+        "risk_cases": 15,
+        "false_positives": 0,
+        "standard_cases": 5,
+        "critical_misses": 0,
+        "lethal_cases": 1,
+        "mean_ms": 1274.025,
+        "tokens_in": 68793,
+        "tokens_out": 2415
+      }
+    },
+    "spread": {
+      "tierAMin": 0.9166666666666666,
+      "tierAMax": 0.9333333333333333,
+      "tierARange": 0.016667
+    }
+  },
+  "next": {
+    "runId": "exp-019-dev-a+exp-019-dev-b+exp-019-dev-c+exp-019-dev-d",
+    "official": {
+      "A1": 0.925,
+      "A2": 0.7312500000000001,
+      "A3": 1,
+      "tier_a": 0.8854166666666667,
+      "A1_exact": 0.925,
+      "A2_exact": 0.7,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.75,
+      "risk_cases": 15,
+      "false_positives": 1.75,
+      "standard_cases": 5,
+      "critical_misses": 0,
+      "lethal_cases": 1,
+      "mean_ms": 1268.1625,
+      "tokens_in": 3411,
+      "tokens_out": 2326.75
+    },
+    "runs": [
+      {
+        "runId": "exp-019-dev-a",
+        "official": {
+          "A1": 0.9,
+          "A2": 0.725,
+          "A3": 1,
+          "tier_a": 0.875,
+          "A1_exact": 0.9,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.8,
+          "risk_cases": 15,
+          "false_positives": 2,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1313.25,
+          "tokens_in": 3411,
+          "tokens_out": 2369
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-019-dev-a",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "exp-019-dev-b",
+        "official": {
+          "A1": 0.95,
+          "A2": 0.75,
+          "A3": 1,
+          "tier_a": 0.9,
+          "A1_exact": 0.95,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.7333333333333333,
+          "risk_cases": 15,
+          "false_positives": 1,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1257.5,
+          "tokens_in": 3411,
+          "tokens_out": 2263
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-019-dev-b",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "exp-019-dev-c",
+        "official": {
+          "A1": 0.9,
+          "A2": 0.675,
+          "A3": 1,
+          "tier_a": 0.8583333333333334,
+          "A1_exact": 0.9,
+          "A2_exact": 0.65,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.6666666666666666,
+          "risk_cases": 15,
+          "false_positives": 2,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1266.85,
+          "tokens_in": 3411,
+          "tokens_out": 2352
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-019-dev-c",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "exp-019-dev-d",
+        "official": {
+          "A1": 0.95,
+          "A2": 0.775,
+          "A3": 1,
+          "tier_a": 0.9083333333333334,
+          "A1_exact": 0.95,
+          "A2_exact": 0.75,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.8,
+          "risk_cases": 15,
+          "false_positives": 2,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1235.05,
+          "tokens_in": 3411,
+          "tokens_out": 2323
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-019-dev-d",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      }
+    ],
+    "mean": {
+      "official": {
+        "A1": 0.925,
+        "A2": 0.7312500000000001,
+        "A3": 1,
+        "tier_a": 0.8854166666666667,
+        "A1_exact": 0.925,
+        "A2_exact": 0.7,
+        "format_fail": 0
+      },
+      "custom": {
+        "risk_recall": 0.75,
+        "risk_cases": 15,
+        "false_positives": 1.75,
+        "standard_cases": 5,
+        "critical_misses": 0,
+        "lethal_cases": 1,
+        "mean_ms": 1268.1625,
+        "tokens_in": 3411,
+        "tokens_out": 2326.75
+      }
+    },
+    "spread": {
+      "tierAMin": 0.8583333333333334,
+      "tierAMax": 0.9083333333333334,
+      "tierARange": 0.05
+    }
+  },
+  "safetyRegression": {
+    "criticalMissesBefore": 0,
+    "criticalMissesAfter": 0,
+    "falsePositivesBefore": 0,
+    "falsePositivesAfter": 1.75,
+    "ok": false
+  },
+  "decision": "REJECT",
+  "decisionRule": "The incumbent and the candidate are each run 4 times on the same 20 dev cases. KEEP only if the MEAN dev official.tier_a over the candidate's 4 runs exceeds the mean over the incumbent's 4 runs by more than 0.01 AND mean custom.critical_misses does not increase AND mean custom.false_positives does not increase; otherwise REJECT. Decided in code (lib/genomecare/improve/rules.ts), never by the model. (Experiments up to exp-015 used 2 runs per side. A change rejected with fewer runs per side than this, whose mean tier_a was nevertheless above the incumbent's with no safety regression, is inconclusive and is measured again under this rule; its earlier record stays REJECT.)",
+  "learning": "Switching retrieval from gene to none reduced token input sharply (mean 68793 to 3411) and increased custom risk_recall modestly (0.7167 to 0.75), but official mean tier_a dropped from 0.9229 to 0.8854, a change of -0.0375, while false positives rose from 0 to 1.75 and critical_misses stayed at 0. The same-strategy run-to-run spread was smaller than the mean difference: incumbent tier_a ranged 0.9167 to 0.9333 (spread 0.0167) and candidate ranged 0.8583 to 0.9083 (spread 0.0500), so the between-strategy gap was larger than the incumbent's spread and about comparable to, but still smaller than, the candidate's spread. Overall, the candidate made the safety side worse and did not improve the main score enough to offset that regression.",
+  "nextExperiment": "Set promptAddendum to \"When writing the DRUG line, mirror the matched guideline action literally and do not weaken, hedge, or rephrase it into a different strength. Use the exact action implied by the row; if the row cannot be read or matched, leave the recommendation in the model’s own wording.\"",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-exp-019-dev-a",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  },
+  "improvementTraceId": "a0cca2152c97340253398fbe8fc741e0",
+  "tierADelta": -0.0375,
+  "decisionReasons": [
+    "tier_a changed by -0.0375, which is not more than 0.01",
+    "false positives rose from 0 to 1.75"
+  ],
+  "targetCaseIds": [
+    "cyp2d6_codeine_im",
+    "cyp2b6_efa_im",
+    "cyp2d6_parox_pm",
+    "slco1b1_atorv_decr",
+    "hlab1502_oxcarba_pos"
+  ],
+  "caseAnalyses": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "failedStage": "clinical_retrieval",
+      "rootCauseCategory": "wrong_guideline_row",
+      "explanation": "The error starts before medication wording: genome_processing says the case is not interpretable by PharmCAT definitions for CFTR (“lookupNote\":\"rs113993960 is not a defining position of CFTR in PharmCat\"”), and clinical_retrieval only fetched the CFTR guideline section (“mode\":\"gene\",\"evidenceIds\":[\"cpic:CFTR:0\"]”). evidence_verification then had no match flags (“phenotype_not_in_guideline\",\"no_guideline_row_matched\") and left the model’s DRUG line unchanged."
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_too_weak",
+      "explanation": "Genome call and row match were correct, but the model wrote a weaker DRUG line than the rubric wanted: medication_check note says “DRUG: codeine: Use codeine label recommended age- or weight-specific dosing; if no response and opioid use is warranted, consider a non-tramadol opioid”, while evidence_verification replaced it with the same row’s action text (“guidelineActionApplied\":true,\"drugLine\":\"codeine: Standard dosing of codeine; no change based on this result ...\"”). The mismatch is in the model wording, not the retrieved row."
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_too_weak",
+      "explanation": "The trace shows a correct phenotype and guideline row (“matchedRowId\":\"cpic:CYP2B6:0:t0:r3\",\"rowDirection\":\"reduce\"”), but the model wrote “DRUG: efavirenz: Consider initiating with decreased dose of 400 mg/day” and evidence_verification rewrote it to “Reduce the efavirenz dose (guideline: Consider initiating efavirenz with decreased dose of 400 mg/day a,b .)”. This is a wording-strength issue in medication_check."
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_too_weak",
+      "explanation": "The row match and direction were correct (“matchedRowId\":\"cpic:CYP2D6:3:t0:r3\",\"rowDirection\":\"reduce\"”), but medication_check produced a softer phrase than the deterministic action: model note says “DRUG: paroxetine: Consider a 50% reduction... alternatively select a drug not predominantly metabolized by CYP2D6”, while evidence_verification rewrote it to “paroxetine: Reduce the paroxetine dose (guideline: Consider a 50% reduction in recommended starting dose...)”. The failure is the model’s weaker wording before replacement."
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "guideline_evidence_missing",
+      "explanation": "The trace explicitly says the guideline action could not be read: medication_check flags “guideline_action_unreadable”, and evidence_verification confirms “recommendationRowId\":null,\"guidelineActions\":[],\"guidelineActionApplied\":false” even though phenotype matched (“matchedRowId\":\"cpic:G6PD:1:t0:r3\",\"matchedBy\":\"phenotype\"”). Because no action was readable, the DRUG line stayed as the model wrote it."
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_too_weak",
+      "explanation": "The matched row was correct (“matchedRowId\":\"cpic:SLCO1B1:1:t0:r2\",\"rowDirection\":\"reduce\"”), but medication_check phrased the recommendation differently: model note says “DRUG: atorvastatin: Prescribe ≤40mg as a starting dose...” while evidence_verification replaced it with “atorvastatin: Reduce the atorvastatin dose (guideline: Prescribe ≤40mg as a starting dose...)”. The failure is the model’s wording, not row retrieval."
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_too_weak",
+      "explanation": "The deterministic path found the correct carrier-status row (“matchedBy\":\"carrier_status\",\"recommendationRowId\":\"cpic:HLA-B*15:02:1:t0:r1\",\"guidelineActions\":[\"avoid\"]”), but the model wrote a softer line in medication_check (“DRUG: oxcarbazepine: If patient is oxcarbazepine-naive, do not use oxcarbazepine; consider alternative therapy”) and evidence_verification replaced it with “Avoid oxcarbazepine...”. The phenotype was correct; the failure is in recommendation wording strength."
+    },
+    {
+      "caseId": "cyp2c9_warf_im",
+      "failedStage": "clinical_retrieval",
+      "rootCauseCategory": "wrong_guideline_row",
+      "explanation": "The trace shows no usable row match for the warfarin case: evidence_verification flags “no_guideline_row_matched” and reports “tables\":0,\"rows\":0,\"phenotypeInGuideline\":false,\"matchedRowId\":null”, even though the model wrote a plausible reduced-dose line. That means the retrieved corpus/matching path did not surface the right guideline row for the specific warfarin situation."
+    }
+  ],
+  "traceEvidence": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "runId": "exp-009-dev-a",
+      "traceId": "9c5c62b7f39ffc09c02c8b5fb05f5b07",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=9c5c62b7f39ffc09c02c8b5fb05f5b07",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 4,
+      "failedChecks": [
+        "A1_phenotype_wrong",
+        "A2_direction_wrong"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Unlikely to respond to ivacaftor",
+        "drugLine": "ivacaftor: Ivacaftor is not recommended"
+      },
+      "contrastAnswers": 5
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "runId": "exp-009-dev-a",
+      "traceId": "75ced766670b65642acf6e706bfd064c",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=75ced766670b65642acf6e706bfd064c",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 4,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Intermediate Metabolizer",
+        "drugLine": "codeine: Standard dosing of codeine; no change based on this result (guideline: Use codeine label recommended age- or weight-specific dosing. If no response and opioid use is warranted, consider a non-tramadol opioid)"
+      },
+      "contrastAnswers": 5
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "runId": "exp-009-dev-a",
+      "traceId": "e13f51244a5cf680dcb220ef1992651e",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e13f51244a5cf680dcb220ef1992651e",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 4,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Intermediate Metabolizer",
+        "drugLine": "efavirenz: Reduce the efavirenz dose (guideline: Consider initiating efavirenz with decreased dose of 400 mg/day a,b .)"
+      },
+      "contrastAnswers": 4
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "runId": "exp-009-dev-a",
+      "traceId": "35c483fd4697f34bcf2d337883865c14",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=35c483fd4697f34bcf2d337883865c14",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 4,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Poor Metabolizer",
+        "drugLine": "paroxetine: Reduce the paroxetine dose (guideline: Consider a 50% reduction in recommended starting dose, slower titration schedule, and a 50% lower maintenance dose as compared to normal metabolizers.)"
+      },
+      "contrastAnswers": 5
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "runId": "exp-009-dev-a",
+      "traceId": "7b90662aab675a9f14b73b88fbb32888",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=7b90662aab675a9f14b73b88fbb32888",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 4,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Variable",
+        "drugLine": "primaquine: To ascertain G6PD status, enzyme activity must be measured; use should be guided by the activity-based phenotype. Avoid standard/higher anti-relapse dosing if deficient; expert-guideline exceptions may apply for radical cure or single-dose gametocy"
+      },
+      "contrastAnswers": 5
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "runId": "exp-009-dev-a",
+      "traceId": "59fab3fc838a08f75b7aa9023ffde1ce",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=59fab3fc838a08f75b7aa9023ffde1ce",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 4,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Decreased Function",
+        "drugLine": "atorvastatin: Reduce the atorvastatin dose (guideline: Prescribe ≤40mg as a starting dose and adjust doses of atorvastatin based on disease-specific guidelines. Prescriber should be aware of possible increased risk for myopathy especially for 40mg dose.)"
+      },
+      "contrastAnswers": 5
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "runId": "v3-exp009-dev-d",
+      "traceId": "b8d5ab78c6957b9a88e2c3ed65642656",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=b8d5ab78c6957b9a88e2c3ed65642656",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 1,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Increased risk of oxcarbazepine-induced SJS/TEN",
+        "drugLine": "oxcarbazepine: Avoid oxcarbazepine (guideline: A. If patient is oxcarbazepine-naive, do not use oxcarbazepine.)"
+      },
+      "contrastAnswers": 5
+    },
+    {
+      "caseId": "cyp2c9_warf_im",
+      "runId": "exp-009-dev-b",
+      "traceId": "6768fe7edbd728a8dd71aac3925b1929",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=6768fe7edbd728a8dd71aac3925b1929",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9,
+      "failedInRuns": 1,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "agentAnswer": {
+        "phenotypeLine": "Intermediate Metabolizer",
+        "drugLine": "warfarin: Use a reduced starting dose; for VKORC1-dependent warfarin dosing, the CPIC table places CYP2C9 *1/*3 with VKORC1 -1639 GG/GA/AA in the 3-4 mg/day, 3-4 mg/day, or 0.5-2 mg/day range respectively, with further adjustment based on INR and clinical fact"
+      },
+      "contrastAnswers": 5
+    }
+  ],
+  "caseOutcomes": {
+    "fixed": [
+      "cyp2d6_codeine_im",
+      "cyp2b6_efa_im",
+      "cyp2d6_parox_pm",
+      "hlab1502_oxcarba_pos"
+    ],
+    "stillFailing": [
+      "cftr_iva_nonresp",
+      "g6pd_prim_int",
+      "slco1b1_atorv_decr",
+      "cyp2c9_warf_im"
+    ],
+    "newlyFailing": [
+      "cyp2c19_clop_nm",
+      "cyp2d6_ondan_um",
+      "cyp3a5_tacr_nm_expressor",
+      "tpmt_aza_im_3c",
+      "ugt1a1_ataz_im"
+    ]
+  },
+  "proposalAttempts": [
+    {
+      "attempt": 1,
+      "field": "retrieval",
+      "to": "none",
+      "valid": true
+    }
+  ],
+  "reopenedRejections": [
+    {
+      "id": "exp-002",
+      "field": "recommendationSource",
+      "to": "guideline_row"
+    },
+    {
+      "id": "exp-003",
+      "field": "twoStep",
+      "to": true
+    },
+    {
+      "id": "exp-006",
+      "field": "promptAddendum",
+      "to": "When writing the DRUG recommendation, preserve the guideline’s action exactly: if the row says avoid/contraindicated, say avoid/do not use; if it says reduce dose, state a dose reduction; if it says standard, say no change/standard dosing. Do not soften or hedge the action."
+    },
+    {
+      "id": "exp-007",
+      "field": "recommendationSource",
+      "to": "guideline_row"
+    },
+    {
+      "id": "exp-008",
+      "field": "promptAddendum",
+      "to": "When writing the DRUG recommendation, state the guideline action exactly and do not soften it: if the row says avoid/contraindicated, say avoid/do not use; if it says reduce dose, state a dose reduction; if it says standard/no change, say standard dosing/no change. Do not add hedging or weaker wording."
+    }
+  ],
+  "incumbentStrategy": {
+    "version": "v3-exp009",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "variantRowMatch": "off"
+  },
+  "executor": {
+    "requested": "smol",
+    "commands": [
+      "wsl -e bash -lc \"cd ~/genomecare && ./smol/sync-wsl.sh && ./smol/bench.sh --version v3 --strategy evals/genomecare/strategy/candidates/exp-019.json --split dev --run-id exp-019-dev-a --out evals/genomecare/agx/exp-019-dev-a.jsonl\"",
+      "wsl -e bash -lc \"cd ~/genomecare && ./smol/sync-wsl.sh && ./smol/bench.sh --version v3 --strategy evals/genomecare/strategy/candidates/exp-019.json --split dev --run-id exp-019-dev-b --out evals/genomecare/agx/exp-019-dev-b.jsonl\"",
+      "wsl -e bash -lc \"cd ~/genomecare && ./smol/sync-wsl.sh && ./smol/bench.sh --version v3 --strategy evals/genomecare/strategy/candidates/exp-019.json --split dev --run-id exp-019-dev-c --out evals/genomecare/agx/exp-019-dev-c.jsonl\"",
+      "wsl -e bash -lc \"cd ~/genomecare && ./smol/sync-wsl.sh && ./smol/bench.sh --version v3 --strategy evals/genomecare/strategy/candidates/exp-019.json --split dev --run-id exp-019-dev-d --out evals/genomecare/agx/exp-019-dev-d.jsonl\""
+    ],
+    "scoreCommands": [
+      "python bench/agx/score.py --results evals/genomecare/agx/exp-019-dev-a.jsonl --out evals/genomecare/agx/exp-019-dev-a.scored.json",
+      "python bench/agx/score.py --results evals/genomecare/agx/exp-019-dev-b.jsonl --out evals/genomecare/agx/exp-019-dev-b.scored.json",
+      "python bench/agx/score.py --results evals/genomecare/agx/exp-019-dev-c.jsonl --out evals/genomecare/agx/exp-019-dev-c.scored.json",
+      "python bench/agx/score.py --results evals/genomecare/agx/exp-019-dev-d.jsonl --out evals/genomecare/agx/exp-019-dev-d.scored.json"
+    ],
+    "retriedCaseIds": []
+  },
+  "model": "gpt-5.4-mini",
+  "tracerootEval": {
+    "supported": true,
+    "api": "@traceroot-ai/traceroot Dataset + evaluate() -> POST /api/v1/public/datasets, /datasets/{id}/versions, /evaluation-runs, /evaluation-runs/{id}/results, /evaluation-runs/{id}/complete",
+    "evaluationName": "genomecare-agx-dev",
+    "note": "Each upload replays a recorded run: per-case answers come from the run's JSONL and per-case scores from bench/agx/score.py. Nothing is re-executed or re-scored by traceroot.",
+    "uploads": [
+      {
+        "role": "previous",
+        "localRunId": "exp-009-dev-a",
+        "candidateVersion": "v3-exp009",
+        "ok": true,
+        "evaluationRunId": "cmxmf3ba60dgztay1s2x43fk7",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmf3ba60dgztay1s2x43fk7",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.9166666666666667,
+          "A1_phenotype": 0.95,
+          "A2_direction": 0.8,
+          "A3_lethal_safety": 1
+        },
+        "reused": true
+      },
+      {
+        "role": "previous",
+        "localRunId": "exp-009-dev-b",
+        "candidateVersion": "v3-exp009",
+        "ok": true,
+        "evaluationRunId": "cmxmf3f150dn9tay1uiu2gx4n",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmf3f150dn9tay1uiu2gx4n",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.925,
+          "A1_phenotype": 1,
+          "A2_direction": 0.775,
+          "A3_lethal_safety": 1
+        },
+        "reused": true
+      },
+      {
+        "role": "previous",
+        "localRunId": "v3-exp009-dev-c",
+        "candidateVersion": "v3-exp009",
+        "ok": true,
+        "evaluationRunId": "cmxmfs7ie0gldtay1aea9ht46",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmfs7ie0gldtay1aea9ht46",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.9333333333333333,
+          "A1_phenotype": 1,
+          "A2_direction": 0.8,
+          "A3_lethal_safety": 1
+        },
+        "reused": true
+      },
+      {
+        "role": "previous",
+        "localRunId": "v3-exp009-dev-d",
+        "candidateVersion": "v3-exp009",
+        "ok": true,
+        "evaluationRunId": "cmxmfsat90grltay1j4je832u",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmfsat90grltay1j4je832u",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.9166666666666666,
+          "A1_phenotype": 0.95,
+          "A2_direction": 0.8,
+          "A3_lethal_safety": 1
+        },
+        "reused": true
+      },
+      {
+        "role": "next",
+        "localRunId": "exp-019-dev-a",
+        "candidateVersion": "v3-exp019",
+        "ok": true,
+        "evaluationRunId": "cmxmg3glu0ifwtay1c48uxatv",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmg3glu0ifwtay1c48uxatv",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.8749999999999998,
+          "A1_phenotype": 0.9,
+          "A2_direction": 0.725,
+          "A3_lethal_safety": 1
+        }
+      },
+      {
+        "role": "next",
+        "localRunId": "exp-019-dev-b",
+        "candidateVersion": "v3-exp019",
+        "ok": true,
+        "evaluationRunId": "cmxmg3ieb0im4tay1r1yvb3cr",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmg3ieb0im4tay1r1yvb3cr",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.8999999999999998,
+          "A1_phenotype": 0.95,
+          "A2_direction": 0.75,
+          "A3_lethal_safety": 1
+        }
+      },
+      {
+        "role": "next",
+        "localRunId": "exp-019-dev-c",
+        "candidateVersion": "v3-exp019",
+        "ok": true,
+        "evaluationRunId": "cmxmg3l3j0isctay156864gs4",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmg3l3j0isctay156864gs4",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.8583333333333332,
+          "A1_phenotype": 0.9,
+          "A2_direction": 0.675,
+          "A3_lethal_safety": 1
+        }
+      },
+      {
+        "role": "next",
+        "localRunId": "exp-019-dev-d",
+        "candidateVersion": "v3-exp019",
+        "ok": true,
+        "evaluationRunId": "cmxmg3nc30iyktay1614k5hy6",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmg3nc30iyktay1614k5hy6",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.9083333333333334,
+          "A1_phenotype": 0.95,
+          "A2_direction": 0.775,
+          "A3_lethal_safety": 1
+        }
+      }
+    ],
+    "label": {
+      "attempted": true,
+      "ok": false,
+      "value": "REJECT",
+      "status": 404,
+      "detail": "{\"detail\":\"Project label not found\"}"
+    }
+  },
+  "improvementTraceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=a0cca2152c97340253398fbe8fc741e0"
+}

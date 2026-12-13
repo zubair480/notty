@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, addendumSimilarity, ADDENDUM_SIMILARITY, MAX_REJECTED_ADDENDA, revertsOfKept, untestedCapabilities, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
+import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, addendumSimilarity, ADDENDUM_SIMILARITY, MAX_REJECTED_ADDENDA, revertsOfKept, untestedCapabilities, openChanges, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
 import type { Metrics, Lexicon, Proposal } from "../lib/genomecare/improve/rules";
 import { reduceTrace, scrub, compact, fetchTraceWithRetry, collectEvidence, contrastAnswers, answerLines } from "../lib/genomecare/improve/evidence";
 
@@ -381,5 +381,31 @@ describe("inconclusive rejections are measured again with more runs", () => {
     const again = splitRejections([flat, near, { ...near, id: "exp-016", runsPerSide: 4, tierADelta: 0.004 }], inc);
     expect(again.blocked.map((r) => r.id).sort()).toEqual(["exp-014", "exp-015", "exp-016"]);
     expect(again.reopened).toEqual([]);
+  });
+});
+
+describe("open changes", () => {
+  const inc = { ...V2_BASELINE, genomeLookup: "pharmcat_definitions" as const, recommendationSource: "guideline_action" as const };
+  it("lists what is still open and closes the prompt addendum after the limit", () => {
+    const o = openChanges(inc, [{ field: "retrieval", to: "gene_drug" }, { field: "promptAddendum", to: "a b c" }, { field: "promptAddendum", to: "d e f" }], [{ field: "recommendationSource", to: "model" }, { field: "genomeLookup", to: "off" }]);
+    expect(o.promptAddendumOpen).toBe(false);
+    expect(o.closedValue).toContainEqual({ field: "retrieval", to: "none" });
+    expect(o.closedValue).toContainEqual({ field: "recommendationSource", to: "guideline_row" });
+    expect(o.closedValue).toContainEqual({ field: "twoStep", to: true });
+    expect(o.closedValue).not.toContainEqual({ field: "retrieval", to: "gene_drug" });
+    expect(o.closedValue).not.toContainEqual({ field: "recommendationSource", to: "model" });
+    expect(o.closedValue).not.toContainEqual({ field: "genomeLookup", to: "off" });
+    expect(o.closedValue.every((c) => String(inc[c.field as keyof typeof inc] ?? "off") !== String(c.to))).toBe(true);
+    expect(openChanges(inc, [], []).promptAddendumOpen).toBe(true);
+  });
+});
+
+describe("journey", () => {
+  it("builds a trace link only from a URL traceroot returned", async () => {
+    const { traceUrlFor } = await import("../lib/genomecare/improve/journey");
+    expect(traceUrlFor("abc123", "https://app.traceroot.ai/projects/p1/traces?traceId=00ff")).toBe("https://app.traceroot.ai/projects/p1/traces?traceId=abc123");
+    expect(traceUrlFor("abc123", undefined)).toBeNull();
+    expect(traceUrlFor(null, "https://app.traceroot.ai/projects/p1/traces?traceId=00ff")).toBeNull();
+    expect(traceUrlFor("abc123", "https://example.test/other")).toBeNull();
   });
 });

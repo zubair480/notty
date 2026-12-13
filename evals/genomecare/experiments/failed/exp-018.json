@@ -1,0 +1,332 @@
+{
+  "id": "exp-018",
+  "iteration": 1,
+  "status": "FAILED",
+  "stage": "improvement_hypothesis",
+  "error": "no valid proposal after 3 attempts: variantRowMatch -> \"stated_variant\" was already tried and REJECTED against this same incumbent strategy: propose a different kind of change || retrieval -> \"gene_drug\" was already tried and REJECTED against this same incumbent strategy: propose a different kind of change || 2 prompt addenda were already REJECTED against this same incumbent strategy (the limit is 2): propose a change to a different field",
+  "startedAt": "2026-12-13T22:54:44.061Z",
+  "endedAt": "2026-12-13T22:54:55.621Z",
+  "requestedExecutor": "smol",
+  "improvementTraceId": "4f1a3584ab5cfd1b8fc8dcd766c62484",
+  "incumbentStrategy": {
+    "version": "v3-exp009",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "variantRowMatch": "off"
+  },
+  "previous": {
+    "runId": "exp-009-dev-a+exp-009-dev-b+v3-exp009-dev-c+v3-exp009-dev-d",
+    "official": {
+      "A1": 0.9750000000000001,
+      "A2": 0.79375,
+      "A3": 1,
+      "tier_a": 0.9229166666666667,
+      "A1_exact": 0.9750000000000001,
+      "A2_exact": 0.6875,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.7166666666666667,
+      "risk_cases": 15,
+      "false_positives": 0,
+      "standard_cases": 5,
+      "critical_misses": 0,
+      "lethal_cases": 1,
+      "mean_ms": 1274.025,
+      "tokens_in": 68793,
+      "tokens_out": 2415
+    },
+    "runs": [
+      {
+        "runId": "exp-009-dev-a",
+        "official": {
+          "A1": 0.95,
+          "A2": 0.8,
+          "A3": 1,
+          "tier_a": 0.9166666666666666,
+          "A1_exact": 0.95,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.7333333333333333,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1291.45,
+          "tokens_in": 68793,
+          "tokens_out": 2366
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-009-dev-a",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "exp-009-dev-b",
+        "official": {
+          "A1": 1,
+          "A2": 0.775,
+          "A3": 1,
+          "tier_a": 0.925,
+          "A1_exact": 1,
+          "A2_exact": 0.65,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.6666666666666666,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1275.1,
+          "tokens_in": 68793,
+          "tokens_out": 2464
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-exp-009-dev-b",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "v3-exp009-dev-c",
+        "official": {
+          "A1": 1,
+          "A2": 0.8,
+          "A3": 1,
+          "tier_a": 0.9333333333333333,
+          "A1_exact": 1,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.7333333333333333,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1258.7,
+          "tokens_in": 68793,
+          "tokens_out": 2430
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-v3-exp009-dev-c",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      },
+      {
+        "runId": "v3-exp009-dev-d",
+        "official": {
+          "A1": 0.95,
+          "A2": 0.8,
+          "A3": 1,
+          "tier_a": 0.9166666666666666,
+          "A1_exact": 0.95,
+          "A2_exact": 0.7,
+          "format_fail": 0
+        },
+        "custom": {
+          "risk_recall": 0.7333333333333333,
+          "risk_cases": 15,
+          "false_positives": 0,
+          "standard_cases": 5,
+          "critical_misses": 0,
+          "lethal_cases": 1,
+          "mean_ms": 1270.85,
+          "tokens_in": 68793,
+          "tokens_out": 2400
+        },
+        "environment": {
+          "kind": "smol-microvm",
+          "machine": "gcbench-v3-exp009-dev-d",
+          "image": "node:24-alpine",
+          "smolvmVersion": "1.41.1"
+        }
+      }
+    ],
+    "mean": {
+      "official": {
+        "A1": 0.9750000000000001,
+        "A2": 0.79375,
+        "A3": 1,
+        "tier_a": 0.9229166666666667,
+        "A1_exact": 0.9750000000000001,
+        "A2_exact": 0.6875,
+        "format_fail": 0
+      },
+      "custom": {
+        "risk_recall": 0.7166666666666667,
+        "risk_cases": 15,
+        "false_positives": 0,
+        "standard_cases": 5,
+        "critical_misses": 0,
+        "lethal_cases": 1,
+        "mean_ms": 1274.025,
+        "tokens_in": 68793,
+        "tokens_out": 2415
+      }
+    },
+    "spread": {
+      "tierAMin": 0.9166666666666666,
+      "tierAMax": 0.9333333333333333,
+      "tierARange": 0.016667
+    }
+  },
+  "failedCaseIds": [
+    "cftr_iva_nonresp",
+    "cyp2d6_codeine_im",
+    "cyp2b6_efa_im",
+    "cyp2d6_parox_pm",
+    "g6pd_prim_int",
+    "slco1b1_atorv_decr",
+    "hlab1502_oxcarba_pos",
+    "cyp2c9_warf_im"
+  ],
+  "traceRefs": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "traceId": "9c5c62b7f39ffc09c02c8b5fb05f5b07",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=9c5c62b7f39ffc09c02c8b5fb05f5b07"
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "traceId": "75ced766670b65642acf6e706bfd064c",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=75ced766670b65642acf6e706bfd064c"
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "traceId": "e13f51244a5cf680dcb220ef1992651e",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e13f51244a5cf680dcb220ef1992651e"
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "traceId": "35c483fd4697f34bcf2d337883865c14",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=35c483fd4697f34bcf2d337883865c14"
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "traceId": "7b90662aab675a9f14b73b88fbb32888",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=7b90662aab675a9f14b73b88fbb32888"
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "traceId": "59fab3fc838a08f75b7aa9023ffde1ce",
+      "runId": "exp-009-dev-a",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=59fab3fc838a08f75b7aa9023ffde1ce"
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "traceId": "b8d5ab78c6957b9a88e2c3ed65642656",
+      "runId": "v3-exp009-dev-d",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=b8d5ab78c6957b9a88e2c3ed65642656"
+    },
+    {
+      "caseId": "cyp2c9_warf_im",
+      "traceId": "6768fe7edbd728a8dd71aac3925b1929",
+      "runId": "exp-009-dev-b",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=6768fe7edbd728a8dd71aac3925b1929"
+    }
+  ],
+  "observation": "The trace patterns show genome processing is usually correct or recoverable, while the decisive errors cluster in the guideline application layer. In several cases the model’s own DRUG text was better than the code-rewritten line, which means the verifier’s row/action mapping is the main source of A2 loss. Two cases instead failed because no usable guideline row was retrieved or the row action was unreadable, so the pipeline could not replace the model output reliably.",
+  "failedStage": "evidence_verification",
+  "rootCause": "Most failures come from evidence_verification applying the wrong or incomplete guideline action after a row match, or failing to read the action at all, rather than from genome calling.",
+  "caseAnalyses": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "Genome processing could not bind the case to a CFTR definition: it says `confidence\":\"none\"` and `lookupNote\":\"rs113993960 is not a defining position of CFTR in PharmCAT\"`, so the stage output left `diplotype:null` and `phenotype:null`. The downstream model then wrote `PHENOTYPE: Unlikely to respond to ivacaftor`, but the root issue shown in trace is the failed genome lookup/definition match."
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "failedStage": "evidence_verification",
+      "rootCauseCategory": "wrong_guideline_row",
+      "explanation": "The trace shows the DRUG line was later overwritten by code (`guidelineActionApplied\":true`) from the matched row `cpic:CYP2D6:0:t0:r2`, with `rowDirection\":\"standard\"` and `drugLine\":\"codeine: Standard dosing of codeine; no change based on this result...\"`. Because the case scored A2=0, the problem is not phenotype or lookup, but the wrong guideline action/row mapping: the evidence verifier applied `standard`, while other runs show a different codeine line for the same genotype/row context."
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "failedStage": "evidence_verification",
+      "rootCauseCategory": "wrong_guideline_row",
+      "explanation": "Evidence verification matched `cpic:CYP2B6:0:t0:r3` and applied `guidelineActions:[\"reduce\"]`, producing `drugLine\":\"efavirenz: Reduce the efavirenz dose...\"`. The model had written `Consider initiating with decreased dose of 400 mg/day`, but the overwritten final line was only partially correct; the trace shows the issue is the row/action wording applied in evidence_verification, not genome processing."
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "failedStage": "evidence_verification",
+      "rootCauseCategory": "wrong_guideline_row",
+      "explanation": "The verifier matched `cpic:CYP2D6:3:t0:r3` and rewrote the line to `drugLine\":\"paroxetine: Reduce the paroxetine dose (guideline: Consider a 50% reduction in recommended starting dose... )\"` with `guidelineActionApplied\":true`. The model’s own stage had already produced a fuller recommendation (`Consider a 50% reduction ... alternatively select a drug not predominantly metabolized by CYP2D6`), so the failure is the applied guideline-action wording being too narrow after the overwrite."
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "failedStage": "evidence_verification",
+      "rootCauseCategory": "guideline_evidence_missing",
+      "explanation": "The verifier found the phenotype row `matchedRowId\":\"cpic:G6PD:1:t0:r3\"`, but `recommendationRowId\":null`, `guidelineActions\":[]`, and `guidelineActionApplied\":false` because the row action could not be read. This matches the case flag `guideline_action_unreadable`, and the final DRUG line stayed as the model wrote it; the failure is missing/unreadable guideline evidence rather than genome processing."
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "failedStage": "evidence_verification",
+      "rootCauseCategory": "wrong_guideline_row",
+      "explanation": "The trace shows `matchedRowId\":\"cpic:SLCO1B1:1:t0:r2\"` and `guidelineActions:[\"reduce\"]`, so evidence verification overwrote the model with `drugLine\":\"atorvastatin: Reduce the atorvastatin dose...\"`. The same genotype/phenotype mapping is correct, but the final A2 was only partial; compared with the model’s own wording (`Prescribe ≤40mg as a starting dose...`), the applied guideline action is a mismatched direction/strength issue in the row application."
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "phenotype_hedged",
+      "explanation": "Genome processing was fine (`phenotype\":\"HLA-B*15:02 positive (carrier)\"`), and evidence verification applied the avoid action from the carrier-status row. The failure is the model-written phenotype line: `PHENOTYPE: Increased risk of oxcarbazepine-induced SJS/TEN` is more hedged/abstract than the expected carrier-style phenotype seen in the successful runs, so the miss occurred in medication_check before the deterministic overwrite of DRUG."
+    },
+    {
+      "caseId": "cyp2c9_warf_im",
+      "failedStage": "clinical_retrieval",
+      "rootCauseCategory": "guideline_evidence_missing",
+      "explanation": "The trace shows `clinical_retrieval` returned only `cpic:CYP2C9:0`, `:1`, `:2` and evidence_verification then reported `flags:[\"no_guideline_row_matched\"]`, `tables\":0`, `rows\":0`, and `rowDirection\":\"unknown\"`. Because no guideline row was found, the DRUG line stayed as the model’s own `Use a reduced starting dose...`; the failure is missing the right warfarin row in retrieval, not the genotype call."
+    }
+  ],
+  "proposalAttempts": [
+    {
+      "attempt": 1,
+      "field": "variantRowMatch",
+      "to": "stated_variant",
+      "valid": false,
+      "errors": [
+        "variantRowMatch -> \"stated_variant\" was already tried and REJECTED against this same incumbent strategy: propose a different kind of change"
+      ]
+    },
+    {
+      "attempt": 2,
+      "field": "retrieval",
+      "to": "gene_drug",
+      "valid": false,
+      "errors": [
+        "retrieval -> \"gene_drug\" was already tried and REJECTED against this same incumbent strategy: propose a different kind of change"
+      ]
+    },
+    {
+      "attempt": 3,
+      "field": "promptAddendum",
+      "to": "When a result is a carrier state or similar status, write the PHENOTYPE line in the simplest explicit status form rather than a risk summary or hedged interpretation. Keep the recommendation concise, direct, and aligned to the retrieved evidence; do not add extra clinical explanation or soften the stated action.",
+      "valid": false,
+      "errors": [
+        "2 prompt addenda were already REJECTED against this same incumbent strategy (the limit is 2): propose a change to a different field"
+      ]
+    }
+  ]
+}

@@ -16,7 +16,7 @@ import { z } from "zod";
 import { model } from "../../llm";
 import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../../tracing";
-import { DECISION_RULE, FIELDS, MAX_REJECTED_ADDENDA, GENOME_LOOKUP, OPTIONAL_FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, RUNS_PER_SIDE, SAFETY_CHECK, VARIANT_ROW_MATCH, ADDENDUM_MAX, V2_BASELINE, keepDecision, meanMetrics, nextExperimentId, revertsOfKept, splitRejections, untestedCapabilities, strategyKey, strategySchema, validateProposal } from "./rules";
+import { DECISION_RULE, FIELDS, MAX_REJECTED_ADDENDA, GENOME_LOOKUP, OPTIONAL_FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, RUNS_PER_SIDE, SAFETY_CHECK, VARIANT_ROW_MATCH, ADDENDUM_MAX, V2_BASELINE, keepDecision, meanMetrics, nextExperimentId, openChanges, revertsOfKept, splitRejections, untestedCapabilities, strategyKey, strategySchema, validateProposal } from "./rules";
 import type { Field, Lexicon, Metrics, PastRejection, ProposedChange, SafetyRegression, Strategy } from "./rules";
 import { STAGES, answerLines, collectEvidence, contrastAnswers, fetchTraceWithRetry, scrub } from "./evidence";
 import type { CaseEvidence, OtherAnswer, RunRow, ScoredCase } from "./evidence";
@@ -74,6 +74,7 @@ export type ExperimentRecord = {
 export type IterationResult =
   | { status: "KEEP" | "REJECT"; experimentId: string; recordPath: string; record: ExperimentRecord }
   | { status: "NOTHING_TO_IMPROVE"; experimentId: string; baselineRunId: string }
+  | { status: "SEARCH_EXHAUSTED"; experimentId: string; incumbent: string }
   | { status: "FAILED"; experimentId: string; recordPath: string; stage: string; error: string };
 
 // ---- model output schemas (closed) ---------------------------------------------------------------
@@ -239,6 +240,7 @@ export async function runIteration(opts: { iteration: number; executor: Executor
   const partial: Record<string, unknown> = {};
   let record: ExperimentRecord | undefined;
   let nothing: { baselineRunId: string } | undefined;
+  let exhausted: { incumbent: string } | undefined;
   let failure: { stage: string; error: string } | undefined;
   log(`\n=== ${expId} (iteration ${opts.iteration}, executor ${opts.executor}, traceroot ${tracing.enabled ? "on" : "OFF"}) ===`);
 
@@ -291,6 +293,14 @@ export async function runIteration(opts: { iteration: number; executor: Executor
         ...reopened.filter((r) => strategyKey(r.incumbent) === strategyKey(incumbent)).map((r) => ({ field: r.field, to: r.to })),
       ];
       partial.incumbentStrategy = incumbent;
+      const priority0 = untested;
+      const open = openChanges(incumbent, blocked, reverts, fields);
+      if (!open.closedValue.length && !open.promptAddendumOpen && !priority0.length) {
+        // Every change the strategy schema allows has been measured against this incumbent: nothing left to run.
+        updateCurrentSpan({ metadata: { outcome: "search_exhausted", incumbent: incumbent.version, rejectedAgainstIncumbent: blocked.map((b) => ({ id: b.id, field: b.field, to: b.to })) } });
+        exhausted = { incumbent: incumbent.version };
+        return;
+      }
 
       // ---------- OBSERVE: two scored dev runs of exactly the incumbent strategy ----------
       stage = "baseline";
@@ -423,6 +433,7 @@ Rules, checked in code:
 - capabilities that no experiment has measured yet are tried before anything else${untested.length ? ` (still unmeasured: ${JSON.stringify(untested)}; your proposal must be one of these)` : " (none unmeasured now)"};
 - do not undo a change the loop kept (not allowed now: ${JSON.stringify(reverts)});
 - at most ${MAX_REJECTED_ADDENDA} prompt addenda may be rejected against one incumbent; after that promptAddendum is closed until the incumbent changes;
+- changes still OPEN against this incumbent, computed in code (anything else will be refused): ${JSON.stringify(open.closedValue)}${open.promptAddendumOpen ? "; promptAddendum (your own text)" : "; promptAddendum is CLOSED"};
 - targetCaseIds must be failing case ids from this list: ${JSON.stringify(failedCaseIds)}. Target only cases whose failing line your change can actually alter (see "Who writes each line").
 
 About promptAddendum: you may write a concrete instruction for the medication_check prompt, derived from what the traces below show about how the answer is written (for example, how the recommendation must be worded when the retrieved guideline text says to avoid a drug, or what to do when the guideline gives a dose change). It must be a general instruction that holds for any case: no case ids, no gene or drug names, no alleles or genotypes, no phenotype label tied to a specific case, nothing about scoring, grading or the benchmark. At most ${ADDENDUM_MAX} characters.
@@ -566,6 +577,10 @@ Write "learning": one paragraph on what this result shows about the agent, using
   });
   await flushTraces();
 
+  if (exhausted) {
+    log(`  search exhausted: every allowed change has been measured against ${exhausted.incumbent}`);
+    return { status: "SEARCH_EXHAUSTED", experimentId: expId, incumbent: exhausted.incumbent };
+  }
   if (nothing) {
     log("  nothing to improve: no failed dev cases");
     return { status: "NOTHING_TO_IMPROVE", experimentId: expId, baselineRunId: nothing.baselineRunId };
@@ -603,7 +618,7 @@ export async function runLoop(opts: { iterations: number; executor: Executor; ba
     // Explicit baseline runs only describe the incumbent of the first iteration.
     const r = await runIteration({ iteration: i, executor: opts.executor, baselineRunIds: i === 1 ? opts.baselineRunIds : undefined });
     results.push(r);
-    if (r.status === "FAILED" || r.status === "NOTHING_TO_IMPROVE") break;
+    if (r.status === "FAILED" || r.status === "NOTHING_TO_IMPROVE" || r.status === "SEARCH_EXHAUSTED") break;
     noKeep = r.status === "KEEP" ? 0 : noKeep + 1;
     if (opts.stopAfterNoKeep && noKeep >= opts.stopAfterNoKeep) break;
   }

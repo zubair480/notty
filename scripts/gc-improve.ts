@@ -1,5 +1,6 @@
 // The V3 improvement loop for the GenomeCare benchmark engine.
 //   npx tsx --env-file-if-exists=.env scripts/gc-improve.ts --iterations 1 [--baseline-run <runId>[,<runId>]] [--exec smol|local] [--stop-after-no-keep N]
+//   npx tsx scripts/gc-improve.ts --journey     (rebuild evals/genomecare/journey.json and journey.md from the records; runs nothing)
 //
 // The incumbent and the candidate are each measured with two dev runs; the decision is made on the means.
 // Scored dev runs of exactly the incumbent strategy are found automatically (or named with --baseline-run);
@@ -10,6 +11,7 @@
 // the deterministic rule says so. Dev split only. See lib/genomecare/improve/engine.ts.
 import { runLoop } from "../lib/genomecare/improve/engine";
 import { flushTraces } from "../lib/tracing";
+import { writeJourney } from "../lib/genomecare/improve/journey";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -18,6 +20,12 @@ function arg(name: string): string | undefined {
 }
 
 async function main() {
+  // --journey: rebuild evals/genomecare/journey.{json,md} from the experiment files and stop. Runs nothing.
+  if (process.argv.includes("--journey")) {
+    const j = writeJourney();
+    console.log(`wrote ${j.json} and ${j.md}: ${j.journey.counts.experiments} experiments, ${j.journey.counts.kept} kept`);
+    return;
+  }
   const iterations = Number(arg("iterations") ?? 1);
   const executor = arg("exec") ?? "smol";
   const baselineRunIds = arg("baseline-run")?.split(",").map((s) => s.trim()).filter(Boolean);
@@ -32,9 +40,15 @@ async function main() {
     if ("record" in r)
       console.log(`${r.experimentId}: ${r.status}  ${r.record.proposedChange.field} ${JSON.stringify(r.record.proposedChange.from)} -> ${JSON.stringify(r.record.proposedChange.to)}  mean tier_a ${r.record.previous.official.tier_a.toFixed(4)} -> ${r.record.next.official.tier_a.toFixed(4)}  [${r.record.environment.kind}]  ${r.recordPath}`);
     else if (r.status === "FAILED") console.log(`${r.experimentId}: FAILED at ${r.stage}  ${r.recordPath}`);
+    else if (r.status === "SEARCH_EXHAUSTED") console.log(`${r.experimentId}: not run. Every change the strategy schema allows has already been measured against the incumbent ${r.incumbent}; add a capability or change the incumbent.`);
     else console.log(`${r.experimentId}: nothing to improve (run ${r.baselineRunId} has no failed dev cases)`);
   }
   await flushTraces();
+  try {
+    writeJourney(); // keep the journey files in step with the experiment records
+  } catch (e) {
+    console.error(`journey not rebuilt: ${e instanceof Error ? e.message : e}`);
+  }
   process.exitCode = results.some((r) => r.status === "FAILED") ? 1 : 0;
 }
 

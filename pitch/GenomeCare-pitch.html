@@ -114,24 +114,16 @@ aside{display:none}
 #s3 .n h3{font:700 32px/1 'Inter Tight',sans-serif;letter-spacing:-.02em}
 #s3 .n h3 b{color:var(--accent);margin-right:8px}
 #s3 .n p{font:500 22px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:12px}
-#s3 .rule{left:120px;top:555px;width:1060px;height:430px;padding:24px 30px}
-#s3 .cols{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:18px}
-#s3 .ex{border:1px solid var(--hair);border-radius:18px;background:#fff;padding:18px 20px;height:332px;position:relative}
-#s3 .ex .id{font:600 22px/1 'JetBrains Mono',monospace;color:var(--ink-2)}
-#s3 .ex .ds{font:500 21px/1.2 Inter,sans-serif;color:var(--mute);margin-top:8px;margin-bottom:10px}
-#s3 .ck{display:flex;align-items:center;justify-content:space-between;height:48px;font:600 23px/1 Inter,sans-serif;border-bottom:1px solid var(--hair)}
-#s3 .stamp{position:absolute;right:18px;bottom:16px;font:700 36px/1 'Inter Tight',sans-serif;letter-spacing:-.02em;padding:12px 24px;border-radius:16px}
-#s3 .stamp.k{background:var(--accent);color:#fff;box-shadow:0 18px 30px -14px rgba(15,164,127,.8)}
-#s3 .stamp.r{background:var(--red-soft);color:var(--red)}
-#s3 .ex .big{position:absolute;left:20px;bottom:24px;font:700 34px/1 'Inter Tight',sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-#s3 .grid{left:1210px;top:555px;width:590px;height:430px;padding:24px 30px}
-#s3 .sq{display:grid;grid-template-columns:repeat(10,44px);gap:9px;margin-top:18px}
-#s3 .sq i{height:44px;border-radius:10px;background:#DCE5E0}
-#s3 .sq i.k{background:var(--accent);box-shadow:0 0 0 4px rgba(15,164,127,.2)}
-#s3 .lg{display:flex;gap:10px;margin-top:16px}
-#s3 .tri{display:flex;gap:30px;margin-top:26px;padding-top:22px;border-top:1px solid var(--hair)}
-#s3 .tri .num{font-size:64px}
-#s3 .tri .a>span{display:block;font:500 20px/1.15 Inter,sans-serif;color:var(--ink-2);margin-top:8px}
+#s3 .grid{left:120px;top:555px;width:1680px;height:430px;padding:34px 40px;display:flex;gap:60px}
+#s3 .gl{width:880px}
+#s3 .sq{display:grid;grid-template-columns:repeat(10,76px);gap:12px;margin-top:26px}
+#s3 .sq i{height:76px;border-radius:16px;background:#DCE5E0}
+#s3 .sq i.k{background:var(--accent);box-shadow:0 0 0 6px rgba(15,164,127,.2)}
+#s3 .lg{display:flex;gap:12px;margin-top:26px}
+#s3 .lg .chip{font-size:24px;padding:12px 20px}
+#s3 .gr{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:26px 30px;align-content:center;border-left:1px solid var(--hair);padding-left:60px}
+#s3 .gr .num{font-size:104px}
+#s3 .gr .a>span{display:block;font:500 24px/1.2 Inter,sans-serif;color:var(--ink-2);margin-top:10px}
 
 /* 4 results */
 #s4 .fx{left:120px;width:800px;height:290px;padding:22px 28px}
@@ -236,28 +228,21 @@ aside{display:none}
 <div class="n" style="left:812px" data-at="2.6"><h3><b>3</b>Propose</h3><p>One change to the strategy</p></div>
 <div class="n" style="left:1158px" data-at="3.6"><h3><b>4</b>Re-test</h3><p>Four runs with it, four without</p></div>
 <div class="n" style="left:1504px" data-at="4.6"><h3><b>5</b>Decide</h3><p>A fixed rule in code, not the AI</p></div>
-<div class="card rule a" data-at="5.6">
-  <div class="cap">The rule decides. Two real experiments:</div>
-  <div class="cols">
-    <div class="ex"><div class="id">exp-009</div><div class="ds">Use the guideline’s own wording</div>
-      <div class="ck a" data-at="6.6"><span>Score up by more than 0.01</span><span class="chip ok p" data-at="7">+0.083</span></div>
-      <div class="ck a" data-at="7.4"><span>Dangerous misses not up</span><span class="chip ok p" data-at="7.8">Pass</span></div>
-      <div class="ck a" data-at="8.2"><span>False alarms not up</span><span class="chip ok p" data-at="8.6">Pass</span></div>
-      <div class="big a" data-at="6.6">0.838 → 0.921</div><div class="stamp k p" data-at="9.4">KEEP</div></div>
-    <div class="ex"><div class="id">exp-010</div><div class="ds">A reworded prompt instruction</div>
-      <div class="ck a" data-at="10.6"><span>Score up by more than 0.01</span><span class="chip no p" data-at="11">−0.021</span></div>
-      <div class="ck a" data-at="11.4" style="color:var(--mute)"><span>One failed check is enough</span></div>
-      <div class="big a" data-at="10.6">0.921 → 0.900</div><div class="stamp r p" data-at="12.2">REJECT</div></div>
+<div class="card grid a" data-at="5.6">
+  <div class="gl">
+    <div class="cap">20 experiments, each one a single change</div>
+    <div class="sq" id="sq"></div>
+    <div class="lg"><span class="chip ok p" data-at="8">2 kept</span><span class="chip gry p" data-at="8.3">18 rejected or invalid</span></div>
+  </div>
+  <div class="gr">
+    <div class="a" data-at="9"><div class="num"><span data-at="9" data-from="0" data-to="20" data-dur="800">0</span></div><span>experiments<br>run</span></div>
+    <div class="a" data-at="9.6"><div class="num" style="color:var(--accent)"><span data-at="9.6" data-from="0" data-to="2" data-dur="600">0</span></div><span>changes<br>kept</span></div>
+    <div class="a" data-at="10.2"><div class="num"><span data-at="10.2" data-from="0" data-to="18" data-dur="800">0</span></div><span>rejected<br>or invalid</span></div>
+    <div class="a" data-at="10.8"><div class="num"><span data-at="10.8" data-from="0" data-to="4" data-dur="600">0</span></div><span>runs per side<br>to decide</span></div>
   </div>
 </div>
-<div class="card grid a" data-at="13.4">
-  <div class="cap">20 experiments</div>
-  <div class="sq" id="sq"></div>
-  <div class="lg"><span class="chip ok p" data-at="15.6">2 kept</span><span class="chip gry p" data-at="15.9">18 rejected or invalid</span></div>
-  <div class="tri"><div class="a" data-at="16.6"><div class="num"><span data-at="16.6" data-from="0" data-to="20" data-dur="800">0</span></div><span>practice<br>cases</span></div><div class="a" data-at="17"><div class="num"><span data-at="17" data-from="0" data-to="90" data-dur="900">0</span></div><span>held-back<br>cases</span></div><div class="a" data-at="17.4"><div class="num"><span data-at="17.4" data-from="0" data-to="4" data-dur="600">0</span></div><span>runs per<br>side</span></div></div>
-</div>
-<div class="foot">Benchmark: AgenticGenomics, official scorer. Scores on this slide are on the 20 practice cases.</div>
-<aside>Here is the loop. The agent runs twenty practice cases. It reads its failed traces back from traceroot. It proposes one change. It re-tests several times each way. Then a fixed rule in code decides, not the AI. Experiment nine: score up eight points, no safety regression, keep. Experiment ten: a prompt rewording, score down, reject. Twenty experiments, two kept.</aside>
+<div class="foot">Benchmark: AgenticGenomics, official scorer. 20 practice cases to learn from, 90 held back to check.</div>
+<aside>Here is the loop. The agent runs twenty practice cases. It reads its failed traces back from traceroot. It proposes one change. It re-tests several times each way. Then a fixed rule in code decides, not the AI. Twenty experiments, each a single change. Two were kept. Eighteen were rejected or invalid, and every one of them is on record.</aside>
 </section>
 
 <section class="slide" id="s4">
@@ -309,7 +294,7 @@ aside{display:none}
 <div id="ctrl"><button id="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span id="count">1 / 5</span><button id="next" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div>
 <script>
 // The 20 experiment squares: the two kept ones are exp-005 and exp-009.
-(function(){var g=document.getElementById('sq');for(var i=1;i<=20;i++){var e=document.createElement('i');e.className='p'+((i===5||i===9)?' k':'');e.dataset.at=(13.8+i*0.08).toFixed(2);g.appendChild(e)}})();
+(function(){var g=document.getElementById('sq');for(var i=1;i<=20;i++){var e=document.createElement('i');e.className='p'+((i===5||i===9)?' k':'');e.dataset.at=(6+i*0.09).toFixed(2);g.appendChild(e)}})();
 // Plays each slide's builds once, then holds the final state. PACE scales every timing (lower = faster).
 (function(){
   var PACE=0.65,timers=[],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -37,7 +37,7 @@ Any other medication is reported as "not covered by our rule set" (aspirin, for 
 
 - CYP2D6 is not called from a VCF by PharmCAT. In our run it is "not called", along with HLA-A, HLA-B and MT-RNR1: 23 genes reported, 19 called (`evals/pharmcat-smol-run.txt`).
 - One PharmCAT run exists, on one example file. No run on real sequencing data, no check of input quality, no handling of missing positions beyond what PharmCAT reports.
-- The benchmark agent does not use PharmCAT: benchmark cases are free-text genotypes, not genome files (`lib/genomecare/bench/genome.ts`).
+- The benchmark agent does not run the PharmCAT program: benchmark cases are free-text genotypes, not genome files. With `genomeLookup: pharmcat_definitions` it uses a reduced index of PharmCAT's definition files instead (`lib/genomecare/bench/genome.ts`, `bench/agx/public/pharmcat-definitions/`). That lookup is our code, not PharmCAT's matcher; when it finds no unambiguous match it leaves the model's answer unchanged.
 
 ## Isolation is not on-device privacy
 
@@ -55,14 +55,19 @@ Results so far, all on the 20-case dev split with `gpt-5.4-mini`, one run each:
 | `dev-v1-smol` | V1, plain model | smol microVM | 0.8333 | 0.825 | 0.675 | 1.0 | 0 | 3 | `evals/genomecare/agx/dev-v1-smol.scored.json` |
 | `dev-v2-smol` | V2, GenomeCare pipeline | smol microVM | 0.7083 | 0.70 | 0.475 | 0.95 | 1 | 1 | `evals/genomecare/agx/dev-v2-smol.scored.json` |
 | `exp-001-incumbent-dev` | V2, same strategy | local | 0.7333 | 0.80 | 0.45 | 0.95 | 1 | 1 | `evals/genomecare/agx/exp-001-incumbent-dev.scored.json` |
-| `exp-002-dev` | V3 candidate (`recommendationSource: guideline_row`) | local | 0.7083 | 0.75 | 0.425 | 0.95 | 1 | 1 | `evals/genomecare/agx/exp-002-dev.scored.json` |
+| `exp-002-dev` | V3 candidate (`recommendationSource: guideline_row`), rejected | local | 0.7083 | 0.75 | 0.425 | 0.95 | 1 | 1 | `evals/genomecare/agx/exp-002-dev.scored.json` |
+| `exp-003-dev` | V3 candidate (`twoStep: true`), rejected | smol microVM | 0.7167 | 0.75 | 0.45 | 0.95 | 1 | 1 | `evals/genomecare/agx/exp-003-dev.scored.json` |
+| `exp-005-dev` | V3 candidate (`genomeLookup: pharmcat_definitions`), kept | smol microVM | 0.8417 | 1.0 | 0.575 | 0.95 | 1 | 1 | `evals/genomecare/agx/exp-005-dev.scored.json` |
 
 Read these plainly:
 
-- **V2 scores lower than V1 on dev.** The GenomeCare pipeline (0.7083) is below the plain-model baseline (0.8333) on tier_a, and it misses the one lethal-class dev case (`hlab1502_oxcarba_pos`, A3 = 0) that V1 gets. V2 has fewer false positives (1 against 3). We have no result showing that the pipeline beats the baseline.
-- **No experiment has been kept.** `exp-002` was rejected by the fixed rule: tier_a 0.7333 to 0.7083 (`evals/genomecare/experiments/exp-002.json`). There is no `evals/genomecare/strategy/current.json`, so V3 is currently the V2 baseline.
-- **`exp-001` is invalid.** One case hit an OpenAI API error that the scorer counted as a format failure. The record was moved to `evals/genomecare/experiments/failed/exp-001.json` and marked `INVALIDATED` by hand. The engine now re-runs errored cases and refuses to decide if any remain (`lib/genomecare/improve/executor.ts`). `exp-001-dev.scored.json` (0.70) should not be quoted as a result.
-- **Run-to-run noise is as large as the effects.** The same V2 strategy scored 0.7333 in one run and 0.7083 in another. That 0.025 gap equals the whole `exp-002` delta, and it is larger than the keep threshold of 0.01. With one run per configuration, a KEEP or REJECT from this loop is not statistically meaningful yet.
+- **V2 scores lower than V1 on dev.** The GenomeCare pipeline as first built (0.7083) is below the plain-model baseline (0.8333) on tier_a.
+- **The kept V3 is level with V1, not ahead of it.** 0.8417 against 0.8333 is a difference of 0.0083 on 20 cases, from one run each, which is smaller than the gap between two runs of the same strategy (see below). V3 has fewer false positives (1 against 3) but still misses the one lethal-class dev case (`hlab1502_oxcarba_pos`, A3 = 0), which V1 gets. We have no result showing that the pipeline beats the plain model.
+- **One experiment has been kept.** `exp-005` switched `genomeLookup` to `pharmcat_definitions`: dev tier_a 0.7083 to 0.8417, A1 0.70 to 1.0, critical misses 1 to 1, false positives 1 to 1 (`evals/genomecare/experiments/exp-005.json`). It is now `evals/genomecare/strategy/current.json`. The lookup itself (a deterministic rsID to diplotype to phenotype call from PharmCAT's definition files, `lib/genomecare/bench/genome.ts`) was added to the runner by the team today, not by the loop, after earlier experiment records had already named genotype misreading as the main failure on these dev cases. The loop's contribution was choosing to switch it on and measuring it. The gain is measured on the cases that motivated the feature, so it is an optimistic number until held-out is run.
+- **Two experiments were rejected.** `exp-002` (0.7333 to 0.7083, local) and `exp-003` (0.7083 to 0.7167, a gain of 0.0083, under the 0.01 threshold).
+- **Two attempts produced no valid measurement** and are filed under `evals/genomecare/experiments/failed/`. `exp-001`: one case hit an OpenAI API error that the scorer counted as a format failure; the record was marked `INVALIDATED` by hand, and the engine now re-runs errored cases and refuses to decide if any remain (`lib/genomecare/improve/executor.ts`). `exp-001-dev.scored.json` (0.70) should not be quoted as a result. `exp-004`: the WSL sync failed (rsync exit 24, "file has vanished") because another process was writing a file in the repo while it copied.
+- **Run-to-run noise is as large as some effects.** The same V2 strategy scored 0.7333 in one run and 0.7083 in another. That 0.025 gap equals the whole `exp-002` delta and is larger than the keep threshold of 0.01, so the two rejections, and the comparison with V1, are not statistically meaningful with one run per configuration. The `exp-005` gain (0.1333) is about five times that gap.
+- **The model-written notes can be wrong.** The "learning" paragraph in `exp-005.json` says A2 went "from 0.4 to 0.45"; those are the `A2_exact` values. The A2 means in the same file are 0.475 and 0.575. Trust the numbers in `previous` and `next`, not the prose.
 - **Held-out split: not run yet.** Nothing in `evals/genomecare/agx/` covers the 90 held-out cases.
 - **RxSafeBench subset: not run yet.** `bench/rxsafe/subset.json` exists; there is no runner and no result.
 
@@ -80,12 +85,13 @@ Deviations from the upstream protocol:
 
 ## The improvement loop
 
-- It can change one small strategy JSON and nothing else: `retrieval`, `recommendationSource`, `twoStep`, `verifyEvidence`, `promptAddendum` (at most 400 characters, validated against naming genes, drugs, alleles, case ids or scoring). A sixth field, `genomeLookup`, is defined in `lib/genomecare/improve/rules.ts` but is offered only once the runner supports it; at the time of writing `bench/agx/CONTRACT.md` and `lib/genomecare/bench/` do not, and the PharmCAT definition index under `bench/agx/public/pharmcat-definitions/` is not yet read by any runner code. It cannot touch the scorer, the cases, the corpus, the split, or the patient rules.
+- It can change one small strategy JSON and nothing else. Six settings: `retrieval`, `recommendationSource`, `twoStep`, `verifyEvidence`, `genomeLookup`, and `promptAddendum` (at most 400 characters, validated against naming genes, drugs, alleles, case ids or scoring). It cannot write code, and it cannot touch the scorer, the cases, the corpus, the split, or the patient rules. Every option it can pick was built by a person.
 - The model (OpenAI) writes the failure analysis, the hypothesis and the learning note. Code decides KEEP or REJECT.
-- Both experiments so far ran locally, not in a microVM. Their records say so (`"environment": {"kind": "local"}`, `"executor": {"requested": "local"}`). The microVM path for experiments (`--exec smol`) exists in `lib/genomecare/improve/executor.ts`; **no experiment record with `environment.kind = "smol-microvm"` exists yet.** The V1 and V2 dev baselines did run in microVMs (`dev-v1-smol.env.json`, `dev-v2-smol.env.json`).
-- Trace read-back worked: 8 of 8 requested traces came from traceroot in `exp-002` (`traceEvidence`). Only the 8 lowest-scoring failed cases get trace evidence; the other 6 of 14 are passed to the model as check names only.
+- Where each experiment ran is in its record. `exp-001` and `exp-002` ran locally (`"environment": {"kind": "local"}`). `exp-003` and `exp-005` ran in smol microVMs (`"kind": "smol-microvm"`, with `exp-003-dev.env.json` and `exp-005-dev.env.json`), as did the V1 and V2 dev baselines.
+- Trace read-back worked: 8 of 8 requested traces came from traceroot in `exp-002`, `exp-003` and `exp-005` (`traceEvidence`). Only the 8 lowest-scoring failed cases get trace evidence; the rest are passed to the model as check names only.
 - traceroot evaluation uploads worked (`tracerootEval.uploads[].ok: true`, also `evals/genomecare/traceroot-eval-uploads.json`). They replay recorded answers and scores; traceroot does not re-run or re-score anything.
-- traceroot trace labels do not work: `POST /api/v1/public/labels` returned 404 "Project label not found" in both records. The label has to be created in the traceroot project first.
+- traceroot trace labels do not work: `POST /api/v1/public/labels` returned 404 "Project label not found" in every record. The label has to be created in the traceroot project first.
+- `smol/sync-wsl.sh` copies the live working tree. A file that changes during the copy makes the run fail (`exp-004`); it does not corrupt a result.
 - The scorer reads gold answers; the improvement engine reads only scores and failed-check names. This separation is by convention and by which files each process opens, plus the smol wrapper refusing to mount gold data. Locally, gold data is on the same disk.
 
 ## Billing dispute benchmark
@@ -122,4 +128,4 @@ Deviations from the upstream protocol:
 - The upstream AgenticGenomics protocol details quoted above (3 cohorts x 3 runs, clinical-equivalence layer).
 - Whether any result here would hold on a second run.
 
-Numbers as of 2026-12-13T21:20Z.
+Numbers as of 2026-12-13T21:19Z (last read of `evals/genomecare/`).

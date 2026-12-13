@@ -172,6 +172,8 @@ Output:
 
 To run the kept strategy afterwards: `--version v3` in step 7 (it reads `current.json`, and falls back to the V2 baseline when there is none).
 
+Do not edit files in the repo while a `--exec smol` iteration is syncing: `smol/sync-wsl.sh` copies the live tree, and a file that disappears mid-copy fails the run (this is what happened to `exp-004`).
+
 ## 10. Run the billing dispute
 
 Needs the app running and the tunnel up.
@@ -213,4 +215,4 @@ Optional flags: `--tag v3.3.0` (the default), `--cache <dir>`. It downloads Phar
 
 The model does not accept a temperature, so scores vary between runs. Two runs of the same V2 strategy scored 0.7333 and 0.7083 tier_a (`exp-001-incumbent-dev.scored.json`, `dev-v2-smol.scored.json`). Dispute references (`DSP-` plus six digits) are random. See `LIMITATIONS.md`.
 
-Numbers as of 2026-12-13T21:20Z.
+Numbers as of 2026-12-13T21:19Z (last read of `evals/genomecare/`).

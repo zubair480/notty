@@ -11,6 +11,7 @@ export default async function Records() {
       <header><strong>Harborview Health · MyChart</strong><a href="/sim/portal">Sign out</a></header>
       <div className="wrap">
         <h1 id="patient-name">{patient.name}</h1>
+        <p><a className="btn small" id="message-care-team" href="/sim/portal/messages/new">Message your care team</a></p>
         <p className="muted" id="visit-summary">Patient ID {patient.id} · {patient.summary}</p>
 
         <h2>Current medications</h2>

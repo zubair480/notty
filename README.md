@@ -1,3 +1,36 @@
+# GenomeCare
+
+GenomeCare is a personal agent for a patient just home from hospital. It reads the patient's medications and lab results from a patient portal, reads a pharmacogenomic result produced by PharmCAT, checks each prescription against a small set of fixed rules with cited CPIC and FDA sources, lists what a professional should review and what could not be checked, and, only when the patient authorizes it, files a billing dispute for a duplicate pharmacy charge in a real cloud browser. A separate evaluation loop measures a benchmark version of the agent, proposes one change at a time, and keeps a change only if a fixed rule says the measured score improved. It does not diagnose, prescribe, or advise treatment changes.
+
+```mermaid
+flowchart LR
+  patient([Patient]) --> app[Next.js app<br/>patient UI and /eval]
+  vcf[PharmCAT example VCF] --> pc[smol microVM, no network<br/>pgkb/pharmcat:3.3.0] --> rules[Fixed rules, evidence registry,<br/>wording guard]
+  app --> rules
+  app --> notte[Notte cloud browser]
+  notte -- tunnel --> sim[Simulated portal and pharmacy<br/>/sim, served by this app]
+  notte -. asks first .-> auth{Authorization<br/>app or Photon iMessage}
+  bench[Benchmark runner V1/V2/V3<br/>smol microVM or local] --> openai[OpenAI model]
+  bench --> scorer[Official AgenticGenomics scorer] --> evals[(evals/genomecare)] --> app
+  improve[Improvement engine<br/>model proposes, code decides] --> bench
+  notte & bench & improve -. spans .-> tr[traceroot] -. failed traces .-> improve
+```
+
+**Real:** Notte cloud browser sessions; PharmCAT 3.3.0 run unmodified in a local smol microVM (smolvm in WSL2, not smol cloud); benchmark runs in microVMs with an egress allow-list and placeholder credentials; the vendored AgenticGenomics cases and official scorer; traceroot traces, trace read-back and evaluation uploads; OpenAI model calls; Photon approval messages to iMessage.
+**Simulated or synthetic:** the patient, the records, the patient portal, the pharmacy, the charges and the dispute. No real money, provider or pharmacy is involved. Primitive email is mocked. The genome is PharmCAT's public example file.
+
+**Results so far** (20 dev cases, `gpt-5.4-mini`, one run each, files in `evals/genomecare/agx/`): plain model V1 0.8333 tier_a; our pipeline V2 0.7083; V3 after one kept change 0.8417. That is level with the plain model, not ahead of it, and the held-out cases have not been run. Read [LIMITATIONS.md](LIMITATIONS.md) before quoting any number.
+
+- [ATTRIBUTION.md](ATTRIBUTION.md): every third-party source, and what is new here
+- [LIMITATIONS.md](LIMITATIONS.md): what is simulated, unverified or does not work
+- [docs/REPRODUCE.md](docs/REPRODUCE.md): exact commands
+- [DEMO_SCRIPT.md](DEMO_SCRIPT.md): the three-minute demo
+- Evaluation dashboard: run the app and open [`/eval`](http://localhost:3000/eval)
+
+Numbers as of 2026-12-13T21:19Z. Everything below this line is the original boilerplate README, unchanged.
+
+---
+
 # Personal Agents Hackathon boilerplate
 
 A personal agent that does a real chore in a real browser, asks you before it spends money, and gets better each run.

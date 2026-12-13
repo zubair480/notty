@@ -434,19 +434,19 @@ function RowDetail({ row, fallbackTrace, traceUrl }: { row: CaseRunRow | null; f
   );
 }
 
-function CasePanel({ data, caseId, runId, fixture }: { data: EvalData; caseId: string; runId: string; fixture: string | null }) {
+function CasePanel({ data, caseId, runId }: { data: EvalData; caseId: string; runId: string }) {
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [err, setErr] = useState(false);
   const runCount = data.runs.length;
   useEffect(() => {
     let live = true;
     setErr(false);
-    fetch(`/api/eval/case?caseId=${encodeURIComponent(caseId)}${fixture ? `&fixture=${fixture}` : ""}`, { cache: "no-store" })
+    fetch(`/api/eval/case?caseId=${encodeURIComponent(caseId)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: CaseDetail) => { if (live) setDetail(d); })
       .catch(() => { if (live) setErr(true); });
     return () => { live = false; };
-  }, [caseId, fixture, runCount]);
+  }, [caseId, runCount]);
   const shown = detail?.caseId === caseId ? detail : null;
 
   // Every run that has this case, oldest first: that order is the before/after story.
@@ -520,7 +520,7 @@ function CasePanel({ data, caseId, runId, fixture }: { data: EvalData; caseId: s
   );
 }
 
-function FailedCases({ data, fixture, pick }: { data: EvalData; fixture: string | null; pick: { caseId: string; runId: string | null; n: number } | null }) {
+function FailedCases({ data, pick }: { data: EvalData; pick: { caseId: string; runId: string | null; n: number } | null }) {
   const scored = useMemo(() => data.runs.filter((r) => r.status === "scored"), [data.runs]);
   const [runId, setRunId] = useState<string | null>(null);
   const [caseId, setCaseId] = useState<string | null>(null);
@@ -573,7 +573,7 @@ function FailedCases({ data, fixture, pick }: { data: EvalData; fixture: string 
         )}
       </div>
       <div ref={panelRef} className="ev-failed-panel">
-        {caseId ? <CasePanel data={data} caseId={caseId} runId={run.runId} fixture={fixture} /> : (
+        {caseId ? <CasePanel data={data} caseId={caseId} runId={run.runId} /> : (
           <div className="ev-card"><Empty title="Pick a failed case">You will see why it failed, the agent&apos;s answer, and how the same case did in the next experiment.</Empty></div>
         )}
       </div>
@@ -707,19 +707,19 @@ function Admin({ data }: { data: EvalData }) {
 }
 
 // ---------- page ----------
-export default function Dashboard({ initial, fixture, fontClass }: { initial: EvalData; fixture: string | null; fontClass: string }) {
+export default function Dashboard({ initial, fontClass }: { initial: EvalData; fontClass: string }) {
   const [data, setData] = useState(initial);
   const [stale, setStale] = useState(false);
   const [pick, setPick] = useState<{ caseId: string; runId: string | null; n: number } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const r = await fetch(`/api/eval${fixture ? `?fixture=${fixture}` : ""}`, { cache: "no-store" });
+      const r = await fetch("/api/eval", { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
       setData(await r.json());
       setStale(false);
     } catch { setStale(true); }
-  }, [fixture]);
+  }, []);
   useEffect(() => {
     const id = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     const vis = () => { if (!document.hidden) void refresh(); };
@@ -738,12 +738,21 @@ export default function Dashboard({ initial, fixture, fontClass }: { initial: Ev
   const devBest = best("dev"), heldBest = best("heldout");
   const devV1 = head("dev", "v1")?.official?.tier_a ?? null, heldV1 = head("heldout", "v1")?.official?.tier_a ?? null;
   const devT = devBest?.run?.official?.tier_a ?? null, heldT = heldBest?.run?.official?.tier_a ?? null;
-  const statement = devT === null ? "No scored run yet" : devBest!.v !== "v1" && devV1 !== null ? `Dev tier_a ${pct(devV1)} → ${pct(devT)}` : `Dev tier_a ${pct(devT)}`;
+  const devV2 = head("dev", "v2")?.official?.tier_a ?? null, devV3 = head("dev", "v3")?.official?.tier_a ?? null;
+  const nExp = data.experiments.length;
+  // The headline is derived from the files and never assumes improvement.
+  const reference = devV1 !== null && devV2 !== null ? Math.max(devV1, devV2) : devV1 ?? devV2;
+  const statement = devT === null ? "No scored run yet"
+    : devV3 !== null && reference !== null ? (devV3 > reference ? `Dev tier_a ${pct(reference)} → ${pct(devV3)}` : `Kept strategy scores ${pct(devV3)}, not above ${pct(reference)}`)
+    : nExp > 0 && kept === 0 ? "No improvement kept yet"
+    : `Dev tier_a ${pct(devT)}`;
+  const versionFacts = [devV1 !== null ? `V1 baseline ${pct(devV1)}` : null, devV2 !== null ? `V2 GenomeCare ${pct(devV2)}` : null, devV3 !== null ? `V3 self-improving ${pct(devV3)}` : null].filter(Boolean).join(" · ");
+  const expFacts = nExp === 0 ? "No experiment recorded yet." : `${nExp} experiment${nExp === 1 ? "" : "s"}: ${kept} kept, ${rejected} rejected${nExp - kept - rejected > 0 ? `, ${nExp - kept - rejected} undecided` : ""}.`;
 
   return (
     <div className={`gc-eval ${fontClass}`} role="main">
       <div className="ev-strip"><span>{stale ? "Connection lost · retrying" : `Live · every value comes from ${data.source.root}`}</span></div>
-      {data.source.fixture && <div className="ev-fixture" role="alert">Fixture data ({data.source.fixture}) · development fixtures, not benchmark results</div>}
+      {data.source.fixture && <div className="ev-fixture" role="alert">Fixture data · GC_EVAL_DIR is set · these are not benchmark results</div>}
       <header className="ev-top">
         <div className="ev-bar">
           <a className="ev-back" href="/">← Patient app</a>
@@ -760,9 +769,10 @@ export default function Dashboard({ initial, fixture, fontClass }: { initial: Ev
             <div>
               <p className="ev-kicker">Evaluation</p>
               <h1>{statement}</h1>
+              <p className="ev-lead ev-lead-facts">{versionFacts ? `Dev split, official tier_a: ${versionFacts}. ` : ""}{expFacts}</p>
               <p className="ev-lead">AgenticGenomics v3: {b.cases ?? 110} public pharmacogenomic cases{b.genes !== null ? ` across ${b.genes} genes` : ""}, MIT licensed, scored with the benchmark&apos;s own scorer.</p>
             </div>
-            {kept > 0 ? <Stamp tone="go">{kept} kept</Stamp> : running > 0 ? <Stamp tone="warn">Running</Stamp> : devT !== null ? <Stamp tone="warn">{data.experiments.length ? "0 kept" : "Baseline"}</Stamp> : <Stamp tone="warn">Awaiting runs</Stamp>}
+            {kept > 0 ? <Stamp tone="go">{kept} kept</Stamp> : nExp > 0 && rejected === nExp ? <Stamp tone="fail">{rejected} rejected</Stamp> : running > 0 ? <Stamp tone="warn">Running</Stamp> : devT !== null ? <Stamp tone="warn">{nExp ? "0 kept" : "Baseline only"}</Stamp> : <Stamp tone="warn">Awaiting runs</Stamp>}
           </div>
           <div className="ev-panel-body">
             <Gauge fraction={devT} readout={devT === null ? "–" : (devT * 100).toFixed(1)} unit={devT === null ? undefined : "%"} tone={devT === null ? "warn" : "ink"}
@@ -828,7 +838,7 @@ export default function Dashboard({ initial, fixture, fontClass }: { initial: Ev
 
         <section id="ev-failed">
           <div className="ev-sec-head"><h2>Failed cases</h2><p>Pick a case to see why it failed, what the agent answered, and how the same case did in later runs.</p></div>
-          <FailedCases data={data} fixture={fixture} pick={pick} />
+          <FailedCases data={data} pick={pick} />
         </section>
 
         <section id="ev-live">

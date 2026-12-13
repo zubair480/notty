@@ -2,7 +2,6 @@
 // request time and tolerates anything missing or half-written (runs land while the page is open).
 // It never reads bench/agx/data/ (gold answers) and only passes through whitelisted fields.
 import { promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import type {
   CaseDetail, CaseRunRow, Custom, DisputeCase, DisputeEval, Environment, EvalData, Experiment, Fact, LiveDispute, Num,
@@ -69,16 +68,13 @@ function facts(v: unknown, skip: string[] = [], prefix = "", depth = 0): Fact[] 
 export type Source = { dir: string; label: string; fixture: string | null };
 
 /**
- * Default: evals/genomecare. GC_EVAL_DIR overrides it. Outside production, ?fixture=<name> points the loader at
- * <os tmp>/gc-eval-fixtures/<name> so the UI can be developed against realistic shapes without writing into evals/.
- * The dashboard shows a loud banner whenever a fixture is active.
+ * Default: evals/genomecare. The only override is the server-side env var GC_EVAL_DIR (unset by default), used to
+ * develop against fixture files kept outside evals/. There is no URL parameter. The dashboard shows a loud banner
+ * whenever the override is active.
  */
-export function resolveSource(fixture?: string | null): Source {
-  if (fixture && process.env.NODE_ENV !== "production" && /^[a-z0-9][a-z0-9-]{0,40}$/.test(fixture)) {
-    return { dir: path.join(os.tmpdir(), "gc-eval-fixtures", fixture), label: `fixture:${fixture}`, fixture };
-  }
+export function resolveSource(): Source {
   const env = process.env.GC_EVAL_DIR;
-  if (env) return { dir: path.resolve(env), label: env, fixture: null };
+  if (env) return { dir: path.resolve(env), label: env, fixture: env };
   return { dir: path.resolve("evals", "genomecare"), label: "evals/genomecare", fixture: null };
 }
 
@@ -226,8 +222,8 @@ async function loadRun(dir: string, runId: string, files: Set<string>, splitSize
 
 const when = (r: RunSummary) => Date.parse(r.startedAt ?? r.scoredAt ?? r.endedAt ?? r.updatedAt ?? "") || 0;
 
-export async function loadEvalData(fixture?: string | null): Promise<EvalData> {
-  const src = resolveSource(fixture);
+export async function loadEvalData(): Promise<EvalData> {
+  const src = resolveSource();
   const agx = path.join(src.dir, "agx");
 
   // Public benchmark inputs (no gold fields): used for case and split counts.
@@ -381,8 +377,8 @@ export async function loadEvalData(fixture?: string | null): Promise<EvalData> {
 }
 
 /** One case across every run that has a row for it: the agent's raw answer, stages, flags, evidence ids, trace. */
-export async function loadCaseDetail(caseId: string, fixture?: string | null): Promise<CaseDetail> {
-  const src = resolveSource(fixture);
+export async function loadCaseDetail(caseId: string): Promise<CaseDetail> {
+  const src = resolveSource();
   const agx = path.join(src.dir, "agx");
   const files = (await list(agx)).filter((f) => f.endsWith(".jsonl"));
   const runs: CaseDetail["runs"] = [];

@@ -1,7 +1,7 @@
 # Attribution
 
 What GenomeCare took from other people, and what was written for this hackathon.
-Numbers as of 2026-12-13T21:20Z (see the note at the end of `LIMITATIONS.md`).
+Numbers as of 2026-12-13T21:19Z (last read of `evals/genomecare/`).
 
 ## Third-party sources
 
@@ -12,7 +12,7 @@ Numbers as of 2026-12-13T21:20Z (see the note at the end of `LIMITATIONS.md`).
 | RxSafeBench | https://github.com/CAS-SIAT-XinHai/RxSafeBench | CC0 1.0, commit `0a608fb` | Data, verbatim: 20 items (7 contraindication, 13 interaction). Citation in `bench/rxsafe/README.md`. | `bench/rxsafe/subset.json`. Prepared only: **not run yet**, there is no result file for it under `evals/`. |
 | PharmCAT (program) | https://pharmcat.clinpgx.org , image `pgkb/pharmcat:3.3.0` | MPL-2.0 | The official container image, run unmodified. No PharmCAT source is in this repo. | Run by `smol/pharmcat.sh`; transcript in `evals/pharmcat-smol-run.txt` |
 | PharmCAT example VCF | https://pharmcat.clinpgx.org/examples/pharmcat.example2.vcf | Published by PharmCAT as an example (synthetic sample data, per the transcript header) | Used as the demo genome input. The VCF itself is not committed. | A trimmed copy of the PharmCAT report for it is a test fixture: `tests/fixtures/pharmcat.example2.report.trimmed.json` |
-| PharmCAT allele and phenotype definition files | https://github.com/PharmGKB/PharmCAT , tag `v3.3.0` (commit `cda4da5`) | MPL-2.0; the derived index stays under MPL-2.0 | Data, reduced: a compact index generated from `definition/alleles/<GENE>_translation.json` and `phenotype/<GENE>.json` for 22 genes. Nothing in it is hand-written. | `bench/agx/public/pharmcat-definitions/index.json` and `README.md`, built by `scripts/gc-build-allele-index.ts` |
+| PharmCAT allele and phenotype definition files | https://github.com/PharmGKB/PharmCAT , tag `v3.3.0` (commit `cda4da5`) | MPL-2.0; the derived index stays under MPL-2.0 | Data, reduced: a compact index generated from `definition/alleles/<GENE>_translation.json` and `phenotype/<GENE>.json` for 22 genes. Nothing in it is hand-written. | `bench/agx/public/pharmcat-definitions/index.json` and `README.md`, built by `scripts/gc-build-allele-index.ts`; read by `callGenotype()` in `lib/genomecare/bench/genome.ts` when the strategy sets `genomeLookup: pharmcat_definitions` |
 | Personal Agent Bench (traceroot) | https://github.com/traceroot-ai/personal-agent-bench | MIT | Earlier work in this repo ran its tasks and audited it. The clone itself is git-ignored and not committed. | `bench/PLAYBOOK*.md`, `bench/LESSONS*.md`, `bench/loop.sh`, `bench/learn.py`, `bench/loop-scores.txt`, `evals/LOOPHOLES.md`, `evals/BENCH_NOTES.md`, `evals/bench-audit-*` |
 | CPIC guidelines | https://cpicpgx.org | Linked only | Links and titles as evidence. No guideline text is copied into the patient rules. (CPIC text does appear in the benchmark corpus, which comes from AgenticGenomics.) | `evidence` registry in `lib/genomecare/rules.ts` |
 | FDA labels via DailyMed | https://dailymed.nlm.nih.gov | Linked only | Links and titles as evidence. No label text is copied. | `evidence` registry in `lib/genomecare/rules.ts` |
@@ -59,7 +59,7 @@ Newly implemented for GenomeCare:
 | Notte billing dispute workflow (login, read statement, authorization, file, verify) | `lib/genomecare/dispute.ts`, `app/api/genomecare/dispute/route.ts`, `scripts/gc-dispute.ts` |
 | Notte record retrieval from the patient portal | `lib/genomecare/records.ts`, `app/api/genomecare/records/route.ts` |
 | PharmCAT-in-smol runner and report parser | `smol/pharmcat.sh`, `lib/genomecare/pharmcat.ts`, `scripts/pharmcat-import.ts`, `tests/pharmcat.test.ts` |
-| Benchmark runner, V1/V2/V3 agents, genotype parsing, guideline table reading | `scripts/gc-bench.ts`, `lib/genomecare/bench/{agent,data,genome,guideline}.ts`, `tests/gc-bench.test.ts` |
+| Benchmark runner, V1/V2/V3 agents, genotype parsing, deterministic genotype call from the PharmCAT definition index, guideline table reading | `scripts/gc-bench.ts`, `lib/genomecare/bench/{agent,data,genome,guideline}.ts`, `tests/gc-bench.test.ts` |
 | PharmCAT definition index builder | `scripts/gc-build-allele-index.ts` |
 | Scorer wrapper and its tests (the scoring functions themselves are upstream, called unchanged) | `bench/agx/score.py`, `bench/agx/test_score.py`, `bench/agx/CONTRACT.md` |
 | smol benchmark wrapper and WSL sync | `smol/bench.sh`, `smol/sync-wsl.sh` |

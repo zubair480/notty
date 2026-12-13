@@ -8,6 +8,6 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   const caseId = req.nextUrl.searchParams.get("caseId");
   if (!caseId || caseId.length > 120) return NextResponse.json({ error: "caseId is required" }, { status: 400 });
-  const data = await loadCaseDetail(caseId, req.nextUrl.searchParams.get("fixture"));
+  const data = await loadCaseDetail(caseId);
   return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
 }

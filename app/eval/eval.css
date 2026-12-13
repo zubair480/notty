@@ -130,6 +130,8 @@
 .gc-eval .ev-kicker::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--teal-live); box-shadow: 0 0 8px var(--teal-live); }
 .gc-eval .ev-panel-head h1 { font: 700 clamp(27px, 6.6vw, 44px)/1.04 var(--display); letter-spacing: -0.02em; text-wrap: balance; font-variant-numeric: tabular-nums; }
 .gc-eval .ev-lead { margin-top: 10px; color: #b9bcc1; font-size: 15px; max-width: 64ch; }
+.gc-eval .ev-lead-facts { color: #e7e8ea; font: 500 12px/1.6 var(--mono); letter-spacing: 0.02em; max-width: 78ch; }
+.gc-eval .ev-panel .ev-stamp-fail { color: #ff6b61; }
 .gc-eval .ev-panel-body { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; padding: 22px 16px; }
 .gc-eval .ev-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
 .gc-eval .ev-panel-foot { padding: 16px 16px 20px; border-top: 1px solid var(--line); background: linear-gradient(180deg, #fcfbf8, #f7f6f2); border-radius: 0 0 3px 3px; }

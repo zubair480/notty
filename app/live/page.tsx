@@ -139,7 +139,7 @@ export default function LivePage() {
         <section className="lv-panel lv-stage">
           <div className="lv-head"><h2>Agent browser</h2><span>{live ? job?.title : "Idle"}</span></div>
           <div className="lv-browser">
-            <div className="lv-chrome"><i /><i /><i /><div className="lv-url">{live ? job?.site : "about:blank"}</div>{live && <b>Live</b>}</div>
+            <div className="lv-chrome"><i /><i /><i /><div className="lv-url">{live ? job?.site : "about:blank"}</div>{live && run.viewerUrl && <a href={run.viewerUrl} target="_blank" rel="noreferrer">Full screen ↗</a>}{live && <b>Live</b>}</div>
             <div className="lv-view">
               {live && run.viewerUrl ? (
                 <iframe src={run.viewerUrl} title="Live view of the browser the agent is controlling" />

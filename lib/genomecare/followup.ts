@@ -9,7 +9,7 @@ import { initTracing, observe, updateCurrentSpan, updateCurrentTrace, getCurrent
 import { read, update, id, now, type Run } from "../store";
 import { requestApproval, consumeApproval } from "../trust/approvals";
 import { config } from "../config";
-import { simBaseUrl } from "./dispute";
+import { simBaseUrl, AGENT_VIEWPORT } from "./dispute";
 import { simLogins, medications as directMeds, labs as directLabs, fixtureGenotype } from "./data";
 import { checkMedications, evidence, wordingProblems, type Finding } from "./rules";
 import { loadGenotype } from "./pharmcat";
@@ -97,7 +97,7 @@ export async function runFollowup(opts: { autoApprove?: boolean; onStart?: (run:
       if (!request) {
         result = { outcome: "nothing_to_send", detail: "No finding needs professional review, so no message was sent." };
       } else {
-        const s = await notte().sessions.start({ viewport_width: config.notte.viewport.width, viewport_height: config.notte.viewport.height, idle_timeout_minutes: 5, max_duration_minutes: Number(process.env.NOTTE_MAX_SESSION_MINUTES ?? 15), tags: { purpose: "genomecare-followup" } });
+        const s = await notte().sessions.start({ viewport_width: AGENT_VIEWPORT.width, viewport_height: AGENT_VIEWPORT.height, idle_timeout_minutes: 5, max_duration_minutes: Number(process.env.NOTTE_MAX_SESSION_MINUTES ?? 15), tags: { purpose: "genomecare-followup" } });
         sessionId = s.session_id;
         patch({ sessionId, viewerUrl: embedUrl(s.viewer_url ?? ""), result: { preview: request } });
         opts.onStart?.(read().runs.find((r) => r.id === run.id)!);

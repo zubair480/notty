@@ -59,8 +59,8 @@
 .lv-chrome > i { width: 10px; height: 10px; border-radius: 50%; background: #e5e7eb; }
 .lv-url { flex: 1; min-width: 0; margin-left: 8px; padding: 5px 12px; border-radius: 8px; background: var(--soft); font: 400 12px/1.4 var(--lv-mono), monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-chrome b { font-size: 11px; font-weight: 600; color: #fff; background: var(--bad); padding: 3px 8px; border-radius: 6px; letter-spacing: 0.02em; }
-.lv-view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.lv-view iframe { height: 100%; max-height: 100%; aspect-ratio: 430 / 655; max-width: 100%; border: 0; border-radius: 10px; background: #fff; box-shadow: 0 8px 30px -12px rgba(15, 20, 25, 0.25); }
+.lv-view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.lv-view iframe { width: 100%; max-height: 100%; aspect-ratio: 1120 / 700; border: 0; border-radius: 10px; background: #fff; box-shadow: 0 8px 30px -12px rgba(15, 20, 25, 0.25); }
 .lv-idle { max-width: 360px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .lv-idle h3 { font-size: 18px; font-weight: 600; }
 .lv-idle p { color: var(--muted); font-size: 14px; }
@@ -116,3 +116,6 @@
   .lv-brand em, .lv-chip { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lv * { animation: none !important; } }
+
+.lv-chrome a { font-size: 12px; font-weight: 500; color: #0f766e; text-decoration: none; white-space: nowrap; }
+.lv-chrome a:hover { text-decoration: underline; }

@@ -6,7 +6,7 @@ import path from "node:path";
 import { notte, embedUrl, stopSession } from "../notte";
 import { initTracing, observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../tracing";
 import { config } from "../config";
-import { simBaseUrl } from "./dispute";
+import { simBaseUrl, AGENT_VIEWPORT } from "./dispute";
 import { simLogins, type Lab, type Medication } from "./data";
 
 export type RetrievedRecords = {
@@ -78,8 +78,8 @@ export async function retrieveRecords(opts: { onStart?: (viewerUrl: string) => v
       });
     try {
       const s = await notte().sessions.start({
-        viewport_width: config.notte.viewport.width,
-        viewport_height: config.notte.viewport.height,
+        viewport_width: AGENT_VIEWPORT.width,
+        viewport_height: AGENT_VIEWPORT.height,
         idle_timeout_minutes: 3,
         max_duration_minutes: 5,
         tags: { purpose: "genomecare-records" },

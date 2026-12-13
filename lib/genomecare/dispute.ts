@@ -13,6 +13,9 @@ import { config } from "../config";
 import { findDuplicateCharges } from "./rules";
 import { simLogins, type Charge } from "./data";
 
+/** The agent browses at desktop size so the live view fills the console. */
+export const AGENT_VIEWPORT = { width: 1120, height: 700 };
+
 /** The execution strategy. This, and only this, is what the improvement loop may change. */
 export type Strategy = {
   version: string;
@@ -125,8 +128,8 @@ export async function runDispute(opts: DisputeOptions = {}): Promise<Run> {
     const t0 = Date.now();
     try {
       const s = await notte().sessions.start({
-        viewport_width: config.notte.viewport.width,
-        viewport_height: config.notte.viewport.height,
+        viewport_width: AGENT_VIEWPORT.width,
+        viewport_height: AGENT_VIEWPORT.height,
         idle_timeout_minutes: 5,
         max_duration_minutes: Number(process.env.NOTTE_MAX_SESSION_MINUTES ?? 15),
         tags: { purpose: "genomecare-dispute" },

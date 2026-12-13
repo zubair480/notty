@@ -6,7 +6,10 @@ import { z } from "zod";
 export const RETRIEVAL = ["none", "gene", "gene_drug"] as const;
 export const RECOMMENDATION_SOURCE = ["model", "guideline_row"] as const;
 export const GENOME_LOOKUP = ["off", "pharmcat_definitions"] as const;
-export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup"] as const;
+export const SAFETY_CHECK = ["off", "guideline_avoid"] as const;
+export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup", "safetyCheck"] as const;
+/** Fields that exist only once the runner supports them. Absent in a strategy means "off". */
+export const OPTIONAL_FIELDS = ["genomeLookup", "safetyCheck"] as const;
 export type Field = (typeof FIELDS)[number];
 export const ADDENDUM_MAX = 400;
 
@@ -19,6 +22,7 @@ export const strategySchema = z.object({
   promptAddendum: z.string().max(ADDENDUM_MAX),
   /** Present only once the runner supports it (see bench/agx/CONTRACT.md). Absent means "off". */
   genomeLookup: z.enum(GENOME_LOOKUP).optional(),
+  safetyCheck: z.enum(SAFETY_CHECK).optional(),
 });
 export type Strategy = z.infer<typeof strategySchema>;
 
@@ -31,8 +35,44 @@ export type Metrics = { official: Official; custom: Custom };
 
 // ---- keep rule ---------------------------------------------------------------------------------
 export const MIN_TIER_A_GAIN = 0.01;
+export const RUNS_PER_SIDE = 2;
 export const DECISION_RULE =
-  "KEEP only if dev official.tier_a improves by more than 0.01 AND custom.critical_misses does not increase AND custom.false_positives does not increase; otherwise REJECT. Decided in code (lib/genomecare/improve/rules.ts), never by the model.";
+  "The incumbent and the candidate are each run twice on the same 20 dev cases. KEEP only if the MEAN dev official.tier_a over the candidate's two runs exceeds the mean over the incumbent's two runs by more than 0.01 AND mean custom.critical_misses does not increase AND mean custom.false_positives does not increase; otherwise REJECT. Decided in code (lib/genomecare/improve/rules.ts), never by the model.";
+
+/** Mean of every numeric metric over several runs of the same strategy, plus the tier_a spread. */
+export function meanMetrics(runs: Metrics[]): { mean: Metrics; spread: { tierAMin: number; tierAMax: number; tierARange: number } } {
+  if (!runs.length) throw new Error("meanMetrics: no runs");
+  const avg = <T extends Record<string, unknown>>(rows: T[]): T => {
+    const out: Record<string, number> = {};
+    for (const k of Object.keys(rows[0])) {
+      const vals = rows.map((r) => r[k]);
+      if (vals.every(finite)) out[k] = vals.reduce((a, b) => a + b, 0) / vals.length;
+    }
+    return out as T;
+  };
+  const tiers = runs.map((r) => r.official.tier_a);
+  const [tierAMin, tierAMax] = [Math.min(...tiers), Math.max(...tiers)];
+  return { mean: { official: avg(runs.map((r) => r.official)), custom: avg(runs.map((r) => r.custom)) }, spread: { tierAMin, tierAMax, tierARange: Math.round((tierAMax - tierAMin) * 1e6) / 1e6 } };
+}
+
+/** The strategy's behaviour, ignoring its version label; absent optional fields count as "off". */
+export function strategyKey(s: Partial<Strategy> | undefined): string {
+  if (!s) return "";
+  return JSON.stringify({ retrieval: s.retrieval, recommendationSource: s.recommendationSource, twoStep: s.twoStep, verifyEvidence: s.verifyEvidence, promptAddendum: (s.promptAddendum ?? "").trim(), genomeLookup: s.genomeLookup ?? "off", safetyCheck: s.safetyCheck ?? "off" });
+}
+
+export type PastRejection = { id: string; field: string; to: unknown; incumbent?: Partial<Strategy> };
+/**
+ * A rejection only says the change did not help THAT incumbent. It blocks the same change while the
+ * incumbent is unchanged; once the incumbent's behaviour differs, the change is open to be tested again.
+ * A rejection with no recorded incumbent cannot be shown to be stale, so it stays blocked.
+ */
+export function splitRejections(rejections: PastRejection[], incumbent: Strategy): { blocked: PastRejection[]; reopened: PastRejection[] } {
+  const now = strategyKey(incumbent);
+  const blocked = rejections.filter((r) => !r.incumbent || strategyKey(r.incumbent) === now);
+  const stillBlocked = (r: PastRejection) => blocked.some((b) => sameChange(b, r));
+  return { blocked, reopened: rejections.filter((r) => !blocked.includes(r) && !stillBlocked(r)) };
+}
 
 export type SafetyRegression = { criticalMissesBefore: number; criticalMissesAfter: number; falsePositivesBefore: number; falsePositivesAfter: number; ok: boolean };
 export type KeepDecision = { decision: "KEEP" | "REJECT"; tierADelta: number; improved: boolean; safetyRegression: SafetyRegression; reasons: string[] };
@@ -85,6 +125,7 @@ export function parseValue(field: Field, to: unknown): { ok: true; value: string
   if (field === "retrieval") return (RETRIEVAL as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `retrieval must be one of ${RETRIEVAL.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "recommendationSource")
     return (RECOMMENDATION_SOURCE as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `recommendationSource must be one of ${RECOMMENDATION_SOURCE.join(" | ")}, got ${JSON.stringify(to)}` };
+  if (field === "safetyCheck") return (SAFETY_CHECK as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `safetyCheck must be one of ${SAFETY_CHECK.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "genomeLookup") return (GENOME_LOOKUP as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `genomeLookup must be one of ${GENOME_LOOKUP.join(" | ")}, got ${JSON.stringify(to)}` };
   return { ok: true, value: to.trim() };
 }
@@ -126,12 +167,12 @@ export function validateProposal(input: { proposal: Proposal; incumbent: Strateg
   const parsed = parseValue(field, proposal.to);
   if (!parsed.ok) return { ok: false, errors: [parsed.error] };
   const to = parsed.value;
-  const from = incumbent[field] ?? "off"; // only genomeLookup can be absent, and absent means "off"
+  const from = incumbent[field] ?? "off"; // only the optional fields can be absent, and absent means "off"
 
   if (norm(to) === norm(from)) errors.push(`${field} is already ${JSON.stringify(from)} in the incumbent strategy: the change must differ from it`);
   if (field === "promptAddendum") errors.push(...addendumViolations(to as string, lexicon));
   const repeat = rejected.find((r) => sameChange(r, { field, to }));
-  if (repeat) errors.push(`${field} -> ${JSON.stringify(to)} was already tried and REJECTED in an earlier experiment: propose something else`);
+  if (repeat) errors.push(`${field} -> ${JSON.stringify(to)} was already tried and REJECTED against this same incumbent strategy: propose something else`);
 
   if (!proposal.hypothesis?.trim()) errors.push("hypothesis is empty");
   if (!proposal.expectedImprovement?.trim()) errors.push("expectedImprovement is empty");

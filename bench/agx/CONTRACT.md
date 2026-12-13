@@ -55,6 +55,7 @@ plus `<out>.meta.json`: `{ runId, version, strategy, model, split, n, startedAt,
   "twoStep": false,            // call the diplotype/phenotype first, then look up the recommendation
   "verifyEvidence": true,      // check the answer against the retrieved guideline text
   "genomeLookup": "off" | "pharmcat_definitions",  // deterministic rsID -> diplotype -> phenotype from PharmCAT allele definitions (bench/agx/public/pharmcat-definitions); default "off"
+  "safetyCheck": "off" | "guideline_avoid",  // safety_validation: if the guideline row matched for the final phenotype/carrier status says to avoid the drug, the DRUG line is rewritten to say so (flag safety_check_enforced_avoid; safety_check_no_row when no row); default "off"
   "promptAddendum": "" }       // <= 400 chars of extra instruction
 ```
 Default v2 baseline: `{version:"v2-baseline", retrieval:"gene", recommendationSource:"model", twoStep:false, verifyEvidence:true, promptAddendum:""}`.

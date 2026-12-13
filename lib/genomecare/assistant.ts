@@ -111,7 +111,7 @@ async function doctorFlow(channel: Channel) {
   await say("On it. I am signing in to your patient portal now and drafting a message to your cardiologist. I will show you what it says and ask before I send it.", channel);
   const run = await runFollowup();
   const r = (run.result ?? {}) as { outcome?: string; reference?: string; recipient?: string };
-  if (r.outcome === "message_sent") return say(`Sent. ${String(r.recipient).split(" · ")[0]}'s office received your review request. Reference ${r.reference}. I will let you know when they reply.`, outcomeChannel(channel));
+  if (r.outcome === "message_sent") return say(`Sent. ${String(r.recipient).split(" · ")[0]}'s office received your review request. Reference ${r.reference}.`, outcomeChannel(channel));
   if (r.outcome === "not_authorized") return say("Okay, I did not send anything.", outcomeChannel(channel));
   return say("I could not send the message. Nothing was sent. Please try again in a minute.", outcomeChannel(channel));
 }
@@ -135,7 +135,11 @@ export async function handleUserMessage(text: string, channel: Channel): Promise
   const approval = pendingApproval();
 
   if (intent === "yes" || intent === "no") {
-    if (!approval) return say("Nothing is waiting for your answer right now.", channel);
+    if (!approval) {
+      // A second "yes" right after the first (for example from the phone and the console) needs no reply.
+      const recent = read().approvals.some((a) => a.decidedAt && Date.now() - Date.parse(a.decidedAt) < 120_000);
+      return recent ? undefined : say("Nothing is waiting for your answer right now.", channel);
+    }
     decide(approval.id, intent === "yes", channel === "photon" ? "phone" : "console");
     const isMessage = /review request|message/i.test(approval.action);
     if (intent === "no") return say(isMessage ? "Okay. I will not send the message." : "Okay. I will not file the dispute.", channel);

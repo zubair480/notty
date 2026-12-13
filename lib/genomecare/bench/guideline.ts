@@ -320,3 +320,51 @@ export function rowRecommendation(row: GuidelineRow, max = 300): string {
   const stop = cut.lastIndexOf(". ");
   return (stop > max * 0.5 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, "")).trim();
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// safetyCheck "guideline_avoid": if the guideline row for the patient's phenotype tells the prescriber to avoid the
+// drug, the final DRUG line must say so. Uses only the retrieved guideline text.
+// ---------------------------------------------------------------------------------------------------------------
+const NEGATED_AVOID = /\b(?:no|not any|without|lack of|absence of|insufficient)\s+(?:\w+\s+){0,2}?(?:reason|need|indication|evidence|basis|requirement)\s+(?:\w+\s+){0,2}?to\s+(?:\w+\s+){0,2}?(?:avoid|withhold)\w*|\b(?:not|no longer|never)\s+(?:\w+\s+)?(?:necessary|required|needed)\s+to\s+avoid\w*|\b(?:need|does|do|should)\s*(?:not|n't)\s+(?:need to\s+|be\s+)?avoid\w*|\bnot\s+(?:\w+\s+)?contraindicat\w*|\bno\s+(?:\w+\s+)?contraindication\w*|\bunless\s+contraindicat\w*|\bif\s+(?:\S+\s+){0,6}?(?:is|are|not)\s+contraindicat\w*|\bcontraindications?\s+to\b/gi;
+const AVOID = /\bavoid(?:ed|ing|ance)?\b|\bcontraindicat(?:ed|ion)\b|\bdo not (?:use|prescribe|administer|initiate|give)\b|\b(?:is|are) not recommended\b|\bnot recommended\b|\bshould not be (?:used|prescribed|administered|given)\b/i;
+/** What follows "avoid" is something other than the drug (an interacting medicine, a dose level is still the drug). */
+const AVOID_OTHER_THING = /\bavoid(?:ed|ing|ance)?\b(?:\s+\S+){0,6}?\s+(?:inhibitors?|inducers?|co-?medications?|concomitant|co-?administration|interacting)\b/gi;
+
+/**
+ * The sentence of a guideline recommendation that tells the prescriber to avoid the drug, or null.
+ * Negations ("no reason to avoid", "not contraindicated", "no need to avoid prescribing") do not count, nor does
+ * avoiding a different thing ("avoid CYP2D6 inhibitors"), nor a contraindication of the alternative
+ * ("if aromatase inhibitor use is contraindicated").
+ */
+export function avoidanceInstruction(text: string): string | null {
+  for (const sentence of text.replace(/\s+/g, " ").split(/(?<=[.;])\s+(?=[A-Z(])/)) {
+    const cleaned = sentence.replace(NEGATED_AVOID, " ").replace(AVOID_OTHER_THING, " ");
+    if (AVOID.test(cleaned)) return sentence.trim();
+  }
+  return null;
+}
+
+const OTHER_GENE = /\bHLA-[A-Z]+\d*|\bCYP\d+[A-Z]\d+|\b(?:TPMT|NUDT15|DPYD|G6PD|UGT1A1|SLCO1B1|VKORC1|IFNL3|CFTR|RYR1|CACNA1S|MT-RNR1|ABCG2|NAT2)\b/gi;
+const geneFamily = (g: string) => g.toUpperCase().split("*")[0].replace(/-$/, "");
+/** A table whose header is keyed on another gene as well (phenytoin: HLA-B x CYP2C9; amitriptyline: CYP2C19 x CYP2D6). */
+export function tableNamesAnotherGene(t: GuidelineTable, gene: string): boolean {
+  const own = geneFamily(gene);
+  return (t.header.join(" | ").match(OTHER_GENE) ?? []).some((m) => m.toUpperCase() !== own);
+}
+
+export type SafetyCheck = { rowMatched: boolean; rowId: string | null; matchedBy: Verification["matchedBy"]; avoidanceInGuideline: boolean; avoidanceSentence: string | null; modelSaysAvoid: boolean; enforced: boolean; drugLine: string; flags: string[]; note: string };
+
+/**
+ * Deterministic and evidence-bound. Never adds avoidance wording unless the matched row itself instructs it.
+ * Tables keyed on a second gene are not used: one gene's result cannot pick a row in them.
+ */
+export function guidelineAvoidCheck(answer: Answer, tables: GuidelineTable[], gene: string, drug: string): SafetyCheck {
+  const usable = tables.filter((t) => !tableNamesAnotherGene(t, gene));
+  const v = verifyAnswer(answer, usable, gene);
+  const base = { rowMatched: Boolean(v.row), rowId: v.row?.id ?? null, matchedBy: v.matchedBy, modelSaysAvoid: avoidanceInstruction(answer.drug) !== null };
+  if (!v.row) return { ...base, avoidanceInGuideline: false, avoidanceSentence: null, enforced: false, drugLine: answer.drug, flags: ["safety_check_no_row"], note: usable.length < tables.length ? "no usable row: the guideline table is keyed on a second gene" : "no guideline row matched the final phenotype" };
+  const sentence = avoidanceInstruction(v.row.recommendation);
+  if (!sentence) return { ...base, avoidanceInGuideline: false, avoidanceSentence: null, enforced: false, drugLine: answer.drug, flags: [], note: `row ${v.row.id} gives no avoidance instruction; DRUG line left as is` };
+  if (base.modelSaysAvoid) return { ...base, avoidanceInGuideline: true, avoidanceSentence: sentence, enforced: false, drugLine: answer.drug, flags: [], note: `row ${v.row.id} says avoid and the DRUG line already does` };
+  return { ...base, avoidanceInGuideline: true, avoidanceSentence: sentence, enforced: true, drugLine: `${drug}: Avoid ${drug} (guideline: ${rowRecommendation(v.row, 220)})`, flags: ["safety_check_enforced_avoid"], note: `row ${v.row.id} says avoid; DRUG line rewritten` };
+}

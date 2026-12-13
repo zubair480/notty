@@ -25,11 +25,13 @@ export type Strategy = {
   verifyEvidence: boolean;
   /** Deterministic rsID -> diplotype -> phenotype from PharmCAT's allele definitions (genome_processing). */
   genomeLookup: "off" | "pharmcat_definitions";
+  /** safety_validation: if the matched guideline row says to avoid the drug, the DRUG line must say so. */
+  safetyCheck: "off" | "guideline_avoid";
   /** <= 400 chars of extra instruction. */
   promptAddendum: string;
 };
 
-export const V2_BASELINE: Strategy = { version: "v2-baseline", retrieval: "gene", recommendationSource: "model", twoStep: false, verifyEvidence: true, genomeLookup: "off", promptAddendum: "" };
+export const V2_BASELINE: Strategy = { version: "v2-baseline", retrieval: "gene", recommendationSource: "model", twoStep: false, verifyEvidence: true, genomeLookup: "off", safetyCheck: "off", promptAddendum: "" };
 /** v1 has no strategy; this label only fills the strategyVersion field. */
 export const V1_STRATEGY_VERSION = "v1-standard";
 
@@ -49,6 +51,7 @@ export function normaliseStrategy(raw: unknown): Strategy {
     twoStep: s.twoStep === true,
     verifyEvidence: s.verifyEvidence !== false,
     genomeLookup: s.genomeLookup === "pharmcat_definitions" ? "pharmcat_definitions" : "off",
+    safetyCheck: s.safetyCheck === "guideline_avoid" ? "guideline_avoid" : "off",
     promptAddendum: typeof s.promptAddendum === "string" ? s.promptAddendum.slice(0, 400) : "",
   };
 }

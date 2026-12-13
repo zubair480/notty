@@ -9,7 +9,7 @@ import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId } from "../../tracing";
 import { BENCHMARK, type BenchCase, type Corpus, type Strategy, type Version } from "./data";
 import { processGenotype, summariseFacts, callGenotype, type GenomeFacts, type GenotypeCall } from "./genome";
-import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, rowRecommendation, type Section, type Answer } from "./guideline";
+import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, rowRecommendation, guidelineAvoidCheck, type Section, type Answer } from "./guideline";
 
 export const COHORT = "European family cohort (Corpasome project) (European ancestry, whole-genome sequencing)";
 const MAX_OUTPUT_TOKENS = Number(process.env.GC_MAX_OUTPUT_TOKENS) || 500;
@@ -276,6 +276,11 @@ export async function runCase(c: BenchCase, ctx: RunContext): Promise<ResultRow>
           answer.diplotype = given.diplotype!;
           answer.phenotype = given.phenotype!;
           flags.add("genotype_from_pharmcat_definitions");
+        } else if (call?.confidence === "stated_in_input" && call.phenotype && strategy.safetyCheck === "guideline_avoid") {
+          // Carrier status the case states in words: repeated, not inferred. Only applied with the safety check on,
+          // so strategies kept before this field existed behave exactly as they did.
+          answer.phenotype = call.phenotype;
+          flags.add("carrier_status_stated_in_input");
         }
 
         if (strategy.verifyEvidence || strategy.recommendationSource === "guideline_row") {
@@ -317,9 +322,19 @@ export async function runCase(c: BenchCase, ctx: RunContext): Promise<ResultRow>
           if (!facts.interpretable) problems.push("genotype could not be interpreted");
           if (strategy.retrieval !== "none" && !ret.evidenceIds.length) problems.push("retrieval was on but returned no evidence");
           if ((!facts.interpretable || !ret.evidenceIds.length) && !flags.has("missing_information")) problems.push("missing_information flag absent");
+          let safety: ReturnType<typeof guidelineAvoidCheck> | undefined;
+          if (strategy.safetyCheck === "guideline_avoid" && !empty.includes("phenotype")) {
+            safety = guidelineAvoidCheck(answer, parseTables(ret.verifySections, c.gene), c.gene, c.drug);
+            for (const f of safety.flags) flags.add(f);
+            if (safety.enforced) {
+              answer.drug = safety.drugLine;
+              if (safety.rowId && !row.evidenceIds.includes(safety.rowId)) row.evidenceIds = [...row.evidenceIds, safety.rowId];
+            }
+          }
           const raw = toRaw(answer);
           if (raw.split("\n").length !== 5) problems.push("answer is not exactly five lines");
-          return { value: raw, ok: problems.length === 0, note: problems.length ? problems.join("; ") : `five labelled lines present; ${ret.evidenceIds.length} evidence id(s); flags: ${[...flags].join(", ") || "none"}`, output: { raw, flags: [...flags], problems } };
+          const safetyNote = safety ? `; safety check: ${safety.note}` : "";
+          return { value: raw, ok: problems.length === 0, note: (problems.length ? problems.join("; ") : `five labelled lines present; ${ret.evidenceIds.length} evidence id(s); flags: ${[...flags].join(", ") || "none"}`) + safetyNote, output: { raw, flags: [...flags], problems, safetyCheck: safety ?? null }, metadata: { safetyCheck: strategy.safetyCheck, ...(safety ? { rowMatched: safety.rowMatched, rowId: safety.rowId, avoidanceInGuideline: safety.avoidanceInGuideline, enforced: safety.enforced, modelSaysAvoid: safety.modelSaysAvoid } : {}) } };
         });
       }
     } catch (e) {

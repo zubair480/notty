@@ -76,7 +76,7 @@ describe("proposal validation", () => {
     expect(errorsOf(check({ field: "promptAddendum", to: "  " }))).toMatch(/already ""/);
   });
   it("rejects a change that was already REJECTED, and allows it otherwise", () => {
-    expect(errorsOf(check({}, [{ field: "recommendationSource", to: "guideline_row" }]))).toMatch(/already tried and REJECTED/);
+    expect(errorsOf(check({}, [{ field: "recommendationSource", to: "guideline_row" }]))).toMatch(/REJECTED/);
     expect(check({}, [{ field: "retrieval", to: "gene_drug" }]).ok).toBe(true);
     expect(errorsOf(check({ field: "twoStep", to: "true" }, [{ field: "twoStep", to: true }]))).toMatch(/REJECTED/);
     expect(sameChange({ field: "promptAddendum", to: "Be  Careful." }, { field: "promptAddendum", to: "be careful." })).toBe(true);
@@ -208,5 +208,69 @@ describe("genomeLookup field", () => {
   it("is refused while the field is not offered", () => {
     const v = validateProposal({ proposal: { ...base, field: "genomeLookup", to: "pharmcat_definitions" }, incumbent: V2_BASELINE, failedCaseIds, rejected: [], lexicon, allowedFields: ["retrieval", "twoStep"] });
     expect(errorsOf(v)).toMatch(/field must be one of retrieval \| twoStep/);
+  });
+});
+
+import { meanMetrics, splitRejections, strategyKey } from "../lib/genomecare/improve/rules";
+
+describe("decision on means of two runs", () => {
+  it("averages every numeric metric and reports the spread", () => {
+    const r = meanMetrics([m(0.7, 1, 2), m(0.8, 0, 2)]);
+    expect(r.mean.official.tier_a).toBeCloseTo(0.75);
+    expect(r.mean.custom).toEqual({ critical_misses: 0.5, false_positives: 2 });
+    expect(r.spread).toEqual({ tierAMin: 0.7, tierAMax: 0.8, tierARange: 0.1 });
+    expect(() => meanMetrics([])).toThrow();
+  });
+  it("one lucky run does not carry a candidate over the threshold", () => {
+    const prev = meanMetrics([m(0.733), m(0.708)]).mean;
+    expect(keepDecision(prev, meanMetrics([m(0.75), m(0.7)]).mean).decision).toBe("REJECT");
+    expect(keepDecision(prev, meanMetrics([m(0.8), m(0.78)]).mean).decision).toBe("KEEP");
+  });
+  it("a critical miss in one of two candidate runs is a regression of the mean", () => {
+    const d = keepDecision(meanMetrics([m(0.7, 1, 0), m(0.7, 1, 0)]).mean, meanMetrics([m(0.9, 1, 0), m(0.9, 2, 0)]).mean);
+    expect(d.decision).toBe("REJECT");
+    expect(d.safetyRegression).toMatchObject({ criticalMissesBefore: 1, criticalMissesAfter: 1.5, ok: false });
+  });
+  it("states the two-run rule", () => {
+    expect(DECISION_RULE).toMatch(/each run twice/);
+    expect(DECISION_RULE).toMatch(/MEAN/);
+  });
+});
+
+describe("rejections reopen when the incumbent changes", () => {
+  const withLookup = { ...V2_BASELINE, version: "v3-exp005", genomeLookup: "pharmcat_definitions" as const };
+  const rej = [
+    { id: "exp-002", field: "recommendationSource", to: "guideline_row", incumbent: V2_BASELINE },
+    { id: "exp-003", field: "twoStep", to: true, incumbent: { ...V2_BASELINE, genomeLookup: "off" as const } },
+    { id: "exp-009", field: "retrieval", to: "none" },
+  ];
+  it("blocks a rejection made against the same incumbent, whatever its version label", () => {
+    const s = splitRejections(rej, { ...V2_BASELINE, version: "renamed" });
+    expect(s.blocked.map((r) => r.id)).toEqual(["exp-002", "exp-003", "exp-009"]);
+    expect(s.reopened).toEqual([]);
+    expect(strategyKey(V2_BASELINE)).toBe(strategyKey({ ...V2_BASELINE, version: "x", genomeLookup: "off", safetyCheck: "off" }));
+  });
+  it("reopens rejections made under a different incumbent, but not ones with no recorded incumbent", () => {
+    const s = splitRejections(rej, withLookup);
+    expect(s.reopened.map((r) => r.id)).toEqual(["exp-002", "exp-003"]);
+    expect(s.blocked.map((r) => r.id)).toEqual(["exp-009"]);
+    expect(validateProposal({ proposal: base, incumbent: withLookup, failedCaseIds, rejected: s.blocked, lexicon }).ok).toBe(true);
+  });
+  it("keeps a change blocked if it was also rejected against the current incumbent", () => {
+    const s = splitRejections([...rej, { id: "exp-010", field: "recommendationSource", to: "guideline_row", incumbent: withLookup }], withLookup);
+    expect(s.reopened.map((r) => r.id)).toEqual(["exp-003"]);
+    expect(errorsOf(validateProposal({ proposal: base, incumbent: withLookup, failedCaseIds, rejected: s.blocked, lexicon }))).toMatch(/REJECTED against this same incumbent/);
+  });
+});
+
+describe("safetyCheck field", () => {
+  it("validates like the other closed fields", () => {
+    const v = check({ field: "safetyCheck", to: "guideline_avoid" });
+    expect(v.ok && v.change).toEqual({ field: "safetyCheck", from: "off", to: "guideline_avoid" });
+    expect(errorsOf(check({ field: "safetyCheck", to: "strict" }))).toMatch(/safetyCheck must be one of/);
+  });
+  it("accepts a concrete medication instruction as a prompt addendum", () => {
+    const v = check({ field: "promptAddendum", to: "When the retrieved guideline text says to avoid the drug or that it is contraindicated for the called phenotype, the DRUG line must say avoid explicitly and name an alternative if the guideline gives one. Do not soften it to caution or monitoring." });
+    expect(v.ok).toBe(true);
   });
 });

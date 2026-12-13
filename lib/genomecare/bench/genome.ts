@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { REPO_ROOT } from "./data";
+import { carrierPolarity } from "./guideline";
 // genome_processing: turn the benchmark's free-text genotype into structured facts. Deterministic, no model call.
 // It only restates what the string says (rsIDs, alleles, zygosity, named star alleles, HLA status, copy number).
 // It does not map rsIDs to star alleles: that interpretation is left to the model with the guideline text.
@@ -106,7 +107,7 @@ export type GenotypeCall = {
   phenotype: string | null;
   activityScore?: string;
   source: string;
-  confidence: "definition_match" | "none";
+  confidence: "definition_match" | "stated_in_input" | "none";
   rsids: string[];
   evidenceId: string | null;
   note: string;
@@ -137,6 +138,12 @@ const alleleOrder = (name: string) => {
 export function callGenotype(facts: GenomeFacts, genotype: string, index: AlleleIndex | null = loadAlleleIndex()): GenotypeCall {
   const source = `pharmcat-definitions-${index?.version ?? "unavailable"}`;
   const none = (note: string): GenotypeCall => ({ diplotype: null, phenotype: null, source, confidence: "none", rsids: [], evidenceId: null, note });
+  // HLA genes are not in PharmCAT. If the case itself states carrier status for this allele in plain words, repeat it.
+  if (/^HLA-/i.test(facts.gene)) {
+    const stated = facts.hla && facts.gene.toUpperCase().endsWith(facts.hla.allele.replace(/^HLA-?[A-Z0-9]*/i, "").toUpperCase()) ? facts.hla.status : carrierPolarity(genotype, facts.gene);
+    if (!stated || /\bor\b/i.test(genotype)) return none(`${facts.gene} is not a PharmCAT gene and the case does not state carrier status for it in words`);
+    return { diplotype: null, phenotype: `${facts.gene} ${stated === "positive" ? "positive (carrier)" : "negative (non-carrier)"}`, source: "case input", confidence: "stated_in_input", rsids: [], evidenceId: null, note: `carrier status stated in the case: ${stated}` };
+  }
   if (!index) return none("allele definition index not found");
   const g = index.genes[facts.gene];
   if (!g) return none(`${facts.gene} has no PharmCAT allele definition`);

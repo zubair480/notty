@@ -22,7 +22,8 @@ const failed = (c: { tier_a: number; failedChecks?: string[] }) => c.tier_a < 1 
 
 type Kept = { experimentId?: string; proposedChange?: { field: string; from: unknown; to: unknown } };
 
-export async function runAblations(opts: { executor: Executor }): Promise<string[]> {
+/** `fresh`: do not reuse earlier runs of the ablated strategy; `only`: one field. A fresh record is written next to the first one. */
+export async function runAblations(opts: { executor: Executor; fresh?: boolean; only?: string }): Promise<string[]> {
   const tracing = initImproveTracing();
   const incumbent = loadIncumbent();
   const devIds = new Set(readJson<{ dev: string[] }>("bench/agx/public/split.json")?.dev ?? []);
@@ -36,7 +37,8 @@ export async function runAblations(opts: { executor: Executor }): Promise<string
 
   for (const k of kept) {
     const { field, from, to } = k.proposedChange!;
-    const id = `abl-${field}`;
+    if (opts.only && opts.only !== field) continue;
+    const id = `abl-${field}${opts.fresh ? "-fresh" : ""}`;
     const ablated: Strategy = strategySchema.parse({ ...incumbent, [field]: from, version: `${incumbent.version}-without-${field}` });
     const strategyPath = `evals/genomecare/strategy/candidates/${id}.json`;
     fs.writeFileSync(abs(strategyPath), `${JSON.stringify(ablated, null, 2)}\n`);
@@ -49,7 +51,7 @@ export async function runAblations(opts: { executor: Executor }): Promise<string
       traceId = getCurrentTraceId() ?? null;
       updateCurrentTrace({ tags: ["genomecare", "ablation", id], metadata: { workflow: "genomecare-ablation", benchmark: "agenticgenomics-v3", split: "dev", field, keptBy: k.experimentId, executor: opts.executor } });
       // Reuse clean scored dev runs of exactly the ablated strategy (for example the loop's own experiment that removed the change).
-      const without: ScoredRun[] = findRunsOf(ablated, devIds, envKind).slice(0, RUNS_PER_SIDE);
+      const without: ScoredRun[] = opts.fresh ? [] : findRunsOf(ablated, devIds, envKind).slice(0, RUNS_PER_SIDE);
       const reused = without.map((r) => r.runId);
       if (reused.length) console.log(`  reusing scored dev run(s) of the ablated strategy: ${reused.join(", ")}`);
       const taken = new Set(fs.readdirSync(abs(AGX_DIR)).map((f) => f.split(".jsonl")[0].split(".scored")[0]));

@@ -1,6 +1,6 @@
 // The V3 improvement loop for the GenomeCare benchmark engine.
 //   npx tsx --env-file-if-exists=.env scripts/gc-improve.ts --iterations 1 [--baseline-run <runId>[,<runId>]] [--exec smol|local] [--stop-after-no-keep N]
-//   npx tsx --env-file-if-exists=.env scripts/gc-improve.ts --ablate [--exec smol|local]   (what each kept change is worth: dev runs with it removed)
+//   npx tsx --env-file-if-exists=.env scripts/gc-improve.ts --ablate [--exec smol|local] [--fresh] [--field <name>]   (what each kept change is worth: dev runs with it removed)
 //   npx tsx scripts/gc-improve.ts --journey     (rebuild evals/genomecare/journey.json and journey.md from the records; runs nothing)
 //
 // The incumbent and the candidate are each measured with two dev runs; the decision is made on the means.
@@ -32,7 +32,7 @@ async function main() {
   if (process.argv.includes("--ablate")) {
     const exec = arg("exec") ?? "smol";
     if (exec !== "smol" && exec !== "local") throw new Error('--exec must be "smol" or "local"');
-    const files = await runAblations({ executor: exec });
+    const files = await runAblations({ executor: exec, fresh: process.argv.includes("--fresh"), only: arg("field") });
     writeJourney();
     console.log(`\nablations written: ${files.join(", ") || "none (no kept change in force)"}`);
     await flushTraces();

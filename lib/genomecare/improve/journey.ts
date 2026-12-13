@@ -145,7 +145,26 @@ export function buildJourney() {
     };
   });
 
+  // Every strategy that has clean, scored, full dev runs on disk, grouped by the strategy label the run recorded.
+  const devIds = new Set(readJson<{ dev: string[] }>("bench/agx/public/split.json")?.dev ?? []);
+  const groups = new Map<string, ScoredRun[]>();
+  for (const f of fs.readdirSync(abs(AGX_DIR)).filter((x) => x.endsWith(".scored.json")).sort()) {
+    const run = readScored(f.replace(/\.scored\.json$/, ""));
+    if (!run || run.cases.length !== devIds.size || run.cases.some((c) => !devIds.has(c.caseId))) continue;
+    if (readRows(run.runId).some((x) => x.error)) continue;
+    const key = `${run.version ?? "?"} | ${run.strategyVersion ?? "?"}`;
+    groups.set(key, [...(groups.get(key) ?? []), run]);
+  }
+  const mean = (xs: number[]) => r4(xs.reduce((a, b) => a + b, 0) / xs.length);
+  const devByStrategy = [...groups.entries()].map(([key, runs]) => ({
+    agent: key.split(" | ")[0], strategyVersion: key.split(" | ")[1], runs: runs.length, runIds: runs.map((x) => x.runId),
+    tierAEachRun: runs.map((x) => r4(x.official.tier_a)), tier_a: mean(runs.map((x) => x.official.tier_a)), A1: mean(runs.map((x) => x.official.A1)), A2: mean(runs.map((x) => x.official.A2)), A3: mean(runs.map((x) => x.official.A3)),
+    criticalMisses: mean(runs.map((x) => x.custom.critical_misses)), falsePositives: mean(runs.map((x) => x.custom.false_positives)),
+    tokensInPerRun: runs.every((x) => typeof x.custom.tokens_in === "number") ? Math.round(runs.reduce((n, x) => n + (x.custom.tokens_in ?? 0), 0) / runs.length) : null,
+  })).filter((g) => g.runs >= 4).sort((a, b) => (b.tier_a ?? 0) - (a.tier_a ?? 0));
+
   return {
+    devByStrategy,
     replications,
     generatedAt: new Date().toISOString(),
     note: "Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.",
@@ -204,6 +223,11 @@ export function journeyMarkdown(j: Journey): string {
         out.push("");
       }
     }
+  }
+  if (j.devByStrategy.length) {
+    out.push("## Dev scores by strategy (only strategies with at least four full dev runs)", "", "Means over the runs listed. A strategy label here is what the run itself recorded; rows that are not the current strategy are baselines, removals or side measurements, not kept strategies.", "", "| Agent | Strategy | Runs | tier_a each run | Mean tier_a | A1 | A2 | A3 | Lethal-class misses | False positives | Input tokens per run |", "|---|---|---|---|---|---|---|---|---|---|---|");
+    for (const g of j.devByStrategy) out.push(`| ${g.agent} | ${g.strategyVersion} | ${g.runs} | ${g.tierAEachRun.join(", ")} | ${g.tier_a} | ${g.A1} | ${g.A2} | ${g.A3} | ${g.criticalMisses} | ${g.falsePositives} | ${g.tokensInPerRun ?? ""} |`);
+    out.push("");
   }
   out.push("## Every experiment", "", "| Experiment | Change | Runs per side | Dev tier_a before → after | Decision | Traces read from traceroot | Loop trace |", "|---|---|---|---|---|---|---|");
   for (const e of j.experiments) {

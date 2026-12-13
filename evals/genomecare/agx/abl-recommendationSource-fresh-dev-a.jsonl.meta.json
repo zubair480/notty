@@ -1,0 +1,29 @@
+{
+  "runId": "abl-recommendationSource-fresh-dev-a",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp009-without-recommendationSource",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "variantRowMatch": "off",
+    "noTableRecommendation": "off",
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v3-exp009-without-recommendationSource",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T23:33:22.971Z",
+  "endedAt": "2026-12-13T23:33:29.663Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-abl-recommendationSource-fresh-dev-a",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

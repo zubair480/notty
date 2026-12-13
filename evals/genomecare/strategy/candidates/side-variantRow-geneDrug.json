@@ -1,0 +1,11 @@
+{
+  "version": "v3-exp009-side-variantRow-geneDrug",
+  "retrieval": "gene_drug",
+  "recommendationSource": "guideline_action",
+  "twoStep": false,
+  "verifyEvidence": true,
+  "promptAddendum": "",
+  "genomeLookup": "pharmcat_definitions",
+  "safetyCheck": "off",
+  "variantRowMatch": "stated_variant"
+}

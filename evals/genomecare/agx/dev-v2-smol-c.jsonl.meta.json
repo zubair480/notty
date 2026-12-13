@@ -1,0 +1,29 @@
+{
+  "runId": "dev-v2-smol-c",
+  "version": "v2",
+  "strategy": {
+    "version": "v2-baseline",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "off",
+    "safetyCheck": "off",
+    "variantRowMatch": "off",
+    "noTableRecommendation": "off",
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v2-baseline",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T23:29:44.132Z",
+  "endedAt": "2026-12-13T23:29:54.139Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-dev-v2-smol-c",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

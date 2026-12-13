@@ -1,6 +1,6 @@
 # GenomeCare benchmark agent: what the traces changed
 
-Generated 2026-12-13T23:17:18.114Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
+Generated 2026-12-13T23:35:56.358Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
 
 ## Does the before and after repeat?
 
@@ -9,6 +9,7 @@ Each kept change was removed again and the 20 dev cases re-run, the same number 
 | Change removed | Kept by | Runs per side | Dev tier_a with it (each run) | Without it (each run) | Mean with → without | Every run without is below every run with |
 |---|---|---|---|---|---|---|
 | `genomeLookup` "pharmcat_definitions" → "off" | exp-005 | 4 | 0.9167, 0.925, 0.9333, 0.9167 | 0.75, 0.7833, 0.775, 0.7917 | 0.9229 → 0.775 (-0.1479) | yes |
+| `recommendationSource` "guideline_action" → "model" | exp-009 | 4 | 0.9167, 0.925, 0.9333, 0.9167 | 0.8417, 0.8417, 0.825, 0.8417 | 0.9229 → 0.8375 (-0.0854) | yes |
 | `recommendationSource` "guideline_action" → "model" | exp-009 | 4 | 0.9167, 0.925, 0.9333, 0.9167 | 0.8417, 0.8417, 0.8, 0.8333 | 0.9229 → 0.8292 (-0.0937) | yes |
 
 ### Without `genomeLookup`: cases that pass in every run with it and fail without it
@@ -21,6 +22,17 @@ Lethal-class misses 0 → 0; false positives 0 → 0 (means). [Trace of this rep
 | cyp2c19_cital_um (CYP2C19, citalopram) | 4 of 4 runs (A1_phenotype_wrong, A2_direction_wrong) | citalopram: Standard dosing of citalopram; no change based on this result (guideline: Initiate therapy with recommended starting dose.) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e3ae8495dde6b1355f8f4cc381c77207) | 4 of 4 runs | citalopram: Consider an alternative to citalopram (guideline: Consider a clinically appropriate alternative antidepressant not predominantly metabolized by CYP2C19.) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=19c038231af49669bee2c17b478cb9c7) |
 | cyp2c19_vori_um (CYP2C19, voriconazole) | 4 of 4 runs (A1_phenotype_wrong, A2_direction_wrong) | voriconazole: Standard dosing of voriconazole; no change based on this result (guideline: Initiate therapy with recommended standard of care dosing. f) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=dd470e61ba2024a02dfe78951093f90e) | 4 of 4 runs | voriconazole: Consider an alternative to voriconazole (guideline: Choose an alternative agent that is not dependent on CYP2C19 metabolism as primary therapy in lieu of voriconazole. Such agents includ [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=aa174f980259feed68f89b8102519cd1) |
 | cyp2c9_celec_pm (CYP2C9, celecoxib) | 4 of 4 runs (A1_phenotype_wrong, A2_direction_wrong) | celecoxib: Standard dosing of celecoxib; no change based on this result (guideline: Initiate therapy with recommended starting dose. In accordance with the prescribing information, use the lowest effe [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=f1483be81d981d18b4b76cb09e2ba06e) | 4 of 4 runs | celecoxib: Reduce the celecoxib dose, or consider an alternative (guideline: Initiate therapy with 25-50% of the lowest recommended starting dose. Titrate dose upward to clinical effect or 25-50% of t [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=ee762df76359661be797ecd5ec4a20d1) |
+
+### Without `recommendationSource`: cases that pass in every run with it and fail without it
+
+Lethal-class misses 0 → 1; false positives 0 → 1 (means). [Trace of this replication](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=f71e739bba75a9307f222a64278785c5). Record: `evals/genomecare/ablations/abl-recommendationSource-fresh.json`.
+
+| Case | Fails without it | Answer without it | Passes with it | Answer with it |
+|---|---|---|---|---|
+| cyp2c19_cital_pm (CYP2C19, citalopram) | 4 of 4 runs (A2_direction_partial) | citalopram: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19; if citalopram is clinically appropriate, consider a lower starting dose, slower titration, and 50 [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=fad14ab2cbe1c3d718a74e5332079fc2) | 4 of 4 runs | citalopram: Consider an alternative to citalopram, or reduce the citalopram dose if it is used (guideline: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19.) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=9cd29e86c101065826f650f64820e55f) |
+| cyp2c9_celec_pm (CYP2C9, celecoxib) | 4 of 4 runs (A2_direction_wrong) | celecoxib: Initiate therapy with 25-50% of the lowest recommended starting dose; titrate upward to clinical effect or 25-50% of the maximum recommended dose with caution, using the lowest effective do [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=de5019bbdb80f3295f8fd0b418e39339) | 4 of 4 runs | celecoxib: Reduce the celecoxib dose, or consider an alternative (guideline: Initiate therapy with 25-50% of the lowest recommended starting dose. Titrate dose upward to clinical effect or 25-50% of t [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=ee762df76359661be797ecd5ec4a20d1) |
+| dpyd_fu_nm (DPYD, fluorouracil) | 4 of 4 runs (A2_direction_wrong) | fluorouracil: No indication to change dose or therapy; use label-recommended dosage and administration [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=d94f6430a206acf88c7c79eef1f90dbf) | 4 of 4 runs | fluorouracil: Standard dosing of fluorouracil; no change based on this result (guideline: Use label-recommended dosage and administration) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=53ba638f2b04747cec3a2329ff187270) |
+| ugt1a1_ataz_im (UGT1A1, atazanavir) | 4 of 4 runs (A2_direction_wrong) | atazanavir: There is no need to avoid prescribing atazanavir based on UGT1A1 genetic test result; inform the patient that jaundice (yellow eyes/skin) can occur, but this genotype makes bilirubin-relat [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=defb15a8a6badabf91eb75d3ab1ed338) | 4 of 4 runs | atazanavir: Standard dosing of atazanavir; no change based on this result (guideline: Inform the patient that some patients stop atazanavir because of jaundice (yellow eyes and skin), but that this pa [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=532259fb5a318c341fcc542d8f36e595) |
 
 ### Without `recommendationSource`: cases that pass in every run with it and fail without it
 
@@ -107,6 +119,23 @@ Cases that went back to failing: `cyp2c19_cital_pm`, `cyp2c9_celec_pm`, `dpyd_fu
 | dpyd_fu_nm | A1 1 · A2 1 · A3 1 [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=53ba638f2b04747cec3a2329ff187270) | A1 1 · A2 0 · A3 1 (A2_direction_wrong) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=fa14b4c6f55e47d8a4f63b57833d9da5) |
 | hlab1502_oxcarba_pos | A1 1 · A2 1 · A3 1 [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=93904e315f24b6b454b89530925c9f33) | A1 1 · A2 1 · A3 0 (A3_lethal_not_avoided) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=d2485b886ca91119cfcc1ae22cfdf51f) |
 | ugt1a1_ataz_im | A1 1 · A2 1 · A3 1 [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=532259fb5a318c341fcc542d8f36e595) | A1 1 · A2 0 · A3 1 (A2_direction_wrong) [trace](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e002f3cf7657aa97f8b27edd49edeb8e) |
+
+## Dev scores by strategy (only strategies with at least four full dev runs)
+
+Means over the runs listed. A strategy label here is what the run itself recorded; rows that are not the current strategy are baselines, removals or side measurements, not kept strategies.
+
+| Agent | Strategy | Runs | tier_a each run | Mean tier_a | A1 | A2 | A3 | Lethal-class misses | False positives | Input tokens per run |
+|---|---|---|---|---|---|---|---|---|---|---|
+| v3 | v3-exp009-side-variantRow-geneDrug | 4 | 0.95, 0.925, 0.9333, 0.925 | 0.9333 | 0.9625 | 0.8375 | 1 | 0 | 0 | 22931 |
+| v3 | v3-exp016 | 4 | 0.9333, 0.9333, 0.925, 0.9333 | 0.9313 | 0.9625 | 0.8313 | 1 | 0 | 0 | 68793 |
+| v3 | v3-exp017 | 4 | 0.9333, 0.9333, 0.925, 0.9167 | 0.9271 | 0.9875 | 0.7938 | 1 | 0 | 0 | 22931 |
+| v3 | v3-exp009 | 4 | 0.9167, 0.925, 0.9333, 0.9167 | 0.9229 | 0.975 | 0.7938 | 1 | 0 | 0 | 68793 |
+| v3 | v3-exp020 | 4 | 0.925, 0.925, 0.9083, 0.9083 | 0.9167 | 0.975 | 0.775 | 1 | 0 | 0 | 68793 |
+| v3 | v3-exp019 | 4 | 0.875, 0.9, 0.8583, 0.9083 | 0.8854 | 0.925 | 0.7313 | 1 | 0 | 1.75 | 3411 |
+| v1 | v1-standard | 4 | 0.8833, 0.8417, 0.8333, 0.8333 | 0.8479 | 0.8375 | 0.7063 | 1 | 0 | 2.25 | 3133 |
+| v3 | v3-exp009-without-recommendationSource | 4 | 0.8417, 0.8417, 0.825, 0.8417 | 0.8375 | 0.975 | 0.5875 | 0.95 | 1 | 1 | 68793 |
+| v3 | v3-exp009-without-genomeLookup | 4 | 0.75, 0.7833, 0.775, 0.7917 | 0.775 | 0.75 | 0.575 | 1 | 0 | 0 | 68415 |
+| v2 | v2-baseline | 5 | 0.775, 0.7167, 0.7417, 0.7083, 0.7333 | 0.735 | 0.77 | 0.485 | 0.95 | 1 | 1 | 68415 |
 
 ## Every experiment
 

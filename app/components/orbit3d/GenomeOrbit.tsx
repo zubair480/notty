@@ -218,7 +218,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
       renderer.setSize(w, h, false);
       labels.setSize(w, h);
       camera.aspect = w / h;
-      camera.position.setLength(w / h < 0.75 ? 27 : w / h < 1.05 ? 21 : 17.5);
+      camera.position.setLength(w / h < 0.75 ? 31 : w / h < 1.35 ? 23.5 : 19.5);
       camera.updateProjectionMatrix();
     };
     const ro = new ResizeObserver(resize);

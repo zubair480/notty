@@ -625,12 +625,12 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-13T23:03:56.787Z",
+  "generatedAt": "2026-12-13T23:17:18.114Z",
   "note": "Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.",
   "counts": {
-    "experiments": 16,
+    "experiments": 17,
     "kept": 2,
-    "rejected": 14
+    "rejected": 15
   },
   "experiments": [
     {
@@ -1490,6 +1490,63 @@
         "ugt1a1_ataz_im"
       ],
       "loopTraceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=a0cca2152c97340253398fbe8fc741e0"
+    },
+    {
+      "id": "exp-020",
+      "file": "evals/genomecare/experiments/exp-020.json",
+      "decision": "REJECT",
+      "startedAt": "2026-12-13T23:13:15.812Z",
+      "change": {
+        "field": "noTableRecommendation",
+        "from": "off",
+        "to": "section_text"
+      },
+      "testedAgainst": "v3-exp009",
+      "whatTheTracesShowed": "Across the failed cases, the pipeline usually gets the genotype and often the guideline row right, but the final DRUG line is frequently not rewritten into the benchmark’s exact action wording. The strongest trace pattern is `matchedRowId` present with `guidelineActionApplied:true`, yet the answer still scores only partial on A2 because the model’s phrasing diverges from the expected direction. The outliers are cases where genome_processing never produced a stable call, and one case where clinical_retrieval failed to surface any matching recommendation row at all.",
+      "failedStage": "medication_check",
+      "rootCause": "Most failures come from medication_check producing a direction/wording that is only partially aligned with the benchmark, especially when the correct genotype and guideline row are already found but the final DRUG sentence uses a weaker or different action phrase.",
+      "hypothesis": "A small subset of failures come from cases where no recommendation table is found, so the DRUG line stays model-written and never gets deterministically bound to the guideline section text; enabling section_text fallback should convert those no-row/no-table cases into exact guideline-text recommendations.",
+      "tracesRead": 8,
+      "tracesReadFromTraceroot": 8,
+      "runsPerSide": 4,
+      "before": {
+        "tier_a": 0.9229,
+        "A1": 0.975,
+        "A2": 0.7938,
+        "A3": 1,
+        "criticalMisses": 0,
+        "falsePositives": 0,
+        "runIds": [
+          "exp-009-dev-a",
+          "exp-009-dev-b",
+          "v3-exp009-dev-c",
+          "v3-exp009-dev-d"
+        ]
+      },
+      "after": {
+        "tier_a": 0.9167,
+        "A1": 0.975,
+        "A2": 0.775,
+        "A3": 1,
+        "criticalMisses": 0,
+        "falsePositives": 0,
+        "runIds": [
+          "exp-020-dev-a",
+          "exp-020-dev-b",
+          "exp-020-dev-c",
+          "exp-020-dev-d"
+        ]
+      },
+      "tierADelta": -0.0062,
+      "decidedBy": "rule in code (lib/genomecare/improve/rules.ts)",
+      "decisionReasons": [
+        "tier_a changed by -0.0063, which is not more than 0.01"
+      ],
+      "casesFixed": [
+        "hlab1502_oxcarba_pos"
+      ],
+      "casesNewlyFailing": [],
+      "loopTraceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=76c9fc3163c3b7ba151e1e001da85ed6"
     }
   ],
   "keptChanges": [

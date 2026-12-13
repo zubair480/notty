@@ -1,6 +1,6 @@
 # GenomeCare benchmark agent: what the traces changed
 
-Generated 2026-12-13T23:03:56.787Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
+Generated 2026-12-13T23:17:18.114Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
 
 ## Does the before and after repeat?
 
@@ -128,6 +128,7 @@ Cases that went back to failing: `cyp2c19_cital_pm`, `cyp2c9_celec_pm`, `dpyd_fu
 | exp-016 | `variantRowMatch` → "stated_variant" | 4 | 0.9229 → 0.9313 | REJECT | 8 of 8 | [open](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=62b800a0dd01cd1a9b2620496a7c9658) |
 | exp-017 | `retrieval` → "gene_drug" | 4 | 0.9229 → 0.9271 | REJECT | 8 of 8 | [open](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=6c202b71d95efdc1918da649d269c935) |
 | exp-019 | `retrieval` → "none" | 4 | 0.9229 → 0.8854 | REJECT | 8 of 8 | [open](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=a0cca2152c97340253398fbe8fc741e0) |
+| exp-020 | `noTableRecommendation` → "section_text" | 4 | 0.9229 → 0.9167 | REJECT | 8 of 8 | [open](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=76c9fc3163c3b7ba151e1e001da85ed6) |
 
 ## Held-out runs on disk (90 cases each; every row is one look)
 

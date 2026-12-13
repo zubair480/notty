@@ -17,10 +17,11 @@ import path from "node:path";
 import { checkMedications, wordingProblems } from "./rules";
 import { loadGenotype } from "./pharmcat";
 import { runGenome } from "./genome-run";
+import { answerHealthQuestion, fixedSafetyReply } from "./buddy";
 import { medications as directMeds, labs as directLabs, fixtureGenotype } from "./data";
 
 export type Channel = "photon" | "console";
-const INTENTS = ["greet", "medications", "genome", "doctor", "bill", "yes", "no", "status", "help"] as const;
+const INTENTS = ["greet", "medications", "genome", "doctor", "bill", "yes", "no", "status", "help", "question"] as const;
 type Intent = (typeof INTENTS)[number];
 
 /** Say something to the user. When a phone is connected every message goes there, wherever the request was typed. */
@@ -34,19 +35,20 @@ async function say(text: string, channel: Channel) {
 /** Results and questions always reach the phone when one is connected, wherever the request was typed. */
 const outcomeChannel = (channel: Channel): Channel => (!config.photon.mock && read().photonSpace?.spaceId ? "photon" : channel);
 
-const HELP = "Here is what I can do:\n\n• GENOME: process your genome file in a private sandbox\n• MEDS: check your medications against your genome and records\n• DOCTOR: ask your cardiologist to review anything I flag\n• BILL: check your pharmacy bill for mistakes\n• STATUS: what I am working on\n\nI always ask before I send or file anything.";
+const HELP = "Here is what I can do:\n\n• GENOME: process your genome file in a private sandbox\n• MEDS: check your medications against your genome and records\n• DOCTOR: ask your cardiologist to review anything I flag\n• BILL: check your pharmacy bill for mistakes\n• STATUS: what I am working on\n\nYou can also just ask me things, or send a photo of a meal: I answer using your medications, gene results and labs.\n\nI always ask before I send or file anything.";
 
+/** Only short, unmistakable commands are matched here. Anything conversational goes to the model, then the buddy. */
 function quickIntent(text: string): Intent | undefined {
-  const t = text.trim().toLowerCase();
-  if (/^(yes|y|yep|yeah|ok|okay|sure|approve|send it|go ahead|do it)\b/.test(t)) return "yes";
-  if (/^(no|n|nope|don'?t|stop|cancel|deny)\b/.test(t)) return "no";
-  if (/^(hi|hey|hello|start|yo)\b/.test(t)) return "greet";
-  if (/^(help|menu|options|\?)$/.test(t)) return "help";
-  if (/\b(status|progress|update)\b/.test(t)) return "status";
-  if (/\b(doctor|cardiologist|dr\.?|care team|physician)\b/.test(t)) return "doctor";
-  if (/\b(bill|charge|charged|pharmacy|dispute|refund|invoice|statement)\b/.test(t)) return "bill";
-  if (/\b(process|run|read|analy[sz]e|sequence)\b.*\b(genome|dna|genes?|pharmcat)\b|\bpharmcat\b/.test(t)) return "genome";
-  if (/\b(med|meds|medication|medications|medicine|pill|pills|prescription|prescriptions|drug|genome|gene|dna)\b/.test(t)) return "medications";
+  const t = text.trim().toLowerCase().replace(/[.!]+$/, "");
+  if (/^(yes|y|yep|yeah|ok|okay|sure|approve|send it|go ahead|do it)$/.test(t)) return "yes";
+  if (/^(no|n|nope|don'?t|stop|cancel|deny)$/.test(t)) return "no";
+  if (/^(hi|hey|hello|start|yo)$/.test(t)) return "greet";
+  if (/^(help|menu|options|\?|what can you do)$/.test(t)) return "help";
+  if (/^(status|progress|any update|update)$/.test(t)) return "status";
+  if (/^(genome|(please )?(process|run|read|analy[sz]e)\b.{0,20}\b(genome|dna|genes?|pharmcat))$/.test(t)) return "genome";
+  if (/^(meds|(please )?(check|review)\b.{0,12}\b(meds|medications?|medicines?|prescriptions?))$/.test(t)) return "medications";
+  if (/^(doctor|(please )?(ask|message|contact)\b.{0,12}\b(doctor|cardiologist|care team))$/.test(t)) return "doctor";
+  if (/^(bill|(please )?(check|review|dispute)\b.{0,12}\b(bill|charges?|statement|pharmacy bill))$/.test(t)) return "bill";
   return undefined;
 }
 
@@ -56,11 +58,11 @@ async function modelIntent(text: string): Promise<Intent> {
     const { output } = await generateText({
       model: model(),
       output: Output.object({ schema: z.object({ intent: z.enum(INTENTS) }) }),
-      prompt: `A patient texted their health assistant. Classify the message into exactly one intent.\n- medications: wants their medications checked or explained\n- genome: wants their genome file processed or re-read\n- doctor: wants their doctor or care team contacted\n- bill: about a pharmacy bill, charge or dispute\n- status: asks what is happening\n- yes / no: answers a pending question\n- greet: a greeting\n- help: anything else\n\nMessage: ${JSON.stringify(text.slice(0, 400))}`,
+      prompt: `A patient texted their health assistant. Classify the message into exactly one intent.\n- question: asks a question or wants advice (food, exercise, sleep, their records, their medications, their results), or shares how they feel. This is the default for anything conversational.\n- medications: an instruction to run the full medication check now\n- genome: an instruction to process their genome file now\n- doctor: an instruction to contact their doctor or care team now\n- bill: an instruction to check or dispute their pharmacy bill now\n- status: asks what the assistant is working on\n- yes / no: answers a pending question\n- greet: only a greeting\n- help: asks what the assistant can do\n\nMessage: ${JSON.stringify(text.slice(0, 400))}`,
     });
     return output.intent;
   } catch {
-    return "help";
+    return "question";
   }
 }
 
@@ -141,8 +143,13 @@ async function billFlow(channel: Channel) {
 }
 
 /** Handle one message from the user. Long work continues in the background; replies arrive as it progresses. */
-export async function handleUserMessage(text: string, channel: Channel): Promise<void> {
-  if (channel === "console") update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "in", text, at: now() }));
+export async function handleUserMessage(text: string, channel: Channel, image?: string): Promise<void> {
+  if (channel === "console") update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "in", text: image ? `[Photo] ${text}`.trim() : text, at: now() }));
+  // Safety first: these fixed replies are sent before anything else is considered, and no model sees the message.
+  const fixed = fixedSafetyReply(text);
+  if (fixed) return say(fixed.text, channel);
+  // A photo is always a question for the buddy ("can I eat this?").
+  if (image) return void say((await answerHealthQuestion(text, image)).text, channel);
   const quick = quickIntent(text);
   const intent = quick ?? (await modelIntent(text));
   const approval = pendingApproval();
@@ -158,7 +165,7 @@ export async function handleUserMessage(text: string, channel: Channel): Promise
     if (intent === "no") return say(isMessage ? "Okay. I will not send the message." : "Okay. I will not file the dispute.", channel);
     return say(isMessage ? `Okay. Sending it to ${approval.payee.split(" · ")[0]} now. I will text you the confirmation in a few seconds.` : `Okay. Filing the dispute with ${approval.payee} now, then I will check your statement to make sure it went through. I will text you the reference in a few seconds.`, channel);
   }
-  if (approval) return say("I am waiting for your answer to my last question. Reply YES or NO.", channel);
+  if (approval && intent !== "question" && intent !== "help") return say("I am waiting for your answer to my last question. Reply YES or NO.", channel);
   if (intent === "status") {
     const r = read().runs.filter((x) => x.choreId.startsWith("genomecare-")).at(-1);
     return say(liveRun() ? "I am working on it now. I will text you when I am done or need your answer." : r?.summary ? `Last thing I did: ${r.summary}` : "I am not working on anything right now.", channel);
@@ -171,9 +178,9 @@ export async function handleUserMessage(text: string, channel: Channel): Promise
   if (intent === "doctor") return background(doctorFlow(channel));
   if (intent === "bill") return background(billFlow(channel));
   if (intent === "greet") return say(`Hi, I am your GenomeCare assistant.\n\n${HELP}`, channel);
-  // Small talk or anything unrecognised: answer briefly, and only show the full menu when it was asked for.
-  if (!quick) return say("I am here whenever you need me. You can ask me to check your medications, ask your doctor about anything I flagged, or check your pharmacy bill.", channel);
-  return say(HELP, channel);
+  if (intent === "help") return say(HELP, channel);
+  // Everything else is a question for the health buddy.
+  return say((await answerHealthQuestion(text)).text, channel);
 }
 
 /** The full walkthrough, started with one button: genome, records, medication check, doctor, bill, in order. */

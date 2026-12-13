@@ -5,7 +5,7 @@
 // evaluation runs. The model analyses and proposes; code validates, executes, scores and decides.
 //
 // Noise control: one 20-case run of the same strategy varies by more than the keep threshold, so the
-// incumbent and the candidate are each run twice and the decision is made on the means.
+// incumbent and the candidate are each run RUNS_PER_SIDE times and the decision is made on the means.
 //
 // Gold answers are never read here (bench/agx/data and bench/agx/vendor are off limits). The loop sees
 // scores and failed-check names for dev cases only, and may change the strategy JSON only.
@@ -34,7 +34,7 @@ const CANDIDATES = `${STRATEGY_DIR}/candidates`;
 const PUBLIC_CASES = "bench/agx/public/cases.json";
 const PUBLIC_SPLIT = "bench/agx/public/split.json";
 const MAX_PROPOSAL_ATTEMPTS = 3;
-const SUFFIX = ["a", "b"];
+const SUFFIX = ["a", "b", "c", "d", "e", "f"];
 
 const abs = (p: string) => path.resolve(process.cwd(), p);
 const writeJson = (p: string, v: unknown) => {
@@ -141,7 +141,7 @@ export function loadHistory(incumbent: Strategy): { past: PastExperiment[]; bloc
     const e = readJson<Partial<ExperimentRecord>>(`${EXPERIMENTS}/${f}`);
     if (!e?.id || !e.decision) continue;
     const s = e.safetyRegression;
-    if (e.decision === "REJECT" && e.proposedChange) rejections.push({ id: e.id, field: e.proposedChange.field, to: e.proposedChange.to, incumbent: e.incumbentStrategy });
+    if (e.decision === "REJECT" && e.proposedChange) rejections.push({ id: e.id, field: e.proposedChange.field, to: e.proposedChange.to, incumbent: e.incumbentStrategy, runsPerSide: e.next?.runs?.length ?? 1, tierADelta: e.tierADelta, safetyOk: e.safetyRegression?.ok });
     past.push({
       id: e.id, decision: e.decision, proposedChange: e.proposedChange, testedAgainst: e.incumbentStrategy?.version, hypothesis: e.hypothesis,
       tierABefore: e.previous?.official?.tier_a, tierAAfter: e.next?.official?.tier_a,
@@ -156,7 +156,9 @@ export function loadHistory(incumbent: Strategy): { past: PastExperiment[]; bloc
     p.status = blocked.some((b) => b.id === p.id)
       ? "BLOCKED: rejected against the current incumbent strategy, may not be proposed again"
       : reopened.some((r) => r.id === p.id)
-        ? `OPEN AGAIN: rejected against a different incumbent (${p.testedAgainst ?? "unknown"}); the incumbent has changed since, so this change may be proposed again`
+        ? strategyKey(rejections.find((r) => r.id === p.id)?.incumbent) === strategyKey(incumbent)
+          ? `INCONCLUSIVE, MEASURE AGAIN: rejected against the current incumbent with fewer runs per side than the rule now uses (${RUNS_PER_SIDE}), although its mean was above the incumbent's; it is open to be measured again`
+          : `OPEN AGAIN: rejected against a different incumbent (${p.testedAgainst ?? "unknown"}); the incumbent has changed since, so this change may be proposed again`
         : "rejected against a different incumbent, and rejected again since";
   }
   for (const f of list(FAILED).sort()) {
@@ -283,7 +285,11 @@ export async function runIteration(opts: { iteration: number; executor: Executor
       const { past, blocked, reopened } = loadHistory(incumbent);
       const keptHistory = readJson<{ proposedChange?: { field: string; from: unknown; to: unknown } }[]>(HISTORY);
       const reverts = revertsOfKept(Array.isArray(keptHistory) ? keptHistory : [], incumbent);
-      const untested = untestedCapabilities(past.filter((p) => p.proposedChange && p.decision !== "NO RESULT").map((p) => ({ field: p.proposedChange!.field, to: p.proposedChange!.to })), incumbent, fields);
+      // Tried first: capabilities never measured, then inconclusive results that the current rule measures again.
+      const untested = [
+        ...untestedCapabilities(past.filter((p) => p.proposedChange && p.decision !== "NO RESULT").map((p) => ({ field: p.proposedChange!.field, to: p.proposedChange!.to })), incumbent, fields),
+        ...reopened.filter((r) => strategyKey(r.incumbent) === strategyKey(incumbent)).map((r) => ({ field: r.field, to: r.to })),
+      ];
       partial.incumbentStrategy = incumbent;
 
       // ---------- OBSERVE: two scored dev runs of exactly the incumbent strategy ----------

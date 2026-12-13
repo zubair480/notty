@@ -47,7 +47,7 @@
 .lv-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .lv-quick button { padding: 6px 12px; border-radius: 999px; background: #fff; color: var(--ink); border: 1px solid var(--line); font-size: 12.5px; font-weight: 500; cursor: pointer; }
 .lv-quick button:hover:not(:disabled) { border-color: #c7ccd3; background: var(--soft); }
-.lv-compose form { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+.lv-compose form { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
 .lv-compose form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .lv-compose input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; color: var(--ink); padding: 6px 0; }
 .lv-send { width: 32px; height: 32px; flex: none; border: 0; border-radius: 50% !important; background: var(--blue); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
@@ -187,3 +187,11 @@
 .lv-conn li small { display: none; }
 .lv-thread { min-height: 140px; }
 .lv-ask { padding: 10px 14px; }
+
+.lv-attach { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--muted); cursor: pointer; }
+.lv-attach:hover { background: var(--soft); color: var(--ink); }
+.lv-attach input { display: none; }
+.lv-photo { position: relative; align-self: flex-start; }
+.lv-photo img { display: block; height: 72px; border-radius: 10px; border: 1px solid var(--line); }
+.lv-photo button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
+.lv-phototag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); font-size: 11.5px; font-weight: 600; }

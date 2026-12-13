@@ -40,9 +40,10 @@ export async function GET() {
 
 /** A message typed on the live screen instead of on the phone. Same assistant, same rules. */
 export async function POST(req: Request) {
-  const { text, demo } = (await req.json()) as { text?: string; demo?: boolean };
+  const { text, demo, image } = (await req.json()) as { text?: string; demo?: boolean; image?: string };
   if (demo) return Response.json(startDemo());
-  if (!text?.trim()) return Response.json({ error: "empty" }, { status: 400 });
-  await handleUserMessage(text.trim().slice(0, 500), "console");
+  const photo = typeof image === "string" && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(image) && image.length < 8_000_000 ? image : undefined;
+  if (!text?.trim() && !photo) return Response.json({ error: "empty" }, { status: 400 });
+  await handleUserMessage((text ?? "").trim().slice(0, 500), "console", photo);
   return Response.json({ ok: true });
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, addendumSimilarity, ADDENDUM_SIMILARITY, MAX_REJECTED_ADDENDA, revertsOfKept, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
+import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, addendumSimilarity, ADDENDUM_SIMILARITY, MAX_REJECTED_ADDENDA, revertsOfKept, untestedCapabilities, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
 import type { Metrics, Lexicon, Proposal } from "../lib/genomecare/improve/rules";
 import { reduceTrace, scrub, compact, fetchTraceWithRetry, collectEvidence, contrastAnswers, answerLines } from "../lib/genomecare/improve/evidence";
 
@@ -222,7 +222,7 @@ describe("genomeLookup field", () => {
   });
 });
 
-import { meanMetrics, splitRejections, strategyKey } from "../lib/genomecare/improve/rules";
+import { meanMetrics, splitRejections, strategyKey, RUNS_PER_SIDE, inconclusive } from "../lib/genomecare/improve/rules";
 
 describe("decision on means of two runs", () => {
   it("averages every numeric metric and reports the spread", () => {
@@ -243,7 +243,7 @@ describe("decision on means of two runs", () => {
     expect(d.safetyRegression).toMatchObject({ criticalMissesBefore: 1, criticalMissesAfter: 1.5, ok: false });
   });
   it("states the two-run rule", () => {
-    expect(DECISION_RULE).toMatch(/each run twice/);
+    expect(DECISION_RULE).toMatch(new RegExp(`each run ${RUNS_PER_SIDE} times`));
     expect(DECISION_RULE).toMatch(/MEAN/);
   });
 });
@@ -341,5 +341,45 @@ describe("a kept change is not undone", () => {
     const v = (to: string) => validateProposal({ proposal: { ...base, field: "recommendationSource", to }, incumbent: inc, failedCaseIds, rejected: [], lexicon, reverts });
     expect(errorsOf(v("model"))).toMatch(/would undo a change the loop KEPT/);
     expect(v("guideline_row").ok).toBe(true);
+  });
+});
+
+describe("unmeasured capabilities are tried first", () => {
+  const inc = { ...V2_BASELINE, genomeLookup: "pharmcat_definitions" as const };
+  it("lists optional-field values no experiment measured and the incumbent does not use", () => {
+    expect(untestedCapabilities([], inc)).toEqual([{ field: "safetyCheck", to: "guideline_avoid" }, { field: "variantRowMatch", to: "stated_variant" }]);
+    expect(untestedCapabilities([{ field: "safetyCheck", to: "guideline_avoid" }], inc)).toEqual([{ field: "variantRowMatch", to: "stated_variant" }]);
+    expect(untestedCapabilities([], inc, ["retrieval", "safetyCheck"])).toEqual([{ field: "safetyCheck", to: "guideline_avoid" }]);
+  });
+  it("a proposal must be one of them while any remain", () => {
+    const untested = untestedCapabilities([], inc);
+    const v = (field: string, to: string) => validateProposal({ proposal: { ...base, field, to }, incumbent: inc, failedCaseIds, rejected: [], lexicon, untested });
+    expect(errorsOf(v("twoStep", "true"))).toMatch(/never been measured/);
+    expect(v("variantRowMatch", "stated_variant").ok).toBe(true);
+    expect(validateProposal({ proposal: { ...base, field: "twoStep", to: "true" }, incumbent: inc, failedCaseIds, rejected: [], lexicon, untested: [] }).ok).toBe(true);
+  });
+});
+
+describe("inconclusive rejections are measured again with more runs", () => {
+  const inc = { ...V2_BASELINE, genomeLookup: "pharmcat_definitions" as const };
+  const near = { id: "exp-015", field: "variantRowMatch", to: "stated_variant", incumbent: inc, runsPerSide: 2, tierADelta: 0.0083, safetyOk: true };
+  it("only a positive, safe result from fewer runs is inconclusive", () => {
+    expect(RUNS_PER_SIDE).toBe(4);
+    expect(inconclusive(near)).toBe(true);
+    expect(inconclusive({ ...near, tierADelta: 0 })).toBe(false);
+    expect(inconclusive({ ...near, tierADelta: -0.004 })).toBe(false);
+    expect(inconclusive({ ...near, safetyOk: false })).toBe(false);
+    expect(inconclusive({ ...near, runsPerSide: 4 })).toBe(false);
+    expect(inconclusive({ id: "x", field: "twoStep", to: true })).toBe(false);
+  });
+  it("reopens it against the same incumbent, once", () => {
+    const flat = { id: "exp-014", field: "safetyCheck", to: "guideline_avoid", incumbent: inc, runsPerSide: 2, tierADelta: 0, safetyOk: true };
+    const s = splitRejections([flat, near], inc);
+    expect(s.blocked.map((r) => r.id)).toEqual(["exp-014"]);
+    expect(s.reopened.map((r) => r.id)).toEqual(["exp-015"]);
+    // measured again with the current number of runs and rejected: now it blocks
+    const again = splitRejections([flat, near, { ...near, id: "exp-016", runsPerSide: 4, tierADelta: 0.004 }], inc);
+    expect(again.blocked.map((r) => r.id).sort()).toEqual(["exp-014", "exp-015", "exp-016"]);
+    expect(again.reopened).toEqual([]);
   });
 });

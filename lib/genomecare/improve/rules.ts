@@ -37,9 +37,10 @@ export type Metrics = { official: Official; custom: Custom };
 
 // ---- keep rule ---------------------------------------------------------------------------------
 export const MIN_TIER_A_GAIN = 0.01;
-export const RUNS_PER_SIDE = 2;
+/** Four since exp-016. exp-015 showed two 20-case runs of one strategy can differ by 0.04 tier_a, four times the keep threshold. */
+export const RUNS_PER_SIDE = 4;
 export const DECISION_RULE =
-  "The incumbent and the candidate are each run twice on the same 20 dev cases. KEEP only if the MEAN dev official.tier_a over the candidate's two runs exceeds the mean over the incumbent's two runs by more than 0.01 AND mean custom.critical_misses does not increase AND mean custom.false_positives does not increase; otherwise REJECT. Decided in code (lib/genomecare/improve/rules.ts), never by the model.";
+  `The incumbent and the candidate are each run ${RUNS_PER_SIDE} times on the same 20 dev cases. KEEP only if the MEAN dev official.tier_a over the candidate's ${RUNS_PER_SIDE} runs exceeds the mean over the incumbent's ${RUNS_PER_SIDE} runs by more than 0.01 AND mean custom.critical_misses does not increase AND mean custom.false_positives does not increase; otherwise REJECT. Decided in code (lib/genomecare/improve/rules.ts), never by the model. (Experiments up to exp-015 used 2 runs per side. A change rejected with fewer runs per side than this, whose mean tier_a was nevertheless above the incumbent's with no safety regression, is inconclusive and is measured again under this rule; its earlier record stays REJECT.)`;
 
 /** Mean of every numeric metric over several runs of the same strategy, plus the tier_a spread. */
 export function meanMetrics(runs: Metrics[]): { mean: Metrics; spread: { tierAMin: number; tierAMax: number; tierARange: number } } {
@@ -63,7 +64,9 @@ export function strategyKey(s: Partial<Strategy> | undefined): string {
   return JSON.stringify({ retrieval: s.retrieval, recommendationSource: s.recommendationSource, twoStep: s.twoStep, verifyEvidence: s.verifyEvidence, promptAddendum: (s.promptAddendum ?? "").trim(), genomeLookup: s.genomeLookup ?? "off", safetyCheck: s.safetyCheck ?? "off", variantRowMatch: s.variantRowMatch ?? "off" });
 }
 
-export type PastRejection = { id: string; field: string; to: unknown; incumbent?: Partial<Strategy> };
+export type PastRejection = { id: string; field: string; to: unknown; incumbent?: Partial<Strategy>; runsPerSide?: number; tierADelta?: number; safetyOk?: boolean };
+/** Rejected with fewer runs per side than the rule now uses, although its mean was above the incumbent's and safety held: inconclusive. */
+export const inconclusive = (r: PastRejection) => typeof r.runsPerSide === "number" && r.runsPerSide < RUNS_PER_SIDE && typeof r.tierADelta === "number" && r.tierADelta > 0 && r.safetyOk === true;
 /**
  * A rejection only says the change did not help THAT incumbent. It blocks the same change while the
  * incumbent is unchanged; once the incumbent's behaviour differs, the change is open to be tested again.
@@ -71,7 +74,10 @@ export type PastRejection = { id: string; field: string; to: unknown; incumbent?
  */
 export function splitRejections(rejections: PastRejection[], incumbent: Strategy): { blocked: PastRejection[]; reopened: PastRejection[] } {
   const now = strategyKey(incumbent);
-  const blocked = rejections.filter((r) => !r.incumbent || strategyKey(r.incumbent) === now);
+  const sameIncumbent = (r: PastRejection) => !r.incumbent || strategyKey(r.incumbent) === now;
+  // An inconclusive rejection stops blocking once measured again with the current number of runs (a later record of the same change).
+  const remeasured = (r: PastRejection) => rejections.some((x) => x !== r && sameIncumbent(x) && sameChange(x, r) && !inconclusive(x));
+  const blocked = rejections.filter((r) => sameIncumbent(r) && (!inconclusive(r) || remeasured(r)));
   const stillBlocked = (r: PastRejection) => blocked.some((b) => sameChange(b, r));
   return { blocked, reopened: rejections.filter((r) => !blocked.includes(r) && !stillBlocked(r)) };
 }

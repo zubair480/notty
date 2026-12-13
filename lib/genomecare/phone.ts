@@ -5,6 +5,7 @@ import path from "node:path";
 import { config } from "../config";
 import { recordPhotonInbound, parsePhotonInbound, type PhotonEvent } from "../adapters/photon";
 import { handleUserMessage } from "./assistant";
+import { update, id, now } from "../store";
 
 const file = () => path.resolve(config.dataDir, "phone-seen.json");
 function loadSeen(): { ids: string[]; primed: boolean } {
@@ -45,11 +46,44 @@ async function pollOnce() {
   for (const m of fresh) {
     if (!markSeen(m.id)) continue;
     const evt = { type: "message.received", data: { object: m } } as PhotonEvent;
+    const content = (m as { content?: Record<string, unknown>; sentBy?: { kind?: string } }).content;
+    if (content && content.type !== "text" && (m as { sentBy?: { kind?: string } }).sentBy?.kind !== "agent") {
+      await handlePhoto(content).catch((e) => console.error("[phone] photo:", e instanceof Error ? e.message : e));
+      continue;
+    }
     if (!parsePhotonInbound(evt)) continue;
     const text = recordPhotonInbound(evt);
     if (text) await handleUserMessage(text, "photon").catch((e) => console.error("[phone]", e instanceof Error ? e.message : e));
   }
   phoneStatus.lastError = "";
+}
+
+/**
+ * A photo from the phone. Photon's attachment format has not been seen live yet, so this looks for an image
+ * link anywhere in the message content, fetches it, and hands it to the buddy. The shape is logged (keys only)
+ * so the first real photo shows what needs adjusting.
+ */
+async function handlePhoto(content: Record<string, unknown>) {
+  const shape = (o: unknown, d = 0): unknown => (o && typeof o === "object" && d < 4 ? (Array.isArray(o) ? [shape(o[0], d + 1)] : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "object" && v ? shape(v, d + 1) : typeof v]))) : typeof o);
+  console.log("[phone] non-text message shape:", JSON.stringify(shape(content)));
+  const strings: string[] = [];
+  const walk = (o: unknown) => { if (typeof o === "string") strings.push(o); else if (o && typeof o === "object") Object.values(o).forEach(walk); };
+  walk(content);
+  const caption = typeof content.text === "string" ? content.text : typeof content.caption === "string" ? content.caption : "";
+  const link = strings.find((x) => /^data:image\//.test(x)) ?? strings.find((x) => /^https:\/\//.test(x));
+  update((db) => void db.messages.push({ id: id("msg"), channel: "photon", direction: "in", text: `[Photo] ${caption}`.trim(), at: now() }));
+  if (!link) return handleUserMessage(caption || "I sent a photo", "photon");
+  let image = link;
+  if (link.startsWith("https://")) {
+    const host = new URL(link).hostname;
+    // Only send the Photon key to Photon's own hosts.
+    const res = await fetch(link, /(^|\.)photon\.codes$/.test(host) ? { headers: { Authorization: `Bearer ${config.photon.apiKey}`, "Photon-Version": "2026-07-01" } } : {});
+    if (!res.ok) throw new Error(`could not fetch the photo: HTTP ${res.status}`);
+    const type = res.headers.get("content-type") ?? "image/jpeg";
+    if (!type.startsWith("image/")) throw new Error(`attachment is ${type}, not an image`);
+    image = `data:${type.split(";")[0]};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+  }
+  await handleUserMessage(caption, "photon", image);
 }
 
 /** Start reading inbound texts. Safe to call on every request: it only ever starts one poller. */

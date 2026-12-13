@@ -120,12 +120,30 @@ export default function LivePage() {
   useEffect(() => void thread.current?.scrollTo({ top: thread.current.scrollHeight, behavior: "smooth" }), [data?.messages.length]);
   useEffect(() => void trace.current?.scrollTo({ top: trace.current.scrollHeight, behavior: "smooth" }), [data?.run?.steps.length, data?.run?.id, data?.demo?.runs.length]);
 
+  const [photo, setPhoto] = useState<string>();
   async function send(t: string) {
-    if (!t.trim() || sending) return;
+    if ((!t.trim() && !photo) || sending) return;
     setSending(true);
     setText("");
-    await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) }).catch(() => {});
+    const image = photo;
+    setPhoto(undefined);
+    await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t, image }) }).catch(() => {});
     setSending(false);
+  }
+  /** Shrink a chosen photo in the browser so it sends quickly. */
+  function pickPhoto(file?: File) {
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      setPhoto(c.toDataURL("image/jpeg", 0.85));
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
   }
 
   const [starting, setStarting] = useState(false);
@@ -179,7 +197,7 @@ export default function LivePage() {
             {!data?.messages.length && <p className="lv-empty">No messages yet. Text the agent from your phone, or type below.</p>}
             {data?.messages.map((m) => (
               <div key={m.id} className={`lv-msg ${m.direction}`}>
-                <div className="lv-bubble">{m.text}</div>
+                <div className="lv-bubble">{m.text.startsWith("[Photo]") ? <><span className="lv-phototag">Photo</span>{m.text.slice(7)}</> : m.text}</div>
                 <small>{time(m.at)} · {m.channel === "photon" ? (m.mocked ? "not delivered" : "iMessage") : "typed here"}</small>
               </div>
             ))}
@@ -196,9 +214,14 @@ export default function LivePage() {
             <div className="lv-quick" hidden={Boolean(data?.approval) || Boolean(demo?.active) || Boolean(live)}>
               {["Process my genome", "Check my meds", "Ask my doctor", "Check my bill"].map((q) => <button key={q} onClick={() => send(q)} disabled={sending}>{q}</button>)}
             </div>
+            {photo && <div className="lv-photo"><img src={photo} alt="Photo to send" /><button type="button" onClick={() => setPhoto(undefined)} aria-label="Remove photo">×</button></div>}
             <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message the agent" aria-label="Message the agent" />
-              <button className="lv-send" type="submit" disabled={!text.trim() || sending} aria-label="Send">↑</button>
+              <label className="lv-attach" aria-label="Attach a photo" title="Attach a photo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="8.5" cy="10.5" r="1.5" /><path d="M21 16l-5-5-8 8" /></svg>
+                <input type="file" accept="image/*" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder={photo ? "Add a question, e.g. can I eat this?" : "Ask anything, or message the agent"} aria-label="Message the agent" />
+              <button className="lv-send" type="submit" disabled={(!text.trim() && !photo) || sending} aria-label="Send">↑</button>
             </form>
           </div>
         </section>

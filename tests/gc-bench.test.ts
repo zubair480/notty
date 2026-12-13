@@ -2,8 +2,8 @@
 // Uses only bench/agx/public (no gold answers).
 import { describe, it, expect } from "vitest";
 import { loadCorpus, loadCases, normaliseStrategy, loadStrategy, V2_BASELINE } from "../lib/genomecare/bench/data";
-import { processGenotype, callGenotype, loadAlleleIndex } from "../lib/genomecare/bench/genome";
-import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, avoidanceInstruction, guidelineAvoidCheck, tableNamesAnotherGene, sentenceActions, rowActions, actionWording, guidelineActionStatement, statedVariantIds, statedVariantRow, type Answer } from "../lib/genomecare/bench/guideline";
+import { processGenotype, callGenotype, loadAlleleIndex, referenceDiplotype } from "../lib/genomecare/bench/genome";
+import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, avoidanceInstruction, guidelineAvoidCheck, tableNamesAnotherGene, sentenceActions, rowActions, actionWording, guidelineActionStatement, statedVariantIds, statedVariantRow, sentencePhenotypes, parseDoseGrids, sectionTextStatement, type Answer, type Section } from "../lib/genomecare/bench/guideline";
 import { retrieve, parseLabelled, v1Prompt, v2Prompt, toRaw, callLine } from "../lib/genomecare/bench/agent";
 
 const corpus = loadCorpus();
@@ -434,5 +434,102 @@ describe("variantRowMatch stated_variant", () => {
     expect(V2_BASELINE.variantRowMatch).toBe("off");
     expect(normaliseStrategy({}).variantRowMatch).toBe("off");
     expect(normaliseStrategy({ variantRowMatch: "stated_variant" }).variantRowMatch).toBe("stated_variant");
+  });
+});
+
+describe("noTableRecommendation section_text", () => {
+  const sectionsFor = (gene: string, drug: string) => splitSections(corpus[gene].guideline_excerpt).filter((s) => sectionCoversDrug(s, drug));
+  const prose = (text: string): Section[] => [{ index: 0, title: "t", drugScope: ["drugx"], text: `### Annotation of CPIC Guideline for drugx and GENE1\nDrug scope: drugx\n\n${text}` }];
+  const im = ans({ diplotype: "*1/*3", phenotype: "Intermediate Metabolizer", drug: "x: the model's line" });
+
+  it("reads which metabolizer levels a sentence names for the gene", () => {
+    expect(sentencePhenotypes("A lower dose should be considered for TPMT or NUDT15 intermediate metabolizers.", "TPMT")).toEqual(["intermediate"]);
+    expect(sentencePhenotypes("For TPMT and/or NUDT15 poor metabolizers, an alternative should be considered.", "NUDT15")).toEqual(["poor"]);
+    expect(sentencePhenotypes("Alternatives are recommended for CYP2D6 ultra-rapid and poor metabolisers.", "CYP2D6").sort()).toEqual(["poor", "ultrarapid"]);
+    // another gene's phenotype, or no gene in front of the phenotype words
+    expect(sentencePhenotypes("A lower dose should be considered for TPMT intermediate metabolizers.", "CYP2C9")).toEqual([]);
+    expect(sentencePhenotypes("Patients who are intermediate metabolizers are recommended to begin with a lower dose.", "TPMT")).toEqual([]);
+  });
+
+  it("binds the DRUG line to the sentence that names the phenotype when the section has no table", () => {
+    const s = sectionsFor("TPMT", "azathioprine");
+    expect(parseTables(s, "TPMT")).toEqual([]);
+    const t = sectionTextStatement(ans({ diplotype: "*1/*3C", phenotype: "Intermediate Metabolizer", drug: "azathioprine: the model's line" }), s, [], "TPMT", "azathioprine");
+    expect(t).toMatchObject({ applied: true, source: "phenotype_sentence", actions: ["reduce"], evidenceId: "cpic:TPMT:0:text", flags: ["recommendation_from_guideline_text"] });
+    expect(t.drugLine).toBe("azathioprine: Reduce the azathioprine dose (guideline: The CPIC dosing guideline recommends that a lower than standard starting dose of azathioprine should be considered for TPMT or NUDT15 intermediate metabolizers.)");
+    const pm = sectionTextStatement(ans({ phenotype: "TPMT Poor Metaboliser", drug: "azathioprine: x" }), s, [], "TPMT", "azathioprine");
+    expect(pm).toMatchObject({ applied: true, actions: ["alternative"] });
+    expect(pm.drugLine).toBe("azathioprine: Consider an alternative to azathioprine (guideline: For TPMT and/or NUDT15 poor metabolizers, an alternative immunosuppressant therapy should be considered.)");
+  });
+
+  it("does nothing for a phenotype no sentence names, and never uses a sentence about two genes at once", () => {
+    const s = sectionsFor("TPMT", "azathioprine");
+    const nm = sectionTextStatement(ans({ diplotype: "*1/*1", phenotype: "Normal Metabolizer", drug: "azathioprine: the model's line" }), s, [], "TPMT", "azathioprine");
+    expect(nm).toMatchObject({ applied: false, drugLine: "azathioprine: the model's line", flags: ["guideline_text_no_statement"] });
+    expect(sectionTextStatement(ans({ phenotype: "", drug: "azathioprine: x" }), s, [], "TPMT", "azathioprine").applied).toBe(false);
+    const both = prose("Compound GENE1/GENE2 intermediate metabolizers require a 50% dose reduction.");
+    expect(sectionTextStatement(im, both, [], "GENE1", "drugx")).toMatchObject({ applied: false, flags: ["guideline_text_no_statement"] });
+  });
+
+  it("does nothing when sentences disagree, when no action can be read, or when one sentence speaks of two phenotype groups", () => {
+    const disagree = prose("A lower than standard dose is recommended for GENE1 intermediate metabolizers.\n\nUse the standard dose for GENE1 intermediate metabolizers.");
+    expect(sectionTextStatement(im, disagree, [], "GENE1", "drugx")).toMatchObject({ applied: false, flags: ["guideline_text_ambiguous"], drugLine: "x: the model's line" });
+    const unreadable = prose("Toxicity has been reported in GENE1 intermediate metabolizers.");
+    expect(sectionTextStatement(im, unreadable, [], "GENE1", "drugx")).toMatchObject({ applied: false, flags: ["guideline_text_unreadable"] });
+    const mixed = prose("Avoid drugx in GENE1 poor metabolizers and reduce the dose by 50% in GENE1 intermediate metabolizers.");
+    expect(sectionTextStatement(im, mixed, [], "GENE1", "drugx")).toMatchObject({ applied: false, flags: ["guideline_text_unreadable"] });
+    // the same sentence shape with one action for both phenotypes is usable
+    const shared = prose("Reduce the dose by 50% in GENE1 poor and intermediate metabolizers.");
+    expect(sectionTextStatement(im, shared, [], "GENE1", "drugx")).toMatchObject({ applied: true, actions: ["reduce"] });
+  });
+
+  it("is not used when the section has a recommendation table", () => {
+    const tables = tablesFor("CYP2D6", "codeine");
+    const t = sectionTextStatement(ans({ phenotype: "Poor Metabolizer", drug: "codeine: x" }), sectionsFor("CYP2D6", "codeine"), tables, "CYP2D6", "codeine", "*1/*1");
+    expect(t).toMatchObject({ applied: false, flags: [], drugLine: "codeine: x" });
+    expect(sectionTextStatement(ans({ phenotype: "Unlikely to respond", drug: "ivacaftor: x" }), sectionsFor("CFTR", "ivacaftor"), tablesFor("CFTR", "ivacaftor"), "CFTR", "ivacaftor").applied).toBe(false);
+  });
+
+  it("reads a dose grid keyed on the gene's diplotypes", () => {
+    const s = sectionsFor("CYP2C9", "warfarin");
+    const grids = parseDoseGrids(s, "CYP2C9");
+    expect(grids).toHaveLength(1);
+    expect(grids[0].diplotypes).toEqual(["*1/*1", "*1/*2", "*1/*3", "*2/*2", "*2/*3", "*3/*3"]);
+    expect(grids[0].rows.map((r) => r.label)).toEqual(["GG", "GA", "AA"]);
+    expect(grids[0].rows[2].cells[2]).toEqual({ text: "0.5-2", mid: 1.25 });
+    // the same grid is not this gene's when the columns are another gene's diplotypes
+    expect(parseDoseGrids(splitSections(corpus["VKORC1"].guideline_excerpt), "VKORC1")).toEqual([]);
+    expect(parseDoseGrids(sectionsFor("CYP2D6", "codeine"), "CYP2D6")).toEqual([]);
+  });
+
+  it("compares the patient's column with the reference diplotype's, and says nothing when that is not possible", () => {
+    const s = sectionsFor("CYP2C9", "warfarin");
+    expect(referenceDiplotype("CYP2C9")).toBe("*1/*1");
+    expect(referenceDiplotype("HLA-B*15:02")).toBeNull();
+    const a = ans({ diplotype: "*1/*3", phenotype: "Intermediate Metabolizer", drug: "warfarin: the model's line" });
+    const t = sectionTextStatement(a, s, parseTables(s, "CYP2C9"), "CYP2C9", "warfarin", "*1/*1");
+    expect(t).toMatchObject({ applied: true, source: "dose_grid", actions: ["reduce"], evidenceId: "cpic:CYP2C9:0:grid", flags: ["recommendation_from_guideline_text"] });
+    expect(t.drugLine).toBe("warfarin: Reduce the warfarin dose (guideline dose table, CYP2C9 *1/*3 against *1/*1, by VKORC1 Genotype (-1639G>A, rs9923231 ): GG 3-4 against 5-7; GA 3-4 against 5-7; AA 0.5-2 against 3-4)");
+    // column order in the answer does not matter
+    expect(sectionTextStatement({ ...a, diplotype: "CYP2C9 *3/*1" }, s, [], "CYP2C9", "warfarin", "*1/*1").applied).toBe(true);
+    const noop = (x: Partial<Answer>, ref: string | null = "*1/*1") => sectionTextStatement({ ...a, ...x }, s, [], "CYP2C9", "warfarin", ref);
+    expect(noop({ diplotype: "*1/*1", phenotype: "Normal Metabolizer" })).toMatchObject({ applied: false, drugLine: "warfarin: the model's line", flags: ["guideline_text_no_statement"] }); // the reference column itself
+    expect(noop({ diplotype: "*1/*8" }).applied).toBe(false); // not a column
+    expect(noop({ diplotype: "*1/*3 or *2/*3" }).applied).toBe(false); // more than one diplotype
+    expect(noop({ diplotype: "" }).applied).toBe(false);
+    expect(noop({}, null).applied).toBe(false); // no reference diplotype known
+    // a grid whose column is lower in one row and higher in another points no way
+    const mixed: Section[] = [{ index: 0, title: "t", drugScope: ["drugx"], text: "Dosing by genotype.\n\nOther genotype | GENE1*1/*1 | GENE1*1/*3\n\nGG | 5-7 | 3-4\n\nAA | 3-4 | 5-7" }];
+    expect(sectionTextStatement(im, mixed, [], "GENE1", "drugx", "*1/*1")).toMatchObject({ applied: false, flags: ["guideline_text_ambiguous"] });
+    const up: Section[] = [{ index: 0, title: "t", drugScope: ["drugx"], text: "Dosing by genotype.\n\nOther genotype | GENE1*1/*1 | GENE1*1/*3\n\nGG | 5 | 7.5\n\nAA | 3-4 | 3-4" }];
+    expect(sectionTextStatement(im, up, [], "GENE1", "drugx", "*1/*1")).toMatchObject({ applied: true, actions: ["increase"] });
+  });
+
+  it("strategy field defaults to off", () => {
+    expect(V2_BASELINE.noTableRecommendation).toBe("off");
+    expect(normaliseStrategy({}).noTableRecommendation).toBe("off");
+    expect(normaliseStrategy({ noTableRecommendation: "anything" }).noTableRecommendation).toBe("off");
+    expect(normaliseStrategy({ noTableRecommendation: "section_text" }).noTableRecommendation).toBe("section_text");
+    expect(normaliseStrategy({ strategy: { noTableRecommendation: "section_text" } }).noTableRecommendation).toBe("section_text");
   });
 });

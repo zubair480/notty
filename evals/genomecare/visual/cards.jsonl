@@ -1,3 +1,5 @@
 {"at":"2026-12-13T23:09:55.441Z","event":"labs","kind":"lab_results","cardId":"lab-results-a6461e04","sent":true,"evaluation":{"expected":13,"found":13,"missing":[],"unexpectedNumbers":[],"ok":true}}
 {"at":"2026-12-13T23:10:04.088Z","event":"status","kind":"task_progress","sent":false,"reason":"no data for this card yet"}
 {"at":"2026-12-13T23:10:11.397Z","event":"status","kind":"task_progress","sent":false,"reason":"no data for this card yet"}
+{"at":"2026-12-13T23:12:12.141Z","event":"status","kind":"task_progress","sent":false,"reason":"no data for this card yet"}
+{"at":"2026-12-13T23:12:21.903Z","event":"status","kind":"task_progress","sent":false,"reason":"no data for this card yet"}

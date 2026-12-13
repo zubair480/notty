@@ -344,11 +344,26 @@ describe("a kept change is not undone", () => {
   });
 });
 
+describe("noTableRecommendation field", () => {
+  it("validates like the other closed fields, is part of the strategy key, and is an open change until measured", () => {
+    const v = check({ field: "noTableRecommendation", to: "section_text" });
+    expect(v.ok && v.change).toEqual({ field: "noTableRecommendation", from: "off", to: "section_text" });
+    expect(v.ok && v.candidate.noTableRecommendation).toBe("section_text");
+    expect(errorsOf(check({ field: "noTableRecommendation", to: "prose" }))).toMatch(/noTableRecommendation must be one of/);
+    expect(parseValue("noTableRecommendation", " section_text ")).toEqual({ ok: true, value: "section_text" });
+    expect(strategyKey(V2_BASELINE)).toBe(strategyKey({ ...V2_BASELINE, noTableRecommendation: "off" }));
+    expect(strategyKey(V2_BASELINE)).not.toBe(strategyKey({ ...V2_BASELINE, noTableRecommendation: "section_text" }));
+    expect(openChanges(V2_BASELINE, [], []).closedValue).toContainEqual({ field: "noTableRecommendation", to: "section_text" });
+    expect(openChanges(V2_BASELINE, [{ field: "noTableRecommendation", to: "section_text" }], []).closedValue).not.toContainEqual({ field: "noTableRecommendation", to: "section_text" });
+    expect(openChanges(V2_BASELINE, [], [], ["retrieval"]).closedValue.some((c) => c.field === "noTableRecommendation")).toBe(false);
+  });
+});
+
 describe("unmeasured capabilities are tried first", () => {
   const inc = { ...V2_BASELINE, genomeLookup: "pharmcat_definitions" as const };
   it("lists optional-field values no experiment measured and the incumbent does not use", () => {
-    expect(untestedCapabilities([], inc)).toEqual([{ field: "safetyCheck", to: "guideline_avoid" }, { field: "variantRowMatch", to: "stated_variant" }]);
-    expect(untestedCapabilities([{ field: "safetyCheck", to: "guideline_avoid" }], inc)).toEqual([{ field: "variantRowMatch", to: "stated_variant" }]);
+    expect(untestedCapabilities([], inc)).toEqual([{ field: "safetyCheck", to: "guideline_avoid" }, { field: "variantRowMatch", to: "stated_variant" }, { field: "noTableRecommendation", to: "section_text" }]);
+    expect(untestedCapabilities([{ field: "safetyCheck", to: "guideline_avoid" }], inc)).toEqual([{ field: "variantRowMatch", to: "stated_variant" }, { field: "noTableRecommendation", to: "section_text" }]);
     expect(untestedCapabilities([], inc, ["retrieval", "safetyCheck"])).toEqual([{ field: "safetyCheck", to: "guideline_avoid" }]);
   });
   it("a proposal must be one of them while any remain", () => {

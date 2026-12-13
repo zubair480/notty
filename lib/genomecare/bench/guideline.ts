@@ -568,6 +568,19 @@ export function sentencePhenotypes(sentence: string, gene: string): string[] {
   return [...out];
 }
 
+/** How many different phenotype groups a sentence speaks of, whatever the gene ("... for poor metabolizers and ... for intermediate metabolizers" = 2). */
+function phenotypeGroups(sentence: string): number {
+  const words = normProse(sentence).split(" ");
+  const groups = new Set<string>();
+  words.forEach((w, i) => {
+    if (w !== "metabolizer") return;
+    const levels: string[] = [];
+    for (let j = i - 1; j >= 0 && ((LEVELS as readonly string[]).includes(words[j]) || LEVEL_CONNECTORS.has(words[j])); j--) if ((LEVELS as readonly string[]).includes(words[j])) levels.push(words[j]);
+    if (levels.length) groups.add(levels.sort().join("+"));
+  });
+  return groups.size;
+}
+
 /** Actions of a prose sentence: the table reader's, plus two phrasings tables do not use. */
 function proseActions(sentence: string): Action[] {
   const passive = ALTERNATIVE_PASSIVE.test(sentence);
@@ -649,9 +662,9 @@ export function sectionTextStatement(answer: Answer, sections: Section[], tables
         if (TWO_GENE_STATE.test(sentence)) continue;
         const named = sentencePhenotypes(sentence, gene);
         if (!named.includes(level)) continue;
-        const actions = proseActions(sentence);
-        // Two phenotypes and two actions in one sentence: which action belongs to which is not for this reader to decide.
-        hits.push({ sentence, sectionIndex: s.index, actions: named.length > 1 && actions.length > 1 ? [] : actions });
+        // A sentence that speaks of two phenotype groups ("... for poor metabolizers and ... for intermediate metabolizers"):
+        // which action belongs to which is not for this reader to decide.
+        hits.push({ sentence, sectionIndex: s.index, actions: phenotypeGroups(sentence) > 1 ? [] : proseActions(sentence) });
       }
     const readable = hits.filter((h) => h.actions.length);
     if (hits.length && !readable.length) return nothing(`a sentence names ${gene} ${level} metabolizers but no action could be read from it; DRUG line left as written`, ["guideline_text_unreadable"]);

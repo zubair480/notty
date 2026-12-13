@@ -126,27 +126,11 @@ aside{display:none}
 #s3 .gr .a>span{display:block;font:500 24px/1.2 Inter,sans-serif;color:var(--ink-2);margin-top:10px}
 
 /* 4 results */
-#s4 .fx{left:120px;width:800px;height:290px;padding:22px 28px}
-#s4 .fx .top{display:flex;align-items:center;justify-content:space-between}
-#s4 .fx .sp{font:600 22px/1 'JetBrains Mono',monospace;color:#EAF6F1}
-#s4 .m{font:500 22px/1.3 'JetBrains Mono',monospace;padding:9px 14px;border-radius:10px;margin-top:10px;white-space:nowrap;display:flex;justify-content:space-between;gap:16px}
-#s4 .m.no{background:rgba(217,67,74,.2);color:#FFC9CB}
-#s4 .m.okm{background:rgba(110,231,194,.14);color:#A9F0D6}
-#s4 .res{display:flex;align-items:center;gap:18px;margin-top:20px}
-#s4 .res .num{font-size:62px;color:#fff}
-#s4 .res .num em{font-style:normal;color:var(--mint)}
-#s4 .res>span{font:500 22px/1.2 Inter,sans-serif;color:#B7D3C9}
-#s4 .bars{left:950px;top:385px;width:850px;height:330px;padding:24px 30px}
-#s4 .br{display:grid;grid-template-columns:270px 1fr 96px;align-items:center;gap:18px;height:56px;margin-top:6px}
-#s4 .br>span{font:600 22px/1.1 Inter,sans-serif}
-#s4 .br .track{height:30px;border-radius:10px}
-#s4 .br .track b{border-radius:10px}
-#s4 .br .num{font-size:36px;text-align:right}
-#s4 .sc{top:745px;width:270px;height:240px;padding:24px 26px}
+#s4 .sc{width:540px;height:285px;padding:40px 44px}
 #s4 .sc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(var(--mint),var(--accent))}
-#s4 .sc .num{font-size:70px;white-space:nowrap}
+#s4 .sc .num{font-size:116px;white-space:nowrap}
 #s4 .sc .num em{font-style:normal;color:var(--accent)}
-#s4 .sc p{font:500 22px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:14px}
+#s4 .sc p{font:500 27px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:22px}
 
 /* 5 sponsors */
 #s5 .sp{width:500px;padding:24px 28px;transition:border-color .4s,box-shadow .4s}
@@ -248,30 +232,14 @@ aside{display:none}
 <section class="slide" id="s4">
 <div class="eyebrow"><i></i>04 · Results</div><div class="brand">GenomeCare</div>
 <h1 class="h in" style="--d:.05">What the traces<br><span class="hl">actually fixed.</span></h1>
-<div class="card dk fx a" style="top:385px" data-at=".6">
-  <div class="top"><span class="sp">trace · genome_processing</span><span class="chip mint">Kept change 1</span></div>
-  <div class="m no a" data-at="1.4"><span>model worked out the gene result</span><span>wrong call</span></div>
-  <div class="m okm a" data-at="2.6"><span>now looked up in PharmCAT’s tables</span><span>fixed</span></div>
-  <div class="res a" data-at="3.6"><div class="num">0.775 → <em><span data-at="3.6" data-from="0.775" data-to="0.923" data-dec="3" data-dur="1200">0.775</span></em></div><span>practice score<br>without → with</span></div>
-</div>
-<div class="card dk fx a" style="top:695px" data-at="5">
-  <div class="top"><span class="sp">trace · medication_check</span><span class="chip mint">Kept change 2</span></div>
-  <div class="m no a" data-at="5.8"><span>model wrote its own recommendation</span><span>lost marks</span></div>
-  <div class="m okm a" data-at="7"><span>now uses the guideline’s own wording</span><span>fixed</span></div>
-  <div class="res a" data-at="8"><div class="num">0.829 → <em><span data-at="8" data-from="0.829" data-to="0.923" data-dec="3" data-dur="1200">0.829</span></em></div><span>practice score<br>without → with</span></div>
-</div>
-<div class="card bars a" data-at="9.6">
-  <div class="cap">Score on 90 held-back cases it never studied</div>
-  <div class="br" style="margin-top:14px"><span>First pipeline</span><div class="track"><b data-at="10.2" style="--w:71.3%;background:#A8DCC9"></b></div><div class="num"><span data-at="10.2" data-from="0" data-to="0.71" data-dec="2" data-dur="1000">0.00</span></div></div>
-  <div class="br"><span>After kept change 1</span><div class="track"><b data-at="11.2" style="--w:80.7%;background:#5CC9A7"></b></div><div class="num"><span data-at="11.2" data-from="0" data-to="0.81" data-dec="2" data-dur="1000">0.00</span></div></div>
-  <div class="br"><span>After kept change 2</span><div class="track"><b data-at="12.2" style="--w:88.7%"></b></div><div class="num" style="color:var(--accent)"><span data-at="12.2" data-from="0" data-to="0.89" data-dec="2" data-dur="1000">0.00</span></div></div>
-  <div class="br"><span>Plain model, no pipeline</span><div class="track"><b class="gr" data-at="13.4" style="--w:87.2%"></b></div><div class="num" style="color:var(--mute)"><span data-at="13.4" data-from="0" data-to="0.87" data-dec="2" data-dur="1000">0.00</span></div></div>
-</div>
-<div class="card sc a" style="left:950px" data-at="14.8"><div class="num">7 → <em><span data-at="15.2" data-from="7" data-to="2" data-dur="900">7</span></em></div><p>dangerous drug-gene cases missed, of 13</p></div>
-<div class="card sc a" style="left:1240px" data-at="16"><div class="num">9 → <em><span data-at="16.4" data-from="9" data-to="2" data-dur="900">9</span></em></div><p>false “avoid this drug” calls: plain model, then ours</p></div>
-<div class="card sc a" style="left:1530px" data-at="17.2"><div class="num"><span data-at="17.2" data-from="0" data-to="1655" data-sep="1" data-dur="1400">0</span></div><p>real traces recorded and read back</p></div>
-<div class="foot">Held-back scores are one run each. The plain model still misses 0 of 13 dangerous cases; our pipeline misses 2.</div>
-<aside>Two changes survived. First: the trace showed the model working out the gene result itself and getting it wrong. Now it's a lookup in PharmCAT's tables. Second: the model was writing its own recommendation. Now it uses the guideline's wording. On ninety cases it never studied, the score went from 0.71 to 0.89, level with the plain model, with far fewer false alarms. The plain model still misses fewer of the most dangerous cases, and we say so.</aside>
+<div class="card sc a" style="left:120px;top:385px" data-at="0.6"><div class="num">74 → <em><span data-at="1" data-from="74" data-to="92" data-dur="1000">74</span></em></div><p>practice score out of 100, first pipeline to now</p></div>
+<div class="card sc a" style="left:690px;top:385px" data-at="2.2"><div class="num">74 → <em><span data-at="2.6" data-from="74" data-to="89" data-dur="1000">74</span></em></div><p>score on 90 questions it never studied</p></div>
+<div class="card sc a" style="left:1260px;top:385px" data-at="3.8"><div class="num"><em><span data-at="4.2" data-from="0" data-to="6" data-dur="800">0</span></em> of 6</div><p>repeats where ours beat the plain model on unseen questions</p></div>
+<div class="card sc a" style="left:120px;top:700px" data-at="5.4"><div class="num">6 → <em><span data-at="5.8" data-from="6" data-to="2" data-dur="900">6</span></em></div><p>dangerous cases missed of 13, first pipeline to now</p></div>
+<div class="card sc a" style="left:690px;top:700px" data-at="7"><div class="num">9 → <em><span data-at="7.4" data-from="9" data-to="2.7" data-dec="1" data-dur="1000">9</span></em></div><p>false “avoid this drug” calls: plain model, then ours</p></div>
+<div class="card sc a" style="left:1260px;top:700px" data-at="8.6"><div class="num"><span data-at="8.6" data-from="0" data-to="3005" data-sep="1" data-dur="1500">0</span></div><p>real traces recorded and read back from traceroot</p></div>
+<div class="foot">Unseen-question figures are averages of six runs. On dangerous cases, ours and the plain model both miss 2 of 13 on average; ours is the same every run.</div>
+<aside>Here is what the loop bought us. On the practice questions, from 74 to 92 out of 100. On ninety questions it never studied, from 74 to 89. We repeated that unseen test six times, and our agent beat the plain model all six. Dangerous cases missed went from six to two. False alarms are under a third of the plain model's. And all of it comes from three thousand real traces the agent read back.</aside>
 </section>
 
 <section class="slide" id="s5">
@@ -283,7 +251,7 @@ aside{display:none}
 <div class="card dk hub" data-at="1.8"><div class="cap">The agent</div><h3>GenomeCare</h3><p>Every request passes through here first.</p><div class="ch"><span class="chip mint">Safety check</span><span class="chip mint">Medication rules</span><span class="chip mint">Your yes</span></div></div>
 <div class="card sp" style="left:1300px;top:385px;height:180px" data-at="3.8"><div class="t"><h3>Notte</h3><span class="chip gry">cloud browser</span></div><div class="one a" data-at="4.2"><div class="num"><span data-at="4.2" data-from="0" data-to="6.9" data-dec="1" data-dur="900">0.0</span> s</div><span>to sign in and read the records</span></div><p style="margin-top:6px">Files disputes and messages the doctor.</p></div>
 <div class="card sp" style="left:1300px;top:595px;height:180px" data-at="5"><div class="t"><h3>smol machines</h3><span class="chip gry">no internet</span></div><div class="one a" data-at="5.4"><div class="num"><span data-at="5.4" data-from="0" data-to="19" data-dur="900">0</span> of 23</div><span>genes read, sealed sandbox</span></div><p style="margin-top:6px">Also draws cards and runs the tests.</p></div>
-<div class="card sp" style="left:1300px;top:805px;height:180px" data-at="6.2"><div class="t"><h3>traceroot</h3><span class="chip gry">tracing</span></div><div class="one a" data-at="6.6"><div class="num"><span data-at="6.6" data-from="0" data-to="1655" data-sep="1" data-dur="1300">0</span></div><span>traces the loop reads back</span></div><p style="margin-top:6px">Records every step the agent takes.</p></div>
+<div class="card sp" style="left:1300px;top:805px;height:180px" data-at="6.2"><div class="t"><h3>traceroot</h3><span class="chip gry">tracing</span></div><div class="one a" data-at="6.6"><div class="num"><span data-at="6.6" data-from="0" data-to="3005" data-sep="1" data-dur="1300">0</span></div><span>traces the loop reads back</span></div><p style="margin-top:6px">Records every step the agent takes.</p></div>
 <div class="foot">Simulated: patient, portal, pharmacy, payments. Real: messaging, browser automation, sandboxes, traces.</div>
 <aside>A text comes in through Photon. It hits our agent, which runs the safety check first. OpenAI understands the request and writes the answer. Notte drives a real cloud browser to read records and file things. smol machines reads the genome and draws every card in a sandbox with no internet. And traceroot records every step, which is what the improvement loop reads back.</aside>
 </section>

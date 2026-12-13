@@ -36,6 +36,8 @@ export type Approval = {
   createdAt: string;
   decidedAt?: string;
   used?: boolean;
+  /** false for actions that move no money (a dispute, a message): they do not count against spend limits. */
+  spend?: boolean;
 };
 export type Lesson = { choreId: string; text: string; fromRunId: string; at: string };
 /** Every message in or out of Photon / Primitive (or their mocks), so the UI can show the conversation. */

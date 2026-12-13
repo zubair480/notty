@@ -124,7 +124,7 @@ export async function runFollowup(opts: { autoApprove?: boolean; onStart?: (run:
             } else {
               patch({ status: "waiting_approval" });
               const w0 = Date.now();
-              const a = await requestApproval({ runId: run.id, action: "Send review request to care team", payee: request.recipient, amountUsd: 0, reason: `Asks your cardiologist to review ${request.findingIds.length} flagged item${request.findingIds.length === 1 ? "" : "s"}, with the cited sources. It does not ask for any change to your treatment.`, message: `I have drafted a message to ${request.recipient.split(" · ")[0]} asking them to review ${request.findingIds.length} flagged item${request.findingIds.length === 1 ? "" : "s"}, with the published sources attached. It does not ask to change your treatment.\n\nSend it? Reply YES or NO.` });
+              const a = await requestApproval({ runId: run.id, action: "Send review request to care team", payee: request.recipient, spend: false, amountUsd: 0, reason: `Asks your cardiologist to review ${request.findingIds.length} flagged item${request.findingIds.length === 1 ? "" : "s"}, with the cited sources. It does not ask for any change to your treatment.`, message: `I have drafted a message to ${request.recipient.split(" · ")[0]} asking them to review ${request.findingIds.length} flagged item${request.findingIds.length === 1 ? "" : "s"}, with the published sources attached. It does not ask to change your treatment.\n\nSend it? Reply YES or NO.` });
               waitedMs = Date.now() - w0;
               patch({ status: "running" });
               if (a.status !== "approved") return false;

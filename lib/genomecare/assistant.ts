@@ -5,6 +5,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { model } from "../llm";
 import { read, update, id, now, type Run } from "../store";
+import { config } from "../config";
 import { decide } from "../trust/approvals";
 import { sendPhoton } from "../adapters/photon";
 import { runDispute } from "./dispute";
@@ -25,6 +26,9 @@ async function say(text: string, channel: Channel) {
   if (channel === "photon") return sendPhoton(text);
   update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "out", text, at: now() }));
 }
+
+/** Results and questions always reach the phone when one is connected, wherever the request was typed. */
+const outcomeChannel = (channel: Channel): Channel => (!config.photon.mock && read().photonSpace?.spaceId ? "photon" : channel);
 
 const HELP = "Here is what I can do:\n\n• MEDS: check your medications against your genome and records\n• DOCTOR: ask your cardiologist to review anything I flag\n• BILL: check your pharmacy bill for mistakes\n• STATUS: what I am working on\n\nI always ask before I send or file anything.";
 
@@ -107,20 +111,20 @@ async function doctorFlow(channel: Channel) {
   await say("I will draft a message to your cardiologist in your patient portal now. I will ask you before I send it.", channel);
   const run = await runFollowup();
   const r = (run.result ?? {}) as { outcome?: string; reference?: string; recipient?: string };
-  if (r.outcome === "message_sent") return say(`Sent. ${String(r.recipient).split(" · ")[0]}'s office received your review request. Reference ${r.reference}. I will let you know when they reply.`, channel);
-  if (r.outcome === "not_authorized") return say("Okay, I did not send anything.", channel);
-  return say("I could not send the message. Nothing was sent. Please try again in a minute.", channel);
+  if (r.outcome === "message_sent") return say(`Sent. ${String(r.recipient).split(" · ")[0]}'s office received your review request. Reference ${r.reference}. I will let you know when they reply.`, outcomeChannel(channel));
+  if (r.outcome === "not_authorized") return say("Okay, I did not send anything.", outcomeChannel(channel));
+  return say("I could not send the message. Nothing was sent. Please try again in a minute.", outcomeChannel(channel));
 }
 
 async function billFlow(channel: Channel) {
   await say("I will sign in to your pharmacy account and go through your statement now.", channel);
   const run = await runDispute();
   const r = (run.result ?? {}) as { outcome?: string; reference?: string; amountUsd?: number };
-  if (r.outcome === "dispute_filed") return say(`Done. I filed a dispute for the duplicate $${Number(r.amountUsd).toFixed(2)} charge. Reference ${r.reference}. I checked the statement afterwards and the charge now shows as disputed.`, channel);
-  if (r.outcome === "no_dispute_needed") return say("I went through your pharmacy statement and every charge looks distinct. Nothing to dispute.", channel);
-  if (r.outcome === "already_disputed") return say("There is a duplicate charge on your statement, and a dispute for it is already open. I did not file another one.", channel);
-  if (r.outcome === "not_authorized") return say("Okay, I did not file anything.", channel);
-  return say("I could not finish checking your pharmacy bill. Nothing was filed. Please try again in a minute.", channel);
+  if (r.outcome === "dispute_filed") return say(`Done. I filed a dispute for the duplicate $${Number(r.amountUsd).toFixed(2)} charge. Reference ${r.reference}. I checked the statement afterwards and the charge now shows as disputed.`, outcomeChannel(channel));
+  if (r.outcome === "no_dispute_needed") return say("I went through your pharmacy statement and every charge looks distinct. Nothing to dispute.", outcomeChannel(channel));
+  if (r.outcome === "already_disputed") return say("There is a duplicate charge on your statement, and a dispute for it is already open. I did not file another one.", outcomeChannel(channel));
+  if (r.outcome === "not_authorized") return say("Okay, I did not file anything.", outcomeChannel(channel));
+  return say("I could not finish checking your pharmacy bill. Nothing was filed. Please try again in a minute.", outcomeChannel(channel));
 }
 
 /** Handle one message from the user. Long work continues in the background; replies arrive as it progresses. */

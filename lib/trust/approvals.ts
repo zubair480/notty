@@ -5,12 +5,12 @@ import { read, update, id, now, type Approval } from "../store";
 import { checkSpend } from "./policy";
 import { notify } from "../adapters/notify";
 
-export type ApprovalInput = { runId: string; action: string; payee: string; amountUsd: number; reason: string; /** Plain-language question to send instead of the default wording. */ message?: string };
+export type ApprovalInput = { runId: string; action: string; payee: string; amountUsd: number; reason: string; /** false when the action moves no money, so spend limits do not apply. */ spend?: boolean; /** Plain-language question to send instead of the default wording. */ message?: string };
 
 export function spentTodayUsd(): number {
   const today = new Date().toISOString().slice(0, 10);
   return read()
-    .approvals.filter((a) => a.status === "approved" && a.used && a.createdAt.startsWith(today))
+    .approvals.filter((a) => a.status === "approved" && a.used && a.spend !== false && a.decidedBy !== "eval" && a.createdAt.startsWith(today))
     .reduce((sum, a) => sum + a.amountUsd, 0);
 }
 
@@ -35,7 +35,7 @@ export function consumeApproval(runId: string): Approval | undefined {
 }
 
 export async function requestApproval(input: ApprovalInput, opts: { waitMs?: number; pollMs?: number } = {}): Promise<Approval> {
-  const limit = checkSpend(input, spentTodayUsd(), config.trust);
+  const limit = input.spend === false ? ({ ok: true } as const) : checkSpend(input, spentTodayUsd(), config.trust);
   const { message: _message, ...stored } = input;
   const approval: Approval = { id: id("apr"), ...stored, status: "pending", createdAt: now() };
   if (!limit.ok) {

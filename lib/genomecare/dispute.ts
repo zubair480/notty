@@ -181,7 +181,7 @@ export async function runDispute(opts: DisputeOptions = {}): Promise<Run> {
               update((db) => void db.approvals.push({ id: id("apr"), runId: run.id, action: "File billing dispute", payee: "Tidewater Pharmacy", amountUsd: c.amountUsd, reason: "evaluation auto-approval", status: "approved", decidedBy: "eval", createdAt: now(), decidedAt: now() }));
             } else {
               patch({ status: "waiting_approval" });
-              const a = await requestApproval({ runId: run.id, action: "File billing dispute", payee: "Tidewater Pharmacy", amountUsd: c.amountUsd, reason: `${c.description}. Charge ${c.id}. ${target.reason}`, message: `I found a duplicate charge on your pharmacy statement: ${c.description.replace(" · ", ", ")}, $${c.amountUsd.toFixed(2)}, charged twice on ${c.date}.\n\nShould I file a dispute for the second charge? Reply YES or NO.` });
+              const a = await requestApproval({ runId: run.id, action: "File billing dispute", payee: "Tidewater Pharmacy", spend: false, amountUsd: c.amountUsd, reason: `${c.description}. Charge ${c.id}. ${target.reason}`, message: `I found a duplicate charge on your pharmacy statement: ${c.description.replace(" · ", ", ")}, $${c.amountUsd.toFixed(2)}, charged twice on ${c.date}.\n\nShould I file a dispute for the second charge? Reply YES or NO.` });
               patch({ status: "running" });
               if (a.status !== "approved") return false;
             }

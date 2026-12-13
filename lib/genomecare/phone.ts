@@ -55,8 +55,9 @@ async function pollOnce() {
 /** Start reading inbound texts. Safe to call on every request: it only ever starts one poller. */
 export function ensurePhonePoller() {
   const g = globalThis as { __gcPhonePoller?: ReturnType<typeof setInterval> };
-  if (g.__gcPhonePoller || config.photon.mock || !config.photon.projectId) return;
+  if (config.photon.mock || !config.photon.projectId) return;
   phoneStatus.enabled = true;
+  if (g.__gcPhonePoller) return;
   let busy = false;
   g.__gcPhonePoller = setInterval(async () => {
     if (busy) return;

@@ -17,7 +17,7 @@ MEM_MB="${PHARMCAT_MEM_MB:-4096}"
 TIMEOUT="${PHARMCAT_TIMEOUT:-20m}"
 NETWORK_POLICY="none (no --net, no --allow-host; guest egress disabled, image pulled by smolvm before the workload)"
 
-die() { echo "pharmcat.sh: $*" >&2; exit "${2:-1}"; }
+die() { echo "pharmcat.sh: $1" >&2; exit "${2:-1}"; }
 
 [ $# -eq 2 ] || die "usage: $0 <input.vcf> <output-dir>" 64
 VCF="$1"; OUT="$2"

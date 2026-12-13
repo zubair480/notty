@@ -1,0 +1,77 @@
+# Real PharmCAT 3.3.0 run inside a smol microVM (WSL2 Ubuntu, KVM), public example VCF only.
+# Input: https://pharmcat.clinpgx.org/examples/pharmcat.example2.vcf (synthetic sample data)
+
+$ ./smol/pharmcat.sh ~/genomecare-work/vcf/pharmcat.example2.vcf .data/pharmcat
+pharmcat.sh: smolvm 1.41.1 · image pgkb/pharmcat:3.3.0 · cpus 2 · mem 4096MiB · network: none (no --net, no --allow-host; guest egress disabled, image pulled by smolvm before the workload)
+pharmcat.sh: input pharmcat.example2.vcf sha256=b4e7640b5cb68a3f91660041af8156f25dac0d5c5c1df15e8894ed7164da194e
++ smolvm machine run --image pgkb/pharmcat:3.3.0 --cpus 2 --mem 4096 --timeout 20m -e VCF_NAME=pharmcat.example2.vcf -v <work>/in:/in:ro -v <work>/out:/out -- sh -c '<copy; pharmcat_pipeline /tmp/w/pharmcat.example2.vcf -o /out -reporterJson; network probe>'
+Starting ephemeral machine (vm-3ed358c6)...
+Pulling image pgkb/pharmcat:3.3.0... done.                              
+PharmCAT version: 3.3.0
+
+
+
+Processing /tmp/w/pharmcat.example2.vcf...
+
+Running PharmCAT...
+Checking files...
+* Found 1 VCF file
+Saving named allele matcher JSON results to /out/pharmcat.example2.match.json
+Saving phenotyper JSON results to /out/pharmcat.example2.phenotype.json
+Saving reporter JSON results to /out/pharmcat.example2.report.json
+
+Done.
+guest network probe: blocked
+pharmcat.sh: exit 0 after 21.5s · report: pharmcat.example2.report.json -> .data/pharmcat
+[exit code 0]
+
+$ smolvm machine ls   # straight after the run: the ephemeral VM is gone
+No machines found
+
+$ ls ~/genomecare-work   # temp run dir removed
+vcf
+
+$ cat .data/pharmcat/run.json
+{
+  "vcf": "pharmcat.example2.vcf",
+  "vcfSha256": "b4e7640b5cb68a3f91660041af8156f25dac0d5c5c1df15e8894ed7164da194e",
+  "image": "pgkb/pharmcat:3.3.0",
+  "command": "pharmcat_pipeline /tmp/w/pharmcat.example2.vcf -o /out -reporterJson",
+  "startedAt": "2026-12-13T20:55:40Z",
+  "endedAt": "2026-12-13T20:56:01Z",
+  "seconds": 21.5,
+  "smolvmVersion": "1.41.1",
+  "cpus": 2,
+  "memMiB": 4096,
+  "networkPolicy": "none (no --net, no --allow-host; guest egress disabled, image pulled by smolvm before the workload)",
+  "guestNetworkProbe": "blocked",
+  "mounts": ["in:/in:ro", "out:/out"],
+  "report": "pharmcat.example2.report.json",
+  "exitCode": 0
+}
+
+$ npx tsx scripts/pharmcat-import.ts
+ABCG2    rs2231142 reference (G)/rs2231142 reference (G)    Normal Function
+CACNA1S  Reference/Reference                                Uncertain Susceptibility
+CFTR     Reference/Reference                                ivacaftor non-responsive in CF patients
+CYP2B6   *1/*6                                              Intermediate Metabolizer
+CYP2C19  *2/*2                                              Poor Metabolizer
+CYP2C9   *1/*1                                              Normal Metabolizer
+CYP2D6   not called                                         -
+CYP3A4   *1/*1                                              Normal Metabolizer
+CYP3A5   *1/*1                                              Normal Metabolizer
+CYP4F2   *1/*1                                              -
+DPYD     Reference/Reference                                Normal Metabolizer
+G6PD     B (reference)/B (reference)                        Normal
+HLA-A    not called                                         -
+HLA-B    not called                                         -
+IFNL3    rs12979860 reference (C)/rs12979860 reference (C)  -
+MT-RNR1  not called                                         -
+NAT2     *1/*1                                              Rapid Metabolizer
+NUDT15   *1/*1                                              Normal Metabolizer
+RYR1     Reference/Reference                                Uncertain Susceptibility
+SLCO1B1  *1/*1                                              Normal Function
+TPMT     *1/*1                                              Normal Metabolizer
+UGT1A1   *1/*1                                              Normal Metabolizer
+VKORC1   rs9923231 reference (C)/rs9923231 reference (C)    -
+23 genes (19 called) from pharmcat.example2.report.json -> .data\pharmcat\genotype.json

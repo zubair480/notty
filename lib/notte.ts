@@ -64,7 +64,7 @@ export async function startLoginSession(profileId: string, url: string) {
     ...base(),
     profile: { id: profileId, persist: true },
     idle_timeout_minutes: 15,
-    max_duration_minutes: 30,
+    max_duration_minutes: Number(process.env.NOTTE_MAX_SESSION_MINUTES ?? 15),
     tags: { purpose: "login" },
   });
   if (url) await notte().sessions.execute(s.session_id, { type: "goto", url });
@@ -77,7 +77,7 @@ export async function startAgentSession(profileId: string) {
     ...base(),
     profile: { id: profileId, persist: false },
     idle_timeout_minutes: 5,
-    max_duration_minutes: 20,
+    max_duration_minutes: Number(process.env.NOTTE_MAX_SESSION_MINUTES ?? 15),
     tags: { purpose: "agent" },
   });
   return { sessionId: s.session_id, viewerUrl: embedUrl(s.viewer_url ?? "") };

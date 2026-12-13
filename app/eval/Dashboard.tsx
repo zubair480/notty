@@ -132,7 +132,8 @@ function SplitCompare({ data, split }: { data: EvalData; split: "dev" | "heldout
     const h = data.headline[split]?.[v] ?? null;
     return { v, run: h ? byId.get(h.runId) ?? null : null, via: h?.via ?? null };
   });
-  const any = picks.some((p) => p.run);
+  const scoredCount = picks.filter((p) => p.run).length;
+  const any = split === "heldout" ? scoredCount === picks.length : scoredCount > 0;
   const size = split === "dev" ? data.benchmark.dev : data.benchmark.heldout;
   const base = picks[0].run;
 
@@ -153,8 +154,10 @@ function SplitCompare({ data, split }: { data: EvalData; split: "dev" | "heldout
         </div>
       </header>
       {!any ? (
-        <Empty title={split === "heldout" ? "No held-out run yet" : "No dev run scored yet"}>
-          Results appear here as soon as a scored file lands in evals/genomecare/agx.
+        <Empty title={split === "heldout" ? (scoredCount ? "Held-out comparison pending" : "No held-out run yet") : "No dev run scored yet"}>
+          {split === "heldout"
+            ? (scoredCount ? `${picks.filter((p) => p.run).map((p) => p.v.toUpperCase()).join(" and ")} scored so far. The frozen comparison is shown once V1, V2 and V3 are all scored.` : "The frozen comparison is shown once V1, V2 and V3 are all scored on the held-out cases.")
+            : "Results appear here as soon as a scored file lands in evals/genomecare/agx."}
         </Empty>
       ) : (
         <>
@@ -740,14 +743,36 @@ export default function Dashboard({ initial, fontClass }: { initial: EvalData; f
   const devT = devBest?.run?.official?.tier_a ?? null, heldT = heldBest?.run?.official?.tier_a ?? null;
   const devV2 = head("dev", "v2")?.official?.tier_a ?? null, devV3 = head("dev", "v3")?.official?.tier_a ?? null;
   const nExp = data.experiments.length;
+  // Run-to-run noise on dev: the widest spread between repeated full runs of one configuration (null when none exist).
+  const devRepeats = data.repeats.filter((r) => r.split === "dev").map((r) => r.tierA.filter((x): x is number => x !== null)).filter((t) => t.length > 1);
+  const noise = devRepeats.length ? Math.max(...devRepeats.map((t) => Math.max(...t) - Math.min(...t))) : null;
+  const noiseEx = data.repeats.find((r) => r.split === "dev" && r.tierA.filter((x) => x !== null).length > 1) ?? null;
   // The headline is derived from the files and never assumes improvement.
-  const reference = devV1 !== null && devV2 !== null ? Math.max(devV1, devV2) : devV1 ?? devV2;
   const statement = devT === null ? "No scored run yet"
-    : devV3 !== null && reference !== null ? (devV3 > reference ? `Dev tier_a ${pct(reference)} → ${pct(devV3)}` : `Kept strategy scores ${pct(devV3)}, not above ${pct(reference)}`)
+    : devV3 !== null && devV2 !== null ? `V2 ${pct(devV2)} → V3 ${pct(devV3)}`
+    : devV3 !== null ? `V3 ${pct(devV3)} on dev`
     : nExp > 0 && kept === 0 ? "No improvement kept yet"
     : `Dev tier_a ${pct(devT)}`;
-  const versionFacts = [devV1 !== null ? `V1 baseline ${pct(devV1)}` : null, devV2 !== null ? `V2 GenomeCare ${pct(devV2)}` : null, devV3 !== null ? `V3 self-improving ${pct(devV3)}` : null].filter(Boolean).join(" · ");
-  const expFacts = nExp === 0 ? "No experiment recorded yet." : `${nExp} experiment${nExp === 1 ? "" : "s"}: ${kept} kept, ${rejected} rejected${nExp - kept - rejected > 0 ? `, ${nExp - kept - rejected} undecided` : ""}.`;
+  let verdict: string | null = null;
+  if (devV3 !== null) {
+    const after = `After ${kept} kept experiment${kept === 1 ? "" : "s"} on the dev split`;
+    if (devV1 === null) verdict = `${after}.`;
+    else {
+      const diff = devV3 - devV1;
+      const level = noise !== null ? Math.abs(diff) <= noise : Math.abs(diff) < 0.005;
+      verdict = level ? `${after}; level with the plain model (V1 ${pct(devV1)})${noise !== null ? " within run-to-run noise" : ""}.`
+        : diff > 0 ? `${after}; above the plain model (V1 ${pct(devV1)})${noise === null ? ", single runs, noise not measured" : " by more than the run-to-run noise"}.`
+        : `${after}; still below the plain model (V1 ${pct(devV1)}).`;
+      if (noise !== null && noiseEx) verdict += ` The same ${(noiseEx.version ?? "").toUpperCase()} strategy scored ${noiseEx.tierA.map(pct).join(" and ")} on repeated runs.`;
+    }
+  } else if (devT !== null) {
+    verdict = [devV1 !== null ? `V1 baseline ${pct(devV1)}` : null, devV2 !== null ? `V2 GenomeCare ${pct(devV2)}` : null].filter(Boolean).join(" · ") + " on the dev split.";
+  }
+  const expFacts = nExp === 0 ? "No experiment recorded yet." : `${nExp} measured experiment${nExp === 1 ? "" : "s"}: ${kept} kept, ${rejected} rejected${nExp - kept - rejected > 0 ? `, ${nExp - kept - rejected} undecided` : ""}.`;
+  const heldRuns = (["v1", "v2", "v3"] as const).map((v) => ({ v, run: head("heldout", v) }));
+  const heldReady = heldRuns.every((x) => x.run?.official?.tier_a != null);
+  const heldDone = heldRuns.filter((x) => x.run).map((x) => x.v.toUpperCase());
+  const heldV = (v: string) => head("heldout", v)?.official?.tier_a ?? null;
 
   return (
     <div className={`gc-eval ${fontClass}`} role="main">
@@ -769,7 +794,8 @@ export default function Dashboard({ initial, fontClass }: { initial: EvalData; f
             <div>
               <p className="ev-kicker">Evaluation</p>
               <h1>{statement}</h1>
-              <p className="ev-lead ev-lead-facts">{versionFacts ? `Dev split, official tier_a: ${versionFacts}. ` : ""}{expFacts}</p>
+              {verdict && <p className="ev-verdict">{verdict}</p>}
+              <p className="ev-lead ev-lead-facts">Official tier_a · {expFacts}</p>
               <p className="ev-lead">AgenticGenomics v3: {b.cases ?? 110} public pharmacogenomic cases{b.genes !== null ? ` across ${b.genes} genes` : ""}, MIT licensed, scored with the benchmark&apos;s own scorer.</p>
             </div>
             {kept > 0 ? <Stamp tone="go">{kept} kept</Stamp> : nExp > 0 && rejected === nExp ? <Stamp tone="fail">{rejected} rejected</Stamp> : running > 0 ? <Stamp tone="warn">Running</Stamp> : devT !== null ? <Stamp tone="warn">{nExp ? "0 kept" : "Baseline only"}</Stamp> : <Stamp tone="warn">Awaiting runs</Stamp>}
@@ -778,9 +804,9 @@ export default function Dashboard({ initial, fontClass }: { initial: EvalData; f
             <Gauge fraction={devT} readout={devT === null ? "–" : (devT * 100).toFixed(1)} unit={devT === null ? undefined : "%"} tone={devT === null ? "warn" : "ink"}
               caption={devT === null ? "No scored dev run" : `Dev tier_a · ${devBest!.v.toUpperCase()} · official`} />
             <div className="ev-metrics">
-              <div className="ev-tile"><div className="ev-tile-h">Held-out tier_a{heldBest ? ` · ${heldBest.v.toUpperCase()}` : ""}</div>
-                <b>{heldT === null ? "–" : <CountUp text={pct(heldT)} />}</b>
-                <span className="ev-cap">{heldT === null ? "No held-out run yet" : heldBest!.v !== "v1" && heldV1 !== null ? `V1 ${pct(heldV1)} · ${deltaPts(heldV1, heldT)?.text}` : "official"}</span></div>
+              <div className="ev-tile"><div className="ev-tile-h">Held-out tier_a{heldReady ? " · V3" : ""}</div>
+                <b>{heldReady ? <CountUp text={pct(heldV("v3"))} /> : "–"}</b>
+                <span className="ev-cap">{heldReady ? `V1 ${pct(heldV("v1"))} · V2 ${pct(heldV("v2"))}` : heldDone.length ? `Waiting for all three runs (${heldDone.join(", ")} scored)` : "No held-out run yet"}</span></div>
               <div className="ev-tile"><div className="ev-tile-h">Experiments</div>
                 <b>{data.experiments.length ? <CountUp text={String(data.experiments.length)} /> : "–"}</b>
                 <span className="ev-cap">{data.experiments.length ? `${kept} kept · ${rejected} rejected` : "None recorded yet"}</span></div>
@@ -824,14 +850,14 @@ export default function Dashboard({ initial, fontClass }: { initial: EvalData; f
           )}
           {data.failedExperiments.length > 0 && (
             <details className="ev-card ev-details">
-              <summary>Attempts that did not complete <span className="ev-count">{data.failedExperiments.length}</span></summary>
+              <summary>Invalid or not measured <span className="ev-count">{data.failedExperiments.length}</span></summary>
               <div className="ev-table-wrap">
                 <table className="ev-table">
                   <thead><tr><th>Id</th><th>Status</th><th>Stage</th><th>Started</th><th>Error</th></tr></thead>
-                  <tbody>{data.failedExperiments.map((x) => <tr key={x.id}><td className="ev-mono">{x.id}</td><td>{x.status ?? "set aside"}</td><td className="ev-mono">{x.stage ?? "–"}</td><td>{stamp(x.startedAt)}</td><td className="ev-small">{x.error ?? "–"}</td></tr>)}</tbody>
+                  <tbody>{data.failedExperiments.map((x) => <tr key={x.id}><td className="ev-mono">{x.id}</td><td><Pill tone="nt">{x.status === "INVALIDATED" ? "Invalid · not measured" : x.status === "FAILED" ? "Did not execute · not measured" : `${x.status ?? "Set aside"} · not measured`}</Pill></td><td className="ev-mono">{x.stage ?? "–"}</td><td>{stamp(x.startedAt)}</td><td className="ev-small">{x.error ?? "–"}</td></tr>)}</tbody>
                 </table>
               </div>
-              <p className="ev-foot ev-details-foot">Set aside by the improvement engine in experiments/failed. They are not charted and did not change the strategy.</p>
+              <p className="ev-foot ev-details-foot">Set aside by the improvement engine in experiments/failed. These are not rejections: no valid measurement exists, so they are not charted, not counted as experiments, and did not change the strategy.</p>
             </details>
           )}
         </section>

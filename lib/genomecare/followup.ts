@@ -35,7 +35,7 @@ export function buildReviewRequest(): ReviewRequest | undefined {
     "I use a medication-check app that compares my prescriptions with my pharmacogenomic test result and my records. It flagged the items below as needing professional review. I have not changed anything about how I take my medications. Could you please review them and let me know if anything needs attention?",
     review.length ? `Flagged for review:\n${review.map(item).join("\n")}` : "",
     missingLabs.length ? `Possibly missing information:\n${missingLabs.map(item).join("\n")}` : "",
-    "The findings come from fixed rules that cite published guidance. They are not a diagnosis or a treatment recommendation.",
+    "The findings come from fixed rules that cite published guidance. They are not medical advice or a treatment recommendation.",
     "Thank you.",
   ].filter(Boolean).join("\n\n");
   const bad = wordingProblems(body);

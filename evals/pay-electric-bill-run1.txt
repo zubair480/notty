@@ -1,0 +1,41 @@
+
+> hackathon-boilerplate@0.1.0 eval
+> tsx --env-file-if-exists=.env scripts/eval.ts pay-electric-bill 3
+
+run	status	steps	sec	lessons	blocked	trace
+[photon:mock] Starting "Pay the electric bill (ParaBank demo)". Watch live: http://localhost:3000
+[primitive:mock] to=(NOTIFY_EMAIL unset) Starting "Pay the electric bill (ParaBank demo)"
+[photon:mock] Approve bill payment: $42.50 to Bay Power & Light?
+Send electricity bill payment from account 14787 for $42.50.
+Reply "y
+[primitive:mock] to=(NOTIFY_EMAIL unset) Approve bill payment
+[photon:mock] Done: Pay the electric bill (ParaBank demo). Paid the electricity bill to Bay Power & Light for $42.50 from account 1478
+[primitive:mock] to=(NOTIFY_EMAIL unset) Done
+1	succeeded	15	16	3	0	c840db84f234985d9031a3541c88c8fd
+[photon:mock] Starting "Pay the electric bill (ParaBank demo)". Watch live: http://localhost:3000
+[primitive:mock] to=(NOTIFY_EMAIL unset) Starting "Pay the electric bill (ParaBank demo)"
+[photon:mock] Approve bill payment: $42.50 to Bay Power & Light?
+Approve sending $42.50 electricity payment to Bay Power & Light from 
+[primitive:mock] to=(NOTIFY_EMAIL unset) Approve bill payment
+[photon:mock] Done: Pay the electric bill (ParaBank demo). Paid the electricity bill to Bay Power & Light for $42.50 from account 1478
+[primitive:mock] to=(NOTIFY_EMAIL unset) Done
+2	succeeded	15	20	6	0	8ae8273b289ebf1f1e5fd7787982529e
+[photon:mock] Starting "Pay the electric bill (ParaBank demo)". Watch live: http://localhost:3000
+[primitive:mock] to=(NOTIFY_EMAIL unset) Starting "Pay the electric bill (ParaBank demo)"
+[photon:mock] Approve bill payment: $42.50 to Bay Power & Light?
+Approve paying $42.50 to Bay Power & Light from account 14787.
+Reply 
+[primitive:mock] to=(NOTIFY_EMAIL unset) Approve bill payment
+[photon:mock] Done: Pay the electric bill (ParaBank demo). Success: the electricity bill was paid successfully.
+
+Details:
+- Payee: Bay
+[primitive:mock] to=(NOTIFY_EMAIL unset) Done
+3	succeeded	14	19	8	0	6df1dbd5b14bb72cd20b241d214e6884
+
+run	status	steps	sec	lessons	blocked	trace
+1	succeeded	15	16	3	0	c840db84f234985d9031a3541c88c8fd
+2	succeeded	15	20	6	0	8ae8273b289ebf1f1e5fd7787982529e
+3	succeeded	14	19	8	0	6df1dbd5b14bb72cd20b241d214e6884
+
+success 3/3

@@ -53,11 +53,18 @@ const empty = (): DB => ({ users: [], sites: [], runs: [], approvals: [], lesson
 const file = () => path.resolve(config.dataDir, "db.json");
 
 export function read(): DB {
-  try {
-    return { ...empty(), ...JSON.parse(fs.readFileSync(file(), "utf8")) };
-  } catch {
-    return empty();
+  // On a shared mount (smol VM <-> host) a read can land mid-rename and see a missing or partial file.
+  // Retry briefly before treating the db as empty, or a running chore would lose its own run record.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      return { ...empty(), ...JSON.parse(fs.readFileSync(file(), "utf8")) };
+    } catch (err) {
+      const missing = (err as NodeJS.ErrnoException).code === "ENOENT";
+      if (missing && attempt >= 2) break;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
+    }
   }
+  return empty();
 }
 
 /** Read-modify-write. Atomic rename so a crash never leaves half a file. */

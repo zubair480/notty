@@ -111,8 +111,22 @@ export type Validation = { ok: true; change: ProposedChange; candidate: Strategy
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const norm = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").toLowerCase() : JSON.stringify(v));
-/** Same change = same field and same value (whitespace and case ignored for text). */
-export const sameChange = (a: PriorChange, b: PriorChange) => a.field === b.field && norm(a.to) === norm(b.to);
+const words = (v: unknown) => new Set(String(v).toLowerCase().match(/[a-z]{3,}/g) ?? []);
+export const ADDENDUM_SIMILARITY = 0.6;
+/** Share of words two prompt addenda have in common (Jaccard over words of three letters or more). */
+export function addendumSimilarity(a: unknown, b: unknown): number {
+  const [A, B] = [words(a), words(b)];
+  if (!A.size || !B.size) return 0;
+  let n = 0;
+  for (const w of A) if (B.has(w)) n++;
+  return n / (A.size + B.size - n);
+}
+/**
+ * Same change = same field and same value (whitespace and case ignored for text). A prompt addendum that
+ * shares ${ADDENDUM_SIMILARITY * 100}% or more of its words with an earlier one is a rewording of it, not a new experiment.
+ */
+export const sameChange = (a: PriorChange, b: PriorChange) =>
+  a.field === b.field && (norm(a.to) === norm(b.to) || (a.field === "promptAddendum" && Boolean(String(a.to).trim()) && addendumSimilarity(a.to, b.to) >= ADDENDUM_SIMILARITY));
 
 /** Coerce the model's `to` (always sent as text) into the field's type, or say why it cannot be. */
 export function parseValue(field: Field, to: unknown): { ok: true; value: string | boolean } | { ok: false; error: string } {
@@ -172,7 +186,7 @@ export function validateProposal(input: { proposal: Proposal; incumbent: Strateg
   if (norm(to) === norm(from)) errors.push(`${field} is already ${JSON.stringify(from)} in the incumbent strategy: the change must differ from it`);
   if (field === "promptAddendum") errors.push(...addendumViolations(to as string, lexicon));
   const repeat = rejected.find((r) => sameChange(r, { field, to }));
-  if (repeat) errors.push(`${field} -> ${JSON.stringify(to)} was already tried and REJECTED against this same incumbent strategy: propose something else`);
+  if (repeat) errors.push(`${field} -> ${JSON.stringify(to)} was already tried and REJECTED against this same incumbent strategy${field === "promptAddendum" && norm(repeat.to) !== norm(to) ? " (a reworded prompt addendum counts as the same change)" : ""}: propose a different kind of change`);
 
   if (!proposal.hypothesis?.trim()) errors.push("hypothesis is empty");
   if (!proposal.expectedImprovement?.trim()) errors.push("expectedImprovement is empty");

@@ -32,7 +32,7 @@ export async function runGenome(opts: { vcf?: keyof typeof EXAMPLE_VCFS; onStart
     log.push(clean.slice(0, 200));
     update((db) => {
       const r = db.runs.find((x) => x.id === run.id);
-      if (r) r.result = { ...r.result, log: log.slice(-40) };
+      if (r) r.result = { ...r.result, log: log.slice(-60) };
     });
   };
   opts.onStart?.(run);
@@ -41,17 +41,29 @@ export async function runGenome(opts: { vcf?: keyof typeof EXAMPLE_VCFS; onStart
     patch({ traceId: getCurrentTraceId() });
     updateCurrentTrace({ tags: ["genomecare", "genome"], metadata: { objective: "Call pharmacogenes from a genome file with PharmCAT in an isolated microVM", workflow: "genomecare-genome", input: vcf } });
     const t0 = Date.now();
-    step("tool.start_microvm", "Fresh microVM, no network for the guest");
     const cmd = `cd "${repoInWsl()}" && ./smol/pharmcat.sh "$HOME/genomecare-work/vcf/${vcf}" .data/pharmcat`;
+    // Each stage below is recorded when PharmCAT or smolvm actually prints the matching line.
+    const STAGES: [RegExp, string, (m: RegExpMatchArray) => string][] = [
+      [/Starting ephemeral machine \(([^)]+)\)/, "tool.start_microvm", (m) => `Fresh microVM ${m[1]}, no network for the guest`],
+      [/Pulling image (\S+?)\.\.\. done/, "tool.image_ready", (m) => `Official image ${m[1]}`],
+      [/Processing .*?([\w.-]+\.vcf)/, "tool.read_genome", (m) => `Reading ${m[1]}`],
+      [/Saving named allele matcher/, "tool.match_alleles", () => "Matched the variants to named alleles"],
+      [/Saving phenotyper/, "tool.call_phenotypes", () => "Worked out each gene's function"],
+      [/Saving reporter/, "tool.write_report", () => "Wrote the report with drug guidance"],
+      [/guest network probe: (\w+)/, "validation.network_probe", (m) => (m[1] === "blocked" ? "The sandbox could not reach the internet" : `Sandbox network: ${m[1]}`)],
+    ];
+    const seen = new Set<string>();
     const code: number = await new Promise((resolve) => {
       const child = spawn("wsl", ["-e", "bash", "-lc", cmd], { windowsHide: true });
-      let pharmcatSeen = false;
       const onData = (buf: Buffer) => {
         for (const line of buf.toString("utf8").split(/\r?\n/)) {
           pushLog(line);
-          if (!pharmcatSeen && /pharmcat_pipeline|PharmCAT|Preprocess|Matcher|Phenotyper|Reporter/i.test(line)) {
-            pharmcatSeen = true;
-            step("tool.run_pharmcat", `PharmCAT is reading ${vcf}`);
+          for (const [re, tool, text] of STAGES) {
+            const m = line.match(re);
+            if (m && !seen.has(tool)) {
+              seen.add(tool);
+              step(tool, text(m));
+            }
           }
         }
       };
@@ -61,17 +73,17 @@ export async function runGenome(opts: { vcf?: keyof typeof EXAMPLE_VCFS; onStart
       child.on("close", (c) => resolve(c ?? 1));
     });
 
+    let genes: unknown[] = [];
     let outcome = "failed", detail = `PharmCAT did not finish (exit ${code}).`;
     try {
       if (code !== 0) throw new Error(detail);
       const dir = path.resolve(config.dataDir, "pharmcat");
       const facts = JSON.parse(fs.readFileSync(path.join(dir, "run.json"), "utf8")) as { seconds?: number; guestNetworkProbe?: string; image?: string; smolvmVersion?: string; report?: string };
-      step("validation.network_probe", facts.guestNetworkProbe === "blocked" ? "The guest could not reach the internet" : `Guest network: ${facts.guestNetworkProbe ?? "unknown"}`);
       const calls = parsePharmcatReport(JSON.parse(fs.readFileSync(path.join(dir, facts.report ?? `${vcf.replace(/\.vcf$/, "")}.report.json`), "utf8")));
       fs.writeFileSync(genotypePath(), JSON.stringify(calls, null, 2) + "\n");
       const called = calls.filter((c) => c.diplotype).length;
       const cyp2c19 = calls.find((c) => c.gene === "CYP2C19");
-      step("tool.parse_report", `${called} of ${calls.length} genes called`);
+      genes = calls;
       step("validation.gene_calls", cyp2c19?.diplotype ? `CYP2C19 ${cyp2c19.diplotype}, ${cyp2c19.phenotype}` : "CYP2C19 not called");
       outcome = "genome_processed";
       detail = `PharmCAT called ${called} of ${calls.length} genes in ${facts.seconds ?? ((Date.now() - t0) / 1000).toFixed(1)} seconds, inside a microVM with no network.`;
@@ -81,7 +93,7 @@ export async function runGenome(opts: { vcf?: keyof typeof EXAMPLE_VCFS; onStart
       step("tool.error", { error: detail });
       updateCurrentSpan({ metadata: { ok: false, error: detail, ms: Date.now() - t0 } });
     }
-    patch({ status: outcome === "failed" ? "failed" : "succeeded", summary: detail, error: outcome === "failed" ? detail : undefined, endedAt: now(), result: { outcome, log: log.slice(-40), ms: Date.now() - t0, toolCalls: 3 } });
+    patch({ status: outcome === "failed" ? "failed" : "succeeded", summary: detail, error: outcome === "failed" ? detail : undefined, endedAt: now(), result: { outcome, log: log.slice(-60), genes, hasReport: outcome !== "failed", ms: Date.now() - t0, toolCalls: seen.size } });
   });
   await flushTraces();
   return update((db) => db.runs.find((r) => r.id === run.id)!);

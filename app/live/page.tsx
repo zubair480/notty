@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import GenomeView from "./GenomeView";
 import "./live.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--lv-sans" });
@@ -8,7 +9,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variab
 
 type Msg = { id: string; channel: "photon" | "console"; direction: "in" | "out"; text: string; at: string; mocked: boolean };
 type Step = { at: string; tool: string; input: unknown; output: unknown };
-type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number; log?: string[] } };
+type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number; log?: string[]; genes?: { gene: string; diplotype: string | null; phenotype: string | null }[]; hasReport?: boolean } };
 type Live = {
   messages: Msg[];
   run: Run | null;
@@ -25,7 +26,7 @@ const JOB: Record<string, { title: string; site: string }> = {
   "genomecare-dispute": { title: "Checking your pharmacy bill", site: "tidewater-pharmacy.example/billing" },
 };
 const LABEL: Record<string, string> = {
-  start_microvm: "Started an isolated sandbox", run_pharmcat: "Ran PharmCAT on the genome file", network_probe: "Checked the sandbox has no internet", parse_report: "Read PharmCAT's report", gene_calls: "Recorded the gene results", error: "Something went wrong",
+  start_microvm: "Started an isolated sandbox", image_ready: "Loaded PharmCAT", read_genome: "Read the genome file", match_alleles: "Matched variants to alleles", call_phenotypes: "Worked out gene function", write_report: "Wrote the report", network_probe: "Checked the sandbox has no internet", gene_calls: "Recorded the gene results", error: "Something went wrong",
   open_login: "Opened the pharmacy sign-in page", open_portal: "Opened the patient portal", fill_username: "Entered the username", fill_password: "Entered the password",
   sign_in: "Signed in", read_statement: "Read the billing statement", read_open_disputes: "Checked for disputes already open", find_duplicates: "Compared the charges for duplicates",
   patient_authorization: "Asked you for permission", open_dispute_form: "Opened the dispute form", select_reason: "Chose the reason", fill_details: "Wrote the dispute details",
@@ -143,8 +144,8 @@ export default function LivePage() {
           <div className="lv-browser">
             <div className="lv-chrome"><i /><i /><i /><div className="lv-url">{live ? job?.site : "about:blank"}</div>{live && run.viewerUrl && <a href={run.viewerUrl} target="_blank" rel="noreferrer">Full screen ↗</a>}{live && <b>Live</b>}</div>
             <div className="lv-view">
-              {run?.choreId === "genomecare-genome" && (live || run.result?.log?.length) ? (
-                <pre className="lv-term" aria-label="Output from the sandbox">{(run.result?.log ?? []).join("\n") || "Starting the sandbox…"}</pre>
+              {run?.choreId === "genomecare-genome" ? (
+                <GenomeView run={run} />
               ) : live && run.viewerUrl ? (
                 <iframe src={run.viewerUrl} title="Live view of the browser the agent is controlling" />
               ) : (

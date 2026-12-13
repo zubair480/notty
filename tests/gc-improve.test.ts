@@ -81,6 +81,17 @@ describe("proposal validation", () => {
     expect(errorsOf(check({ field: "twoStep", to: "true" }, [{ field: "twoStep", to: true }]))).toMatch(/REJECTED/);
     expect(sameChange({ field: "promptAddendum", to: "Be  Careful." }, { field: "promptAddendum", to: "be careful." })).toBe(true);
   });
+  it("treats a reworded prompt addendum as the same change", () => {
+    const a = "When writing the DRUG recommendation, preserve the guideline's action exactly: if the row says avoid/contraindicated, say avoid/do not use; if it says reduce dose, state a dose reduction; if it says standard, say no change/standard dosing. Do not soften or hedge the action.";
+    const b = "When writing the DRUG recommendation, state the guideline action exactly and do not soften it: if the row says avoid/contraindicated, say avoid/do not use; if it says reduce dose, state a dose reduction; if it says standard/no change, say standard dosing/no change. Do not add hedging or weaker wording.";
+    const c = "Name the activity value of each allele before deciding the phenotype, and say when the genotype cannot be read.";
+    expect(addendumSimilarity(a, b)).toBeGreaterThanOrEqual(ADDENDUM_SIMILARITY);
+    expect(addendumSimilarity(a, c)).toBeLessThan(ADDENDUM_SIMILARITY);
+    expect(sameChange({ field: "promptAddendum", to: a }, { field: "promptAddendum", to: b })).toBe(true);
+    expect(sameChange({ field: "promptAddendum", to: a }, { field: "promptAddendum", to: c })).toBe(false);
+    expect(sameChange({ field: "retrieval", to: "gene" }, { field: "retrieval", to: "gene_drug" })).toBe(false);
+    expect(errorsOf(check({ field: "promptAddendum", to: b }, [{ field: "promptAddendum", to: a }]))).toMatch(/reworded prompt addendum/);
+  });
   it("requires target case ids that are failing dev cases", () => {
     expect(errorsOf(check({ targetCaseIds: [] }))).toMatch(/targetCaseIds is empty/);
     expect(errorsOf(check({ targetCaseIds: ["hlab5701_abacavir_pos"] }))).toMatch(/not failing dev cases/);

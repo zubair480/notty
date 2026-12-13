@@ -68,7 +68,7 @@ VCF_SHA256="$(sha256sum "$WORK/in/$BASE" | awk '{print $1}')"
 # input), run the pipeline, then probe the network so the transcript shows the guest is offline.
 GUEST='set -u
 mkdir -p /tmp/w && cp "/in/$VCF_NAME" /tmp/w/ || exit 90
-pharmcat_pipeline "/tmp/w/$VCF_NAME" -o /out -reporterJson; rc=$?
+pharmcat_pipeline "/tmp/w/$VCF_NAME" -o /out -reporterJson -reporterHtml; rc=$?
 if wget -q -T 5 -O /dev/null https://pharmcat.clinpgx.org/ 2>/dev/null || curl -sS -m 5 -o /dev/null https://pharmcat.clinpgx.org/ 2>/dev/null; then
   echo "guest network probe: OPEN (unexpected)"; [ $rc -eq 0 ] && rc=91
 else echo "guest network probe: blocked"; fi
@@ -97,7 +97,7 @@ if [ "$RC" -eq 0 ] && [ -z "$REPORT_SRC" ]; then echo "pharmcat.sh: PharmCAT exi
 if [ "$RC" -eq 0 ] && grep -q 'guest network probe: OPEN' "$LOG"; then RC=91; fi
 if [ -n "$REPORT_SRC" ]; then
   REPORT_NAME="$(basename "$REPORT_SRC")"
-  find "$WORK/out" -maxdepth 1 -type f -name '*.json' -exec cp -- {} "$OUT/" \;
+  find "$WORK/out" -maxdepth 1 -type f \( -name '*.json' -o -name '*.html' \) -exec cp -- {} "$OUT/" \;
 fi
 
 cat > "$OUT/run.json" <<EOF
@@ -105,7 +105,7 @@ cat > "$OUT/run.json" <<EOF
   "vcf": "$BASE",
   "vcfSha256": "$VCF_SHA256",
   "image": "$IMAGE",
-  "command": "pharmcat_pipeline /tmp/w/$BASE -o /out -reporterJson",
+  "command": "pharmcat_pipeline /tmp/w/$BASE -o /out -reporterJson -reporterHtml",
   "startedAt": "$STARTED_AT",
   "endedAt": "$ENDED_AT",
   "seconds": $SECONDS_TAKEN,

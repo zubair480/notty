@@ -122,3 +122,38 @@
 .lv-chrome a:hover { text-decoration: underline; }
 
 .lv-term { align-self: stretch; flex: 1; width: 100%; margin: 0; padding: 16px 18px; border-radius: 10px; background: #0f1419; color: #d7dde4; font: 400 12.5px/1.6 var(--lv-mono), ui-monospace, monospace; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Genome run view */
+.gv { align-self: stretch; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.gv-rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.gv-rail li { position: relative; padding: 12px 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; min-width: 0; transition: border-color 0.3s, background 0.3s; }
+.gv-rail li.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.gv-rail li.done { background: var(--accent-soft); border-color: #b9e4de; }
+.gv-rail li.todo { opacity: 0.55; }
+.gv-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--soft); color: var(--muted); }
+.gv-rail li.done .gv-dot { background: var(--accent); color: #fff; }
+.gv-rail li.active .gv-dot { background: #fff; color: #0f766e; border: 2px solid var(--accent); animation: gv-pulse 1.1s ease-in-out infinite; }
+@keyframes gv-pulse { 50% { transform: scale(1.15); } }
+.gv-rail b { font-size: 12.5px; font-weight: 600; }
+.gv-rail small { font-size: 11px; line-height: 1.35; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.gv-tabs { display: flex; gap: 4px; padding: 4px; background: #e9ebee; border-radius: 10px; align-self: flex-start; }
+.gv-tabs button { padding: 6px 14px; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; border-radius: 7px; }
+.gv-tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(15, 20, 25, 0.08); }
+.gv-tabs button:disabled { opacity: 0.45; cursor: default; }
+.gv-body { flex: 1; min-height: 0; display: flex; overflow: auto; border-radius: 10px; }
+.gv-genes { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; align-content: start; }
+.gv-genes li { padding: 12px 14px; border-radius: 10px; background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; animation: lv-in 0.3s ease both; min-width: 0; }
+.gv-genes li.focus { border-color: #b9e4de; background: #f4fbfa; }
+.gv-genes li.none { background: var(--soft); }
+.gv-genes b { font-size: 13px; font-weight: 600; }
+.gv-genes span { font: 500 13px/1.3 var(--lv-mono), monospace; color: var(--ink); overflow-wrap: anywhere; }
+.gv-genes li.none span { color: var(--muted); font-family: inherit; }
+.gv-genes small { font-size: 12px; color: var(--muted); }
+.gv-wait { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 20px; color: var(--muted); font-size: 14px; }
+.gv-helix { display: flex; gap: 7px; align-items: center; height: 64px; }
+.gv-helix i { width: 6px; height: 46px; border-radius: 3px; background: linear-gradient(#0f1419 0 22%, #b9e4de 22% 78%, #0d9488 78%); animation: gv-wave 1.3s ease-in-out infinite; }
+@keyframes gv-wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+.gv-report { flex: 1; width: 100%; min-height: 300px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.gv-empty { margin: auto; color: var(--muted); }
+.gv .lv-term { margin: 0; }
+@media (max-width: 1280px) { .gv-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

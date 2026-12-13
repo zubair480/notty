@@ -1,0 +1,11 @@
+{
+  "version": "v3-exp011",
+  "retrieval": "gene",
+  "recommendationSource": "guideline_action",
+  "twoStep": false,
+  "verifyEvidence": true,
+  "promptAddendum": "When writing the DRUG recommendation, preserve the matched guideline action exactly and keep its full strength/specificity. Do not shorten it into a generic “reduce/standard/avoid” paraphrase when the guideline text gives a more specific instruction. If no readable action is available, leave the model’s wording unchanged.",
+  "genomeLookup": "pharmcat_definitions",
+  "safetyCheck": "off",
+  "variantRowMatch": "off"
+}

@@ -7,9 +7,10 @@ export const RETRIEVAL = ["none", "gene", "gene_drug"] as const;
 export const RECOMMENDATION_SOURCE = ["model", "guideline_row", "guideline_action"] as const;
 export const GENOME_LOOKUP = ["off", "pharmcat_definitions"] as const;
 export const SAFETY_CHECK = ["off", "guideline_avoid"] as const;
-export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup", "safetyCheck"] as const;
+export const VARIANT_ROW_MATCH = ["off", "stated_variant"] as const;
+export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup", "safetyCheck", "variantRowMatch"] as const;
 /** Fields that exist only once the runner supports them. Absent in a strategy means "off". */
-export const OPTIONAL_FIELDS = ["genomeLookup", "safetyCheck"] as const;
+export const OPTIONAL_FIELDS = ["genomeLookup", "safetyCheck", "variantRowMatch"] as const;
 export type Field = (typeof FIELDS)[number];
 export const ADDENDUM_MAX = 400;
 
@@ -23,6 +24,7 @@ export const strategySchema = z.object({
   /** Present only once the runner supports it (see bench/agx/CONTRACT.md). Absent means "off". */
   genomeLookup: z.enum(GENOME_LOOKUP).optional(),
   safetyCheck: z.enum(SAFETY_CHECK).optional(),
+  variantRowMatch: z.enum(VARIANT_ROW_MATCH).optional(),
 });
 export type Strategy = z.infer<typeof strategySchema>;
 
@@ -58,7 +60,7 @@ export function meanMetrics(runs: Metrics[]): { mean: Metrics; spread: { tierAMi
 /** The strategy's behaviour, ignoring its version label; absent optional fields count as "off". */
 export function strategyKey(s: Partial<Strategy> | undefined): string {
   if (!s) return "";
-  return JSON.stringify({ retrieval: s.retrieval, recommendationSource: s.recommendationSource, twoStep: s.twoStep, verifyEvidence: s.verifyEvidence, promptAddendum: (s.promptAddendum ?? "").trim(), genomeLookup: s.genomeLookup ?? "off", safetyCheck: s.safetyCheck ?? "off" });
+  return JSON.stringify({ retrieval: s.retrieval, recommendationSource: s.recommendationSource, twoStep: s.twoStep, verifyEvidence: s.verifyEvidence, promptAddendum: (s.promptAddendum ?? "").trim(), genomeLookup: s.genomeLookup ?? "off", safetyCheck: s.safetyCheck ?? "off", variantRowMatch: s.variantRowMatch ?? "off" });
 }
 
 export type PastRejection = { id: string; field: string; to: unknown; incumbent?: Partial<Strategy> };
@@ -113,6 +115,8 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const norm = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").toLowerCase() : JSON.stringify(v));
 const words = (v: unknown) => new Set(String(v).toLowerCase().match(/[a-z]{3,}/g) ?? []);
 export const ADDENDUM_SIMILARITY = 0.6;
+/** After this many prompt addenda were rejected against one incumbent, the loop must try another field. */
+export const MAX_REJECTED_ADDENDA = 2;
 /** Share of words two prompt addenda have in common (Jaccard over words of three letters or more). */
 export function addendumSimilarity(a: unknown, b: unknown): number {
   const [A, B] = [words(a), words(b)];
@@ -140,6 +144,7 @@ export function parseValue(field: Field, to: unknown): { ok: true; value: string
   if (field === "recommendationSource")
     return (RECOMMENDATION_SOURCE as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `recommendationSource must be one of ${RECOMMENDATION_SOURCE.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "safetyCheck") return (SAFETY_CHECK as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `safetyCheck must be one of ${SAFETY_CHECK.join(" | ")}, got ${JSON.stringify(to)}` };
+  if (field === "variantRowMatch") return (VARIANT_ROW_MATCH as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `variantRowMatch must be one of ${VARIANT_ROW_MATCH.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "genomeLookup") return (GENOME_LOOKUP as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `genomeLookup must be one of ${GENOME_LOOKUP.join(" | ")}, got ${JSON.stringify(to)}` };
   return { ok: true, value: to.trim() };
 }
@@ -172,7 +177,21 @@ export function addendumViolations(text: string, lexicon: Lexicon): string[] {
   return errors;
 }
 
-export function validateProposal(input: { proposal: Proposal; incumbent: Strategy; failedCaseIds: string[]; rejected: PriorChange[]; lexicon: Lexicon; allowedFields?: readonly Field[] }): Validation {
+/**
+ * Changes that would undo a kept experiment: for every KEEP whose value is still in force, setting that field
+ * back to what it was before. The loop measured that step once already, in the other direction.
+ */
+export function revertsOfKept(history: { proposedChange?: { field: string; from: unknown; to: unknown } }[], incumbent: Strategy): PriorChange[] {
+  const out: PriorChange[] = [];
+  for (const h of history) {
+    const c = h.proposedChange;
+    if (!c || !(FIELDS as readonly string[]).includes(c.field)) continue;
+    if (norm(incumbent[c.field as Field] ?? "off") === norm(c.to)) out.push({ field: c.field, to: c.from });
+  }
+  return out;
+}
+
+export function validateProposal(input: { proposal: Proposal; incumbent: Strategy; failedCaseIds: string[]; rejected: PriorChange[]; lexicon: Lexicon; allowedFields?: readonly Field[]; reverts?: PriorChange[] }): Validation {
   const { proposal, incumbent, failedCaseIds, rejected, lexicon } = input;
   const errors: string[] = [];
   const allowed: readonly string[] = input.allowedFields ?? FIELDS;
@@ -187,6 +206,11 @@ export function validateProposal(input: { proposal: Proposal; incumbent: Strateg
   if (field === "promptAddendum") errors.push(...addendumViolations(to as string, lexicon));
   const repeat = rejected.find((r) => sameChange(r, { field, to }));
   if (repeat) errors.push(`${field} -> ${JSON.stringify(to)} was already tried and REJECTED against this same incumbent strategy${field === "promptAddendum" && norm(repeat.to) !== norm(to) ? " (a reworded prompt addendum counts as the same change)" : ""}: propose a different kind of change`);
+
+  if (!repeat && (input.reverts ?? []).some((r) => r.field === field && norm(r.to) === norm(to))) errors.push(`${field} -> ${JSON.stringify(to)} would undo a change the loop KEPT (that step was already measured, in the other direction): propose something else`);
+  const rejectedAddenda = rejected.filter((r) => r.field === "promptAddendum").length;
+  if (field === "promptAddendum" && !repeat && rejectedAddenda >= MAX_REJECTED_ADDENDA)
+    errors.push(`${rejectedAddenda} prompt addenda were already REJECTED against this same incumbent strategy (the limit is ${MAX_REJECTED_ADDENDA}): propose a change to a different field`);
 
   if (!proposal.hypothesis?.trim()) errors.push("hypothesis is empty");
   if (!proposal.expectedImprovement?.trim()) errors.push("expectedImprovement is empty");

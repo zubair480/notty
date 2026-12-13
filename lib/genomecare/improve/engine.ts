@@ -16,7 +16,7 @@ import { z } from "zod";
 import { model } from "../../llm";
 import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../../tracing";
-import { DECISION_RULE, FIELDS, GENOME_LOOKUP, OPTIONAL_FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, RUNS_PER_SIDE, SAFETY_CHECK, ADDENDUM_MAX, V2_BASELINE, keepDecision, meanMetrics, nextExperimentId, splitRejections, strategyKey, strategySchema, validateProposal } from "./rules";
+import { DECISION_RULE, FIELDS, MAX_REJECTED_ADDENDA, GENOME_LOOKUP, OPTIONAL_FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, RUNS_PER_SIDE, SAFETY_CHECK, VARIANT_ROW_MATCH, ADDENDUM_MAX, V2_BASELINE, keepDecision, meanMetrics, nextExperimentId, revertsOfKept, splitRejections, strategyKey, strategySchema, validateProposal } from "./rules";
 import type { Field, Lexicon, Metrics, PastRejection, ProposedChange, SafetyRegression, Strategy } from "./rules";
 import { STAGES, answerLines, collectEvidence, contrastAnswers, fetchTraceWithRetry, scrub } from "./evidence";
 import type { CaseEvidence, OtherAnswer, RunRow, ScoredCase } from "./evidence";
@@ -107,12 +107,20 @@ const proposalSchemaFor = (fields: Field[]) => z.object({
 type ProposalOut = z.infer<ReturnType<typeof proposalSchemaFor>>;
 const learningSchema = z.object({ learning: z.string().describe("one paragraph"), nextExperiment: z.string().describe("one sentence: the next single change worth testing") });
 
-const strategyDoc = (fields: Field[]) => `Strategy JSON fields (the ONLY thing that may change):
+const PIPELINE_DOC = `Who writes each line of the answer (read the flags of a case to see which path it took):
+- DIPLOTYPE and PHENOTYPE: written by the model in medication_check. When genomeLookup finds a definition match (flag genotype_from_pharmcat_definitions) both lines are replaced by the deterministic call.
+- DRUG: written by the model in medication_check. With recommendationSource guideline_row or guideline_action, code in evidence_verification REPLACES it when a guideline row was matched and its action could be read (flag recommendation_from_guideline_action). safetyCheck can rewrite it once more in safety_validation.
+- A case flagged no_guideline_row_matched or guideline_action_no_row had no row matched: its DRUG line is still the model's own. A case flagged guideline_action_unreadable matched a row whose action the code could not read: also the model's own.
+- promptAddendum only changes what the model writes. It cannot change a line that code replaces afterwards, so it cannot help a case whose DRUG line carries recommendation_from_guideline_action. For a case with no matched row, only a change that lets a row be found (retrieval, variantRowMatch), or the model's own wording, can change the DRUG line.`;
+
+const strategyDoc = (fields: Field[]) => `${PIPELINE_DOC}
+
+Strategy JSON fields (the ONLY thing that may change):
 - retrieval: ${RETRIEVAL.join(" | ")} : which slice of the fixed guideline corpus the agent retrieves (none, the gene's guideline, or the gene+drug part).
 - recommendationSource: ${RECOMMENDATION_SOURCE.join(" | ")} : model = the drug recommendation is written by the model; guideline_row = the DRUG line is the matched guideline row's text, verbatim; guideline_action = deterministic: the DRUG line states the matched row's action in fixed plain words (avoid / consider an alternative / reduce the dose / increase the dose / standard dosing) followed by the row's text, and is left as the model wrote it when no row matches or the row's action cannot be read.
 - twoStep: true | false : call the diplotype/phenotype first, then look up the recommendation in a second step.
 - verifyEvidence: true | false : check the answer against the retrieved guideline text.
-- promptAddendum: string, at most ${ADDENDUM_MAX} characters : text appended to the prompt of the medication_check stage (the model call that writes the answer). This is the one field where you write the value yourself.${fields.includes("genomeLookup") ? `\n- genomeLookup: ${GENOME_LOOKUP.join(" | ")} : off = the model reads the genotype and calls the diplotype and phenotype itself; pharmcat_definitions = the genome_processing stage calls the diplotype and phenotype deterministically from PharmCAT's published allele-definition files, and the answer's DIPLOTYPE and PHENOTYPE lines are bound to that call.` : ""}${fields.includes("safetyCheck") ? `\n- safetyCheck: ${SAFETY_CHECK.join(" | ")} : off = the DRUG line is left as written; guideline_avoid = deterministic: when the matched guideline row says avoid or contraindicated, the DRUG line must say so.` : ""}`;
+- promptAddendum: string, at most ${ADDENDUM_MAX} characters : text appended to the prompt of the medication_check stage (the model call that writes the answer). This is the one field where you write the value yourself.${fields.includes("genomeLookup") ? `\n- genomeLookup: ${GENOME_LOOKUP.join(" | ")} : off = the model reads the genotype and calls the diplotype and phenotype itself; pharmcat_definitions = the genome_processing stage calls the diplotype and phenotype deterministically from PharmCAT's published allele-definition files, and the answer's DIPLOTYPE and PHENOTYPE lines are bound to that call.` : ""}${fields.includes("safetyCheck") ? `\n- safetyCheck: ${SAFETY_CHECK.join(" | ")} : off = the DRUG line is left as written; guideline_avoid = deterministic: when the matched guideline row says avoid or contraindicated, the DRUG line must say so.` : ""}${fields.includes("variantRowMatch") ? `\n- variantRowMatch: ${VARIANT_ROW_MATCH.join(" | ")} : off = a guideline row is only found through the phenotype (or HLA carrier status, or a listed diplotype); stated_variant = deterministic: when that finds no row, the row is looked up by the variant the case states (an rsID or variant name that appears in the row's own genotype cells), so tables keyed by variant instead of phenotype can be used by recommendationSource and safetyCheck. It does nothing when the case states no variant or more than one row fits.` : ""}`;
 
 // ---- inputs ----------------------------------------------------------------------------------------
 type PublicCase = { id: string; gene: string; drug: string; genotype: string };
@@ -273,6 +281,8 @@ export async function runIteration(opts: { iteration: number; executor: Executor
       if (!publicCases.length || !devIds.size) throw new Error(`${PUBLIC_CASES} or ${PUBLIC_SPLIT} is missing or empty`);
       const lexicon: Lexicon = { caseIds: publicCases.map((c) => c.id), genes: [...new Set(publicCases.map((c) => c.gene))], drugs: [...new Set(publicCases.map((c) => c.drug))] };
       const { past, blocked, reopened } = loadHistory(incumbent);
+      const keptHistory = readJson<{ proposedChange?: { field: string; from: unknown; to: unknown } }[]>(HISTORY);
+      const reverts = revertsOfKept(Array.isArray(keptHistory) ? keptHistory : [], incumbent);
       partial.incumbentStrategy = incumbent;
 
       // ---------- OBSERVE: two scored dev runs of exactly the incumbent strategy ----------
@@ -403,7 +413,9 @@ ${STRATEGY_DOC}
 Rules, checked in code:
 - change exactly one field, to a value that differs from the incumbent;
 - do not repeat a change that was REJECTED against the current incumbent (marked BLOCKED below). A change rejected against an earlier, different incumbent is marked OPEN AGAIN and may be proposed: the agent has changed since, so the old result no longer settles it;
-- targetCaseIds must be failing case ids from this list: ${JSON.stringify(failedCaseIds)}.
+- do not undo a change the loop kept (not allowed now: ${JSON.stringify(reverts)});
+- at most ${MAX_REJECTED_ADDENDA} prompt addenda may be rejected against one incumbent; after that promptAddendum is closed until the incumbent changes;
+- targetCaseIds must be failing case ids from this list: ${JSON.stringify(failedCaseIds)}. Target only cases whose failing line your change can actually alter (see "Who writes each line").
 
 About promptAddendum: you may write a concrete instruction for the medication_check prompt, derived from what the traces below show about how the answer is written (for example, how the recommendation must be worded when the retrieved guideline text says to avoid a drug, or what to do when the guideline gives a dose change). It must be a general instruction that holds for any case: no case ids, no gene or drug names, no alleles or genotypes, no phenotype label tied to a specific case, nothing about scoring, grading or the benchmark. At most ${ADDENDUM_MAX} characters.
 
@@ -415,7 +427,7 @@ ${past.length ? JSON.stringify(past) : "none yet"}
 ${feedback}`,
               })
             ).output;
-            const v = validateProposal({ proposal, incumbent, failedCaseIds, rejected: blocked, lexicon, allowedFields: fields });
+            const v = validateProposal({ proposal, incumbent, failedCaseIds, rejected: blocked, lexicon, allowedFields: fields, reverts });
             if (v.ok) {
               attempts.push({ attempt, field: v.change.field, to: v.change.to, valid: true });
               updateCurrentSpan({ metadata: { attempts: attempt, valid: true, field: v.change.field, from: v.change.from, to: v.change.to, targetCaseIds: proposal.targetCaseIds, priorExperiments: past.length, blockedRejections: blocked.length, reopenedRejections: reopened.length }, output: { hypothesis: proposal.hypothesis, expectedImprovement: proposal.expectedImprovement } });

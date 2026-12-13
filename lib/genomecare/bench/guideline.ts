@@ -230,7 +230,7 @@ export type Verification = {
   rows: number;
   phenotypeInGuideline: boolean;
   matchedRowId: string | null;
-  matchedBy: "phenotype" | "carrier_status" | "diplotype" | null;
+  matchedBy: "phenotype" | "carrier_status" | "diplotype" | "stated_variant" | null;
   correctedPhenotype: string | null;
   modelDirection: Direction;
   rowDirection: Direction;
@@ -349,6 +349,11 @@ export function saysAvoidOrContraindicated(line: string): boolean {
   return /\bavoid(?:ed|ing|ance)?\b|\bcontraindicat(?:ed|ion)\b/i.test(line.replace(NEGATED_AVOID, " ").replace(AVOID_OTHER_THING, " "));
 }
 
+/** When the phenotype matched no row, use the row found another deterministic way (see statedVariantRow). */
+function withFallbackRow(v: Verification, fallbackRow?: GuidelineRow | null): Verification {
+  return v.row || !fallbackRow ? v : { ...v, row: fallbackRow, matchedRowId: fallbackRow.id, matchedBy: "stated_variant" };
+}
+
 const OTHER_GENE = /\bHLA-[A-Z]+\d*|\bCYP\d+[A-Z]\d+|\b(?:TPMT|NUDT15|DPYD|G6PD|UGT1A1|SLCO1B1|VKORC1|IFNL3|CFTR|RYR1|CACNA1S|MT-RNR1|ABCG2|NAT2)\b/gi;
 const geneFamily = (g: string) => g.toUpperCase().split("*")[0].replace(/-$/, "");
 /** A table whose header is keyed on another gene as well (phenytoin: HLA-B x CYP2C9; amitriptyline: CYP2C19 x CYP2D6). */
@@ -376,9 +381,9 @@ export type SafetyCheck = { rowMatched: boolean; rowId: string | null; matchedBy
  * Deterministic and evidence-bound. Never adds avoidance wording unless the matched row itself instructs it.
  * Tables keyed on a second gene are not used: one gene's result cannot pick a row in them.
  */
-export function guidelineAvoidCheck(answer: Answer, tables: GuidelineTable[], gene: string, drug: string): SafetyCheck {
+export function guidelineAvoidCheck(answer: Answer, tables: GuidelineTable[], gene: string, drug: string, fallbackRow?: GuidelineRow | null): SafetyCheck {
   const usable = tables.filter((t) => !tableNamesAnotherGene(t, gene));
-  const v = verifyAnswer(answer, usable, gene);
+  const v = withFallbackRow(verifyAnswer(answer, usable, gene), fallbackRow);
   const base = { rowMatched: Boolean(v.row), rowId: v.row?.id ?? null, matchedBy: v.matchedBy, modelSaysAvoid: saysAvoidOrContraindicated(answer.drug) };
   if (!v.row) return { ...base, avoidanceInGuideline: false, avoidanceSentence: null, enforced: false, drugLine: answer.drug, flags: ["safety_check_no_row"], note: usable.length < tables.length ? "no usable row: the guideline table is keyed on a second gene" : "no guideline row matched the final phenotype" };
   const sentence = avoidanceInstruction(v.row.recommendation);
@@ -465,9 +470,9 @@ export type ActionStatement = { rowMatched: boolean; rowId: string | null; match
  * The quoted row text leaves out sentences that only negate an action ("no need to avoid ..."), because the fixed
  * wording already states them positively. Tables keyed on a second gene are not used.
  */
-export function guidelineActionStatement(answer: Answer, tables: GuidelineTable[], gene: string, drug: string): ActionStatement {
+export function guidelineActionStatement(answer: Answer, tables: GuidelineTable[], gene: string, drug: string, fallbackRow?: GuidelineRow | null): ActionStatement {
   const usable = tables.filter((t) => !tableNamesAnotherGene(t, gene));
-  const v = verifyAnswer(answer, usable, gene);
+  const v = withFallbackRow(verifyAnswer(answer, usable, gene), fallbackRow);
   const base = { rowMatched: Boolean(v.row), rowId: v.row?.id ?? null, matchedBy: v.matchedBy, drugLine: answer.drug };
   if (!v.row) return { ...base, actions: [], applied: false, flags: ["guideline_action_no_row"], note: usable.length < tables.length ? "no usable row: the guideline table is keyed on a second gene" : "no guideline row matched the final phenotype; DRUG line left as written" };
   const actions = rowActions(v.row.recommendation);
@@ -475,4 +480,47 @@ export function guidelineActionStatement(answer: Answer, tables: GuidelineTable[
   if (!wording) return { ...base, actions, applied: false, flags: ["guideline_action_unreadable"], note: `row ${v.row.id} names no action this check can read; DRUG line left as written` };
   const quote = trimAtSentence(sentences(v.row.recommendation).filter((x) => !NO_CHANGE.test(x) && x.replace(NEGATED_AVOID, "") === x).join(" "), 220);
   return { ...base, actions, applied: true, drugLine: `${drug}: ${wording} (${quote ? `guideline: ${quote}` : `guideline row ${v.row.id}`})`, flags: ["recommendation_from_guideline_action"], note: `row ${v.row.id} read as ${actions.join(" + ")}; DRUG line states that action` };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// variantRowMatch "stated_variant": some guideline tables are keyed by the variant itself, not by a phenotype label
+// ("Homozygous for F508del-CFTR, rs113993960 ..."). When the phenotype matched no row, the row is found from the
+// variant identifiers the case states. Deterministic; one unambiguous row or nothing.
+// ---------------------------------------------------------------------------------------------------------------
+const STATES_NO_VARIANT = /\bno (?:pathogenic |risk |detectable |deficiency |known )?(?:variants?|alleles?|mutations?)\b|\b(?:homozygous )?reference\b|\bnegative\b|\bwild[- ]?type\b|\bnot detected\b|\bnon[- ]?carrier\b/i;
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const namesToken = (hay: string, token: string) => new RegExp(`(^|[^A-Za-z0-9])${esc(token)}($|[^A-Za-z0-9>])`, "i").test(hay);
+
+/** Variant identifiers a genotype string states: rsIDs and HGVS-style positions first, then short variant names. */
+export function statedVariantIds(genotype: string): { positional: string[]; named: string[] } {
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const positional = uniq([...(genotype.match(/\brs\d{3,}\b/g) ?? []), ...(genotype.match(/\b[mc]\.\d+[ACGT]>[ACGT]/g) ?? [])]);
+  const named = uniq(genotype.match(/\b[A-Z]\d{2,4}(?:del|[A-Z])\b/g) ?? []);
+  return { positional, named };
+}
+
+/**
+ * The single row whose key cells (first cell, and any genotype / variant / diplotype / example column) name a
+ * variant the case states. A row that requires homozygosity is only matched when the case says homozygous.
+ * Returns null when the case states no variant, when nothing matches, or when more than one row does.
+ */
+export function statedVariantRow(genotype: string, tables: GuidelineTable[], gene: string): GuidelineRow | null {
+  if (!genotype.trim() || STATES_NO_VARIANT.test(genotype)) return null;
+  const ids = statedVariantIds(genotype);
+  const homozygous = /\bhomo(?:zyg|plasm)/i.test(genotype) || /\b([ACGT])\s*\/\s*\1\b/.test(genotype);
+  for (const tier of [ids.positional, ids.named]) {
+    if (!tier.length) continue;
+    for (const t of tables.filter((x) => !tableNamesAnotherGene(x, gene))) {
+      const keyCols = t.header.map((h, i) => (i === 0 || /genotype|variant|diplotype|example/i.test(h) ? i : -1)).filter((i) => i >= 0);
+      const hits = t.rows.filter((r) => {
+        const key = keyCols.map((i) => r.cells[i] ?? "").join(" | ");
+        if (!tier.some((id) => namesToken(key, id))) return false;
+        const needsHomozygous = /\bhomozygous\b/i.test(r.cells[0] ?? "") && !/\bheterozyg/i.test(r.cells[0] ?? "");
+        return !needsHomozygous || homozygous;
+      });
+      if (hits.length === 1 && !/^no recommendation\.?$/i.test(hits[0].recommendation)) return hits[0];
+      if (hits.length > 1) return null; // ambiguous: say nothing
+    }
+  }
+  return null;
 }

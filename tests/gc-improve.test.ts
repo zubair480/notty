@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, addendumSimilarity, ADDENDUM_SIMILARITY, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
+import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, addendumSimilarity, ADDENDUM_SIMILARITY, MAX_REJECTED_ADDENDA, revertsOfKept, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
 import type { Metrics, Lexicon, Proposal } from "../lib/genomecare/improve/rules";
 import { reduceTrace, scrub, compact, fetchTraceWithRetry, collectEvidence, contrastAnswers, answerLines } from "../lib/genomecare/improve/evidence";
 
@@ -302,5 +302,44 @@ describe("contrast answers and the guideline_action value", () => {
     expect(v.ok && v.change).toEqual({ field: "recommendationSource", from: "model", to: "guideline_action" });
     // a rejection of guideline_row does not block the different value
     expect(check({ field: "recommendationSource", to: "guideline_action" }, [{ field: "recommendationSource", to: "guideline_row" }]).ok).toBe(true);
+  });
+});
+
+describe("variantRowMatch field", () => {
+  it("validates like the other closed fields and is part of the strategy key", () => {
+    const v = check({ field: "variantRowMatch", to: "stated_variant" });
+    expect(v.ok && v.change).toEqual({ field: "variantRowMatch", from: "off", to: "stated_variant" });
+    expect(errorsOf(check({ field: "variantRowMatch", to: "fuzzy" }))).toMatch(/variantRowMatch must be one of/);
+    expect(strategyKey(V2_BASELINE)).toBe(strategyKey({ ...V2_BASELINE, variantRowMatch: "off" }));
+    expect(strategyKey(V2_BASELINE)).not.toBe(strategyKey({ ...V2_BASELINE, variantRowMatch: "stated_variant" }));
+  });
+});
+
+describe("prompt addendum limit per incumbent", () => {
+  const one = "Name the activity value of each allele before deciding the phenotype.";
+  const two = "State the hazard in one short clause and nothing else on that line.";
+  const three = "When the retrieved text gives a dose in milligrams, repeat that number in the recommendation.";
+  it("closes promptAddendum after the limit of rejections, and leaves other fields open", () => {
+    expect(MAX_REJECTED_ADDENDA).toBe(2);
+    expect(check({ field: "promptAddendum", to: three }, [{ field: "promptAddendum", to: one }]).ok).toBe(true);
+    const rejected = [{ field: "promptAddendum", to: one }, { field: "promptAddendum", to: two }];
+    expect(errorsOf(check({ field: "promptAddendum", to: three }, rejected))).toMatch(/2 prompt addenda were already REJECTED/);
+    expect(check({ field: "twoStep", to: "true" }, rejected).ok).toBe(true);
+  });
+});
+
+describe("a kept change is not undone", () => {
+  const kept = [{ proposedChange: { field: "genomeLookup", from: "off", to: "pharmcat_definitions" } }, { proposedChange: { field: "recommendationSource", from: "model", to: "guideline_action" } }];
+  const inc = { ...V2_BASELINE, genomeLookup: "pharmcat_definitions" as const, recommendationSource: "guideline_action" as const };
+  it("lists the reverts of kept changes still in force", () => {
+    expect(revertsOfKept(kept, inc)).toEqual([{ field: "genomeLookup", to: "off" }, { field: "recommendationSource", to: "model" }]);
+    expect(revertsOfKept(kept, { ...inc, recommendationSource: "guideline_row" })).toEqual([{ field: "genomeLookup", to: "off" }]);
+    expect(revertsOfKept([], inc)).toEqual([]);
+  });
+  it("rejects a proposal that undoes one, and allows a different value of the same field", () => {
+    const reverts = revertsOfKept(kept, inc);
+    const v = (to: string) => validateProposal({ proposal: { ...base, field: "recommendationSource", to }, incumbent: inc, failedCaseIds, rejected: [], lexicon, reverts });
+    expect(errorsOf(v("model"))).toMatch(/would undo a change the loop KEPT/);
+    expect(v("guideline_row").ok).toBe(true);
   });
 });

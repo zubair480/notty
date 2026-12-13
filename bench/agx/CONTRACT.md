@@ -56,6 +56,7 @@ plus `<out>.meta.json`: `{ runId, version, strategy, model, split, n, startedAt,
   "verifyEvidence": true,      // check the answer against the retrieved guideline text
   "genomeLookup": "off" | "pharmcat_definitions",  // deterministic rsID -> diplotype -> phenotype from PharmCAT allele definitions (bench/agx/public/pharmcat-definitions); default "off"
   "safetyCheck": "off" | "guideline_avoid",  // safety_validation: if the guideline row matched for the final phenotype/carrier status says to avoid the drug, the DRUG line is rewritten to say so (flag safety_check_enforced_avoid; safety_check_no_row when no row); default "off"
+  "variantRowMatch": "off" | "stated_variant",  // evidence_verification: when the phenotype matches no guideline row, the row is found from the variant the case states (rsID / HGVS position / variant name appearing in the row's own genotype cells; one unambiguous row or nothing; flag row_matched_by_stated_variant); default "off"
   "promptAddendum": "" }       // <= 400 chars of extra instruction
 ```
 Default v2 baseline: `{version:"v2-baseline", retrieval:"gene", recommendationSource:"model", twoStep:false, verifyEvidence:true, promptAddendum:""}`.

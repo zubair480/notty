@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { loadCorpus, loadCases, normaliseStrategy, loadStrategy, V2_BASELINE } from "../lib/genomecare/bench/data";
 import { processGenotype, callGenotype, loadAlleleIndex } from "../lib/genomecare/bench/genome";
-import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, avoidanceInstruction, guidelineAvoidCheck, tableNamesAnotherGene, sentenceActions, rowActions, actionWording, guidelineActionStatement, type Answer } from "../lib/genomecare/bench/guideline";
+import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, avoidanceInstruction, guidelineAvoidCheck, tableNamesAnotherGene, sentenceActions, rowActions, actionWording, guidelineActionStatement, statedVariantIds, statedVariantRow, type Answer } from "../lib/genomecare/bench/guideline";
 import { retrieve, parseLabelled, v1Prompt, v2Prompt, toRaw, callLine } from "../lib/genomecare/bench/agent";
 
 const corpus = loadCorpus();
@@ -392,5 +392,47 @@ describe("recommendationSource guideline_action", () => {
     expect(normaliseStrategy({ recommendationSource: "guideline_action" }).recommendationSource).toBe("guideline_action");
     expect(normaliseStrategy({ recommendationSource: "something" }).recommendationSource).toBe("model");
     expect(V2_BASELINE.recommendationSource).toBe("model");
+  });
+});
+
+describe("variantRowMatch stated_variant", () => {
+  const cftr = tablesFor("CFTR", "ivacaftor");
+  it("reads the variant identifiers a case states", () => {
+    expect(statedVariantIds("rs113993960 (F508del homozygous)")).toEqual({ positional: ["rs113993960"], named: ["F508del"] });
+    expect(statedVariantIds("m.1555A>G (homoplasmic mitochondrial variant)")).toEqual({ positional: ["m.1555A>G"], named: [] });
+    expect(statedVariantIds("RYR1 mutation (e.g. p.Arg614Cys, c.1840C>T)").positional).toEqual(["c.1840C>T"]);
+    expect(statedVariantIds("All CYP2C19 SNPs homozygous reference")).toEqual({ positional: [], named: [] });
+  });
+  it("finds the row keyed by the stated variant, respecting zygosity", () => {
+    expect(statedVariantRow("rs113993960 (F508del homozygous)", cftr, "CFTR")).toMatchObject({ id: "cpic:CFTR:0:t0:r1", recommendation: "Ivacaftor is not recommended a" });
+    // the F508del row needs two copies: one copy matches nothing rather than the wrong row
+    expect(statedVariantRow("rs113993960 (F508del heterozygous)", cftr, "CFTR")).toBeNull();
+    expect(statedVariantRow("rs75527207 G/A (heterozygous)", cftr, "CFTR")?.id).toBe("cpic:CFTR:0:t0:r0");
+    expect(statedVariantRow("m.1555A>G (homoplasmic mitochondrial variant)", tablesFor("MT-RNR1", "aminoglycosides").length ? tablesFor("MT-RNR1", "aminoglycosides") : parseTables(splitSections(corpus["MT-RNR1"].guideline_excerpt), "MT-RNR1"), "MT-RNR1")?.id).toBe("cpic:MT-RNR1:0:t0:r0");
+  });
+  it("says nothing when the case states no variant, nothing matches, or the table is keyed on another gene", () => {
+    expect(statedVariantRow("m.1555A (no variant)", parseTables(splitSections(corpus["MT-RNR1"].guideline_excerpt), "MT-RNR1"), "MT-RNR1")).toBeNull();
+    expect(statedVariantRow("RYR1 no pathogenic variant", parseTables(splitSections(corpus["RYR1"].guideline_excerpt), "RYR1"), "RYR1")).toBeNull();
+    expect(statedVariantRow("rs12345678 A/A", cftr, "CFTR")).toBeNull();
+    expect(statedVariantRow("", cftr, "CFTR")).toBeNull();
+    expect(statedVariantRow("rs3892097 T/T", tablesFor("CYP2D6", "codeine"), "CYP2D6")).toBeNull();
+    expect(statedVariantRow("rs1057910 C/C", tablesFor("CYP2C9", "phenytoin"), "CYP2C9")).toBeNull();
+  });
+  it("feeds the action statement and the safety check only when the phenotype matched no row", () => {
+    const row = statedVariantRow("rs113993960 (F508del homozygous)", cftr, "CFTR");
+    const a = ans({ phenotype: "Unlikely to respond to ivacaftor", drug: "ivacaftor: Ivacaftor is not recommended" });
+    expect(guidelineActionStatement(a, cftr, "CFTR", "ivacaftor")).toMatchObject({ applied: false, flags: ["guideline_action_no_row"] });
+    const s = guidelineActionStatement(a, cftr, "CFTR", "ivacaftor", row);
+    expect(s).toMatchObject({ applied: true, rowId: "cpic:CFTR:0:t0:r1", matchedBy: "stated_variant", actions: ["avoid"] });
+    expect(s.drugLine).toBe("ivacaftor: Avoid ivacaftor (guideline: Ivacaftor is not recommended a)");
+    expect(guidelineAvoidCheck(a, cftr, "CFTR", "ivacaftor", row)).toMatchObject({ rowMatched: true, matchedBy: "stated_variant", avoidanceInGuideline: true, enforced: true });
+    // a phenotype match wins over the fallback row
+    const pm = guidelineActionStatement(ans({ phenotype: "Poor Metabolizer", drug: "codeine: x" }), tablesFor("CYP2D6", "codeine"), "CYP2D6", "codeine", row);
+    expect(pm).toMatchObject({ rowId: "cpic:CYP2D6:0:t0:r3", matchedBy: "phenotype" });
+  });
+  it("strategy field defaults to off", () => {
+    expect(V2_BASELINE.variantRowMatch).toBe("off");
+    expect(normaliseStrategy({}).variantRowMatch).toBe("off");
+    expect(normaliseStrategy({ variantRowMatch: "stated_variant" }).variantRowMatch).toBe("stated_variant");
   });
 });

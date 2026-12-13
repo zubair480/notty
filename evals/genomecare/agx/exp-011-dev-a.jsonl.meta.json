@@ -1,0 +1,28 @@
+{
+  "runId": "exp-011-dev-a",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp011",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "variantRowMatch": "off",
+    "promptAddendum": "When writing the DRUG recommendation, preserve the matched guideline action exactly and keep its full strength/specificity. Do not shorten it into a generic “reduce/standard/avoid” paraphrase when the guideline text gives a more specific instruction. If no readable action is available, leave the model’s wording unchanged."
+  },
+  "strategyVersion": "v3-exp011",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T22:36:59.773Z",
+  "endedAt": "2026-12-13T22:37:09.027Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-exp-011-dev-a",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "version": "v3-exp010",
+  "retrieval": "gene",
+  "recommendationSource": "guideline_action",
+  "twoStep": false,
+  "verifyEvidence": true,
+  "promptAddendum": "When writing the DRUG line, mirror the matched guideline action literally and do not weaken, hedge, or rephrase it into a different strength. Use the exact action implied by the row; if the row cannot be read or matched, leave the recommendation in the model’s own wording.",
+  "genomeLookup": "pharmcat_definitions",
+  "safetyCheck": "off"
+}

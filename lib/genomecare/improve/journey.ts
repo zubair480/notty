@@ -116,7 +116,37 @@ export function buildJourney() {
     return { runId: s.runId, file: `${AGX_DIR}/${f}`, version: s.version ?? null, strategyVersion: s.strategyVersion ?? null, n: s.n ?? s.cases.length, scoredAt: s.scoredAt ?? null, tier_a: r4(s.official.tier_a), A1: r4(s.official.A1), A2: r4(s.official.A2), A3: r4(s.official.A3), criticalMisses: s.custom.critical_misses, lethalCases: s.custom.lethal_cases ?? null, falsePositives: s.custom.false_positives, riskRecall: r4(s.custom.risk_recall) };
   });
 
+  // Replication: each kept change removed again and re-measured (lib/genomecare/improve/ablation.ts).
+  type Abl = { id: string; field: string; valueInForce: unknown; valueRemovedTo: unknown; keptBy: string | null; runsPerSide: number; tierADelta: number; traceUrl?: string;
+    withChange: { runs: { runId: string; tier_a: number }[]; official: Record<string, number>; custom: Record<string, number> };
+    withoutChange: { runs: { runId: string; tier_a: number }[]; reusedRunIds?: string[]; official: Record<string, number>; custom: Record<string, number> };
+    casesFailingOnlyWithout: string[];
+    cases: { caseId: string; gene?: string; drug?: string; failedInRuns: number; withoutChange: { runId: string; phenotypeLine: string; drugLine: string; A1: number; A2: number; A3: number; failedChecks: string[]; traceUrl: string | null; traceSource: string; traceId: string | null }; withChange: { runId: string; phenotypeLine: string; drugLine: string; A1: number; A2: number; A3: number; traceId: string | null } }[] };
+  let ablFiles: string[] = [];
+  try {
+    ablFiles = fs.readdirSync(abs("evals/genomecare/ablations")).filter((f) => /^abl-.*\.json$/.test(f)).sort();
+  } catch {}
+  const replications = ablFiles.map((f) => {
+    const file = `evals/genomecare/ablations/${f}`;
+    const a = readJson<Abl>(file)!;
+    const sample = a.traceUrl ?? a.cases.find((c) => c.withoutChange.traceUrl)?.withoutChange.traceUrl ?? undefined;
+    return {
+      id: a.id, file, field: a.field, valueInForce: a.valueInForce, valueRemovedTo: a.valueRemovedTo, keptBy: a.keptBy, runsPerSide: a.runsPerSide, loopTraceUrl: a.traceUrl ?? null,
+      withChange: { tier_a: r4(a.withChange.official.tier_a), runs: a.withChange.runs.map((r) => ({ runId: r.runId, tier_a: r4(r.tier_a) })), criticalMisses: a.withChange.custom.critical_misses, falsePositives: a.withChange.custom.false_positives },
+      withoutChange: { tier_a: r4(a.withoutChange.official.tier_a), runs: a.withoutChange.runs.map((r) => ({ runId: r.runId, tier_a: r4(r.tier_a) })), criticalMisses: a.withoutChange.custom.critical_misses, falsePositives: a.withoutChange.custom.false_positives, reusedRunIds: a.withoutChange.reusedRunIds ?? [] },
+      tierADelta: r4(a.tierADelta),
+      // Every run without the change scored below every run with it?
+      separated: Math.max(...a.withoutChange.runs.map((r) => r.tier_a)) < Math.min(...a.withChange.runs.map((r) => r.tier_a)),
+      cases: a.cases.map((c) => ({
+        caseId: c.caseId, gene: c.gene, drug: c.drug, failedWithoutInRuns: c.failedInRuns, runsWithout: a.withoutChange.runs.length, passedWithInRuns: a.withChange.runs.length, runsWith: a.withChange.runs.length,
+        without: { ...c.withoutChange, traceUrl: c.withoutChange.traceUrl ?? traceUrlFor(c.withoutChange.traceId, sample) },
+        with: { ...c.withChange, traceUrl: traceUrlFor(c.withChange.traceId, sample) },
+      })),
+    };
+  });
+
   return {
+    replications,
     generatedAt: new Date().toISOString(),
     note: "Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.",
     counts: { experiments: experiments.length, kept: experiments.filter((e) => e.decision === "KEEP").length, rejected: experiments.filter((e) => e.decision === "REJECT").length },
@@ -129,6 +159,22 @@ const sc = (s: CaseSide) => `A1 ${s.A1} · A2 ${s.A2} · A3 ${s.A3}`;
 
 export function journeyMarkdown(j: Journey): string {
   const out: string[] = ["# GenomeCare benchmark agent: what the traces changed", "", `Generated ${j.generatedAt} from the files under \`evals/genomecare/\`. ${j.note}`, ""];
+  if (j.replications.length) {
+    out.push("## Does the before and after repeat?", "", "Each kept change was removed again and the 20 dev cases re-run, the same number of times on each side. Nothing was decided here and the strategy was not changed.", "");
+    out.push("| Change removed | Kept by | Runs per side | Dev tier_a with it (each run) | Without it (each run) | Mean with → without | Every run without is below every run with |", "|---|---|---|---|---|---|---|");
+    for (const r of j.replications) out.push(`| \`${r.field}\` ${JSON.stringify(r.valueInForce)} → ${JSON.stringify(r.valueRemovedTo)} | ${r.keptBy ?? ""} | ${r.runsPerSide} | ${r.withChange.runs.map((x) => x.tier_a).join(", ")} | ${r.withoutChange.runs.map((x) => x.tier_a).join(", ")} | ${r.withChange.tier_a} → ${r.withoutChange.tier_a} (${r.tierADelta}) | ${r.separated ? "yes" : "no"} |`);
+    out.push("");
+    for (const r of j.replications) {
+      out.push(`### Without \`${r.field}\`: cases that pass in every run with it and fail without it`, "", `Lethal-class misses ${r.withChange.criticalMisses} → ${r.withoutChange.criticalMisses}; false positives ${r.withChange.falsePositives} → ${r.withoutChange.falsePositives} (means). ${link("Trace of this replication", r.loopTraceUrl)}. Record: \`${r.file}\`.${r.withoutChange.reusedRunIds.length ? ` Runs without the change reused from earlier experiments: ${r.withoutChange.reusedRunIds.join(", ")}.` : ""}`, "");
+      out.push("| Case | Fails without it | Answer without it | Passes with it | Answer with it |", "|---|---|---|---|---|");
+      const cell = (x: string) => x.replace(/\|/g, "\\|").slice(0, 200);
+      for (const c of r.cases) {
+        const failedLine = c.without.failedChecks.some((f) => f.startsWith("A1")) && !c.without.failedChecks.some((f) => /^A[23]/.test(f)) ? "phenotypeLine" : "drugLine";
+        out.push(`| ${c.caseId} (${c.gene}, ${c.drug}) | ${c.failedWithoutInRuns} of ${c.runsWithout} runs (${c.without.failedChecks.join(", ")}) | ${cell(c.without[failedLine])} ${link("trace", c.without.traceUrl)} | ${c.passedWithInRuns} of ${c.runsWith} runs | ${cell(c.with[failedLine])} ${link("trace", c.with.traceUrl)} |`);
+      }
+      out.push("");
+    }
+  }
   for (const k of j.keptChanges) {
     out.push(`## ${k.id}: \`${k.change.field}\` ${JSON.stringify(k.change.from)} → ${JSON.stringify(k.change.to)} (KEPT)`, "");
     out.push(`Dev tier_a ${k.before.tier_a} → ${k.after.tier_a}; lethal-class misses ${k.before.criticalMisses} → ${k.after.criticalMisses}; false positives ${k.before.falsePositives} → ${k.after.falsePositives}. ${link("Loop trace in traceroot", k.loopTraceUrl)}. Record: \`${k.file}\`.`, "");

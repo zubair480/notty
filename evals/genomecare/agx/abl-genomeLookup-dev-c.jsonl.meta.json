@@ -1,0 +1,28 @@
+{
+  "runId": "abl-genomeLookup-dev-c",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp009-without-genomeLookup",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "off",
+    "safetyCheck": "off",
+    "variantRowMatch": "off",
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v3-exp009-without-genomeLookup",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T23:01:57.488Z",
+  "endedAt": "2026-12-13T23:02:04.573Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-abl-genomeLookup-dev-c",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

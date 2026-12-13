@@ -1,5 +1,6 @@
 // The V3 improvement loop for the GenomeCare benchmark engine.
 //   npx tsx --env-file-if-exists=.env scripts/gc-improve.ts --iterations 1 [--baseline-run <runId>[,<runId>]] [--exec smol|local] [--stop-after-no-keep N]
+//   npx tsx --env-file-if-exists=.env scripts/gc-improve.ts --ablate [--exec smol|local]   (what each kept change is worth: dev runs with it removed)
 //   npx tsx scripts/gc-improve.ts --journey     (rebuild evals/genomecare/journey.json and journey.md from the records; runs nothing)
 //
 // The incumbent and the candidate are each measured with two dev runs; the decision is made on the means.
@@ -12,6 +13,7 @@
 import { runLoop } from "../lib/genomecare/improve/engine";
 import { flushTraces } from "../lib/tracing";
 import { writeJourney } from "../lib/genomecare/improve/journey";
+import { runAblations } from "../lib/genomecare/improve/ablation";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -24,6 +26,16 @@ async function main() {
   if (process.argv.includes("--journey")) {
     const j = writeJourney();
     console.log(`wrote ${j.json} and ${j.md}: ${j.journey.counts.experiments} experiments, ${j.journey.counts.kept} kept`);
+    return;
+  }
+  // --ablate: measure what each kept change is worth by removing it (dev only; decides nothing, changes nothing).
+  if (process.argv.includes("--ablate")) {
+    const exec = arg("exec") ?? "smol";
+    if (exec !== "smol" && exec !== "local") throw new Error('--exec must be "smol" or "local"');
+    const files = await runAblations({ executor: exec });
+    writeJourney();
+    console.log(`\nablations written: ${files.join(", ") || "none (no kept change in force)"}`);
+    await flushTraces();
     return;
   }
   const iterations = Number(arg("iterations") ?? 1);

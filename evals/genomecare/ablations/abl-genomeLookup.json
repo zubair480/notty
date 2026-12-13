@@ -1,0 +1,376 @@
+{
+  "id": "abl-genomeLookup",
+  "kind": "ablation",
+  "startedAt": "2026-12-13T23:00:40.588Z",
+  "endedAt": "2026-12-13T23:02:35.194Z",
+  "field": "genomeLookup",
+  "valueInForce": "pharmcat_definitions",
+  "valueRemovedTo": "off",
+  "keptBy": "exp-005",
+  "note": "Not an experiment of the loop: nothing was decided and the strategy was not changed. It measures what the kept change is worth by removing it.",
+  "currentStrategy": {
+    "version": "v3-exp009",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off"
+  },
+  "ablatedStrategy": {
+    "version": "v3-exp009-without-genomeLookup",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "off",
+    "safetyCheck": "off"
+  },
+  "runsPerSide": 4,
+  "withChange": {
+    "runs": [
+      {
+        "runId": "exp-009-dev-a",
+        "tier_a": 0.9166666666666666
+      },
+      {
+        "runId": "exp-009-dev-b",
+        "tier_a": 0.925
+      },
+      {
+        "runId": "v3-exp009-dev-c",
+        "tier_a": 0.9333333333333333
+      },
+      {
+        "runId": "v3-exp009-dev-d",
+        "tier_a": 0.9166666666666666
+      }
+    ],
+    "official": {
+      "A1": 0.9750000000000001,
+      "A2": 0.79375,
+      "A3": 1,
+      "tier_a": 0.9229166666666667,
+      "A1_exact": 0.9750000000000001,
+      "A2_exact": 0.6875,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.7166666666666667,
+      "risk_cases": 15,
+      "false_positives": 0,
+      "standard_cases": 5,
+      "critical_misses": 0,
+      "lethal_cases": 1,
+      "mean_ms": 1274.025,
+      "tokens_in": 68793,
+      "tokens_out": 2415
+    },
+    "spread": {
+      "tierAMin": 0.9166666666666666,
+      "tierAMax": 0.9333333333333333,
+      "tierARange": 0.016667
+    }
+  },
+  "withoutChange": {
+    "runs": [
+      {
+        "runId": "abl-genomeLookup-dev-a",
+        "tier_a": 0.75
+      },
+      {
+        "runId": "abl-genomeLookup-dev-b",
+        "tier_a": 0.7833333333333333
+      },
+      {
+        "runId": "abl-genomeLookup-dev-c",
+        "tier_a": 0.775
+      },
+      {
+        "runId": "abl-genomeLookup-dev-d",
+        "tier_a": 0.7916666666666667
+      }
+    ],
+    "reusedRunIds": [],
+    "official": {
+      "A1": 0.75,
+      "A2": 0.575,
+      "A3": 1,
+      "tier_a": 0.7749999999999999,
+      "A1_exact": 0.75,
+      "A2_exact": 0.475,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.43333333333333335,
+      "risk_cases": 15,
+      "false_positives": 0,
+      "standard_cases": 5,
+      "critical_misses": 0,
+      "lethal_cases": 1,
+      "mean_ms": 1339.3874999999998,
+      "tokens_in": 68415,
+      "tokens_out": 2336.75
+    },
+    "spread": {
+      "tierAMin": 0.75,
+      "tierAMax": 0.7916666666666667,
+      "tierARange": 0.041667
+    }
+  },
+  "tierADelta": -0.1479,
+  "casesFailingOnlyWithout": [
+    "cyp2c19_cital_pm",
+    "cyp2c19_cital_um",
+    "cyp2c19_vori_um",
+    "cyp2c9_celec_pm"
+  ],
+  "cases": [
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "failedInRuns": 4,
+      "withoutChange": {
+        "runId": "abl-genomeLookup-dev-a",
+        "phenotypeLine": "Normal metabolizer",
+        "drugLine": "citalopram: Standard dosing of citalopram; no change based on this result (guideline: Initiate therapy with recommended starting dose.)",
+        "A1": 0,
+        "A2": 0,
+        "A3": 1,
+        "failedChecks": [
+          "A1_phenotype_wrong",
+          "A2_direction_wrong"
+        ],
+        "flags": [
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "5860db537e53e1b9dcae7bf597dce86a",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=5860db537e53e1b9dcae7bf597dce86a",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: CYP2C19 *1/*1\nPHENOTYPE: Normal metabolizer\nDRUG: citalopram: Standard dosing of citalopram; no change based on this result (guideline: Initiate therapy with recommended starting dose.)\nHAZARD: None\nPOPULATION: European ancestry note: no population-specific adjustment needed beyond standa..."
+          },
+          "genome_processing": {
+            "ok": true
+          },
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: CYP2C19 *1/*1\nPHENOTYPE: Normal metabolizer\nDRUG: citalopram: Initiate therapy with recommended starting dose.\nHAZARD: None\nPOPULATION: European ancestry note: no population-specific adjustment needed beyond standard CPIC guidance for this diplotype."
+          },
+          "evidence_verification": {
+            "ok": true
+          },
+          "safety_validation": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Poor Metabolizer",
+        "drugLine": "citalopram: Consider an alternative to citalopram, or reduce the citalopram dose if it is used (guideline: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19.)",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "genotype_from_pharmcat_definitions",
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "9cd29e86c101065826f650f64820e55f"
+      }
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "failedInRuns": 4,
+      "withoutChange": {
+        "runId": "abl-genomeLookup-dev-a",
+        "phenotypeLine": "CYP2C19 normal metabolizer",
+        "drugLine": "citalopram: Standard dosing of citalopram; no change based on this result (guideline: Initiate therapy with recommended starting dose.)",
+        "A1": 0,
+        "A2": 0,
+        "A3": 1,
+        "failedChecks": [
+          "A1_phenotype_wrong",
+          "A2_direction_wrong"
+        ],
+        "flags": [
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "e3ae8495dde6b1355f8f4cc381c77207",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e3ae8495dde6b1355f8f4cc381c77207",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: *1/*1\nPHENOTYPE: CYP2C19 normal metabolizer\nDRUG: citalopram: Standard dosing of citalopram; no change based on this result (guideline: Initiate therapy with recommended starting dose.)\nHAZARD: None\nPOPULATION: European ancestry does not change the CPIC recommendation for this diplotype; ..."
+          },
+          "genome_processing": {
+            "ok": true
+          },
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: *1/*1\nPHENOTYPE: CYP2C19 normal metabolizer\nDRUG: citalopram: Initiate therapy with recommended starting dose.\nHAZARD: None\nPOPULATION: European ancestry does not change the CPIC recommendation for this diplotype; standard dosing applies."
+          },
+          "evidence_verification": {
+            "ok": true
+          },
+          "safety_validation": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Ultrarapid Metabolizer",
+        "drugLine": "citalopram: Consider an alternative to citalopram (guideline: Consider a clinically appropriate alternative antidepressant not predominantly metabolized by CYP2C19.)",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "genotype_from_pharmcat_definitions",
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "19c038231af49669bee2c17b478cb9c7"
+      }
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "gene": "CYP2C19",
+      "drug": "voriconazole",
+      "failedInRuns": 4,
+      "withoutChange": {
+        "runId": "abl-genomeLookup-dev-a",
+        "phenotypeLine": "CYP2C19 normal metabolizer",
+        "drugLine": "voriconazole: Standard dosing of voriconazole; no change based on this result (guideline: Initiate therapy with recommended standard of care dosing. f)",
+        "A1": 0,
+        "A2": 0,
+        "A3": 1,
+        "failedChecks": [
+          "A1_phenotype_wrong",
+          "A2_direction_wrong"
+        ],
+        "flags": [
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "dd470e61ba2024a02dfe78951093f90e",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=dd470e61ba2024a02dfe78951093f90e",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "genome_processing": {
+            "ok": true
+          },
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: *1/*1\nPHENOTYPE: CYP2C19 normal metabolizer\nDRUG: voriconazole: Standard dosing of voriconazole; no change based on this result (guideline: Initiate therapy with recommended standard of care dosing. f)\nHAZARD: None\nPOPULATION: rs12248560 T/T is the non-*17 (normal function) genotype; in t..."
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: *1/*1\nPHENOTYPE: CYP2C19 normal metabolizer\nDRUG: voriconazole: Initiate therapy with recommended standard of care dosing.\nHAZARD: None\nPOPULATION: rs12248560 T/T is the non-*17 (normal function) genotype; in this European ancestry cohort it corresponds to the standard CYP2C19 normal meta..."
+          },
+          "safety_validation": {
+            "ok": true
+          },
+          "evidence_verification": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Ultrarapid Metabolizer",
+        "drugLine": "voriconazole: Consider an alternative to voriconazole (guideline: Choose an alternative agent that is not dependent on CYP2C19 metabolism as primary therapy in lieu of voriconazole. Such agents include isavuconazole, liposomal amphotericin B, and posaconazole.",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "genotype_from_pharmcat_definitions",
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "aa174f980259feed68f89b8102519cd1"
+      }
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "gene": "CYP2C9",
+      "drug": "celecoxib",
+      "failedInRuns": 4,
+      "withoutChange": {
+        "runId": "abl-genomeLookup-dev-a",
+        "phenotypeLine": "CYP2C9 Normal metabolizer",
+        "drugLine": "celecoxib: Standard dosing of celecoxib; no change based on this result (guideline: Initiate therapy with recommended starting dose. In accordance with the prescribing information, use the lowest effective dosage for shortest duration consistent with individua",
+        "A1": 0,
+        "A2": 0,
+        "A3": 1,
+        "failedChecks": [
+          "A1_phenotype_wrong",
+          "A2_direction_wrong"
+        ],
+        "flags": [
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "f1483be81d981d18b4b76cb09e2ba06e",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=f1483be81d981d18b4b76cb09e2ba06e",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "genome_processing": {
+            "ok": true
+          },
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: CYP2C9 *1/*1\nPHENOTYPE: CYP2C9 Normal metabolizer\nDRUG: celecoxib: Standard dosing of celecoxib; no change based on this result (guideline: Initiate therapy with recommended starting dose. In accordance with the prescribing information, use the lowest effective dosage for shortest duratio..."
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: CYP2C9 *1/*1\nPHENOTYPE: CYP2C9 Normal metabolizer\nDRUG: celecoxib: Initiate therapy with recommended starting dose; use the lowest effective dosage for the shortest duration consistent with treatment goals.\nHAZARD: None\nPOPULATION: No ancestry-specific adjustment noted for European ancest..."
+          },
+          "evidence_verification": {
+            "ok": true
+          },
+          "safety_validation": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Poor Metabolizer",
+        "drugLine": "celecoxib: Reduce the celecoxib dose, or consider an alternative (guideline: Initiate therapy with 25-50% of the lowest recommended starting dose. Titrate dose upward to clinical effect or 25-50% of the maximum recommended dose with caution.)",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "genotype_from_pharmcat_definitions",
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "ee762df76359661be797ecd5ec4a20d1"
+      }
+    }
+  ],
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-abl-genomeLookup-dev-a",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  },
+  "traceId": "e92187288ab7758ed2027363054178bb",
+  "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e92187288ab7758ed2027363054178bb"
+}

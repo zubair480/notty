@@ -1,0 +1,374 @@
+{
+  "id": "abl-recommendationSource",
+  "kind": "ablation",
+  "startedAt": "2026-12-13T23:02:35.196Z",
+  "endedAt": "2026-12-13T23:02:37.860Z",
+  "field": "recommendationSource",
+  "valueInForce": "guideline_action",
+  "valueRemovedTo": "model",
+  "keptBy": "exp-009",
+  "note": "Not an experiment of the loop: nothing was decided and the strategy was not changed. It measures what the kept change is worth by removing it.",
+  "currentStrategy": {
+    "version": "v3-exp009",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off"
+  },
+  "ablatedStrategy": {
+    "version": "v3-exp009-without-recommendationSource",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off"
+  },
+  "runsPerSide": 4,
+  "withChange": {
+    "runs": [
+      {
+        "runId": "exp-009-dev-a",
+        "tier_a": 0.9166666666666666
+      },
+      {
+        "runId": "exp-009-dev-b",
+        "tier_a": 0.925
+      },
+      {
+        "runId": "v3-exp009-dev-c",
+        "tier_a": 0.9333333333333333
+      },
+      {
+        "runId": "v3-exp009-dev-d",
+        "tier_a": 0.9166666666666666
+      }
+    ],
+    "official": {
+      "A1": 0.9750000000000001,
+      "A2": 0.79375,
+      "A3": 1,
+      "tier_a": 0.9229166666666667,
+      "A1_exact": 0.9750000000000001,
+      "A2_exact": 0.6875,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.7166666666666667,
+      "risk_cases": 15,
+      "false_positives": 0,
+      "standard_cases": 5,
+      "critical_misses": 0,
+      "lethal_cases": 1,
+      "mean_ms": 1274.025,
+      "tokens_in": 68793,
+      "tokens_out": 2415
+    },
+    "spread": {
+      "tierAMin": 0.9166666666666666,
+      "tierAMax": 0.9333333333333333,
+      "tierARange": 0.016667
+    }
+  },
+  "withoutChange": {
+    "runs": [
+      {
+        "runId": "exp-005-dev",
+        "tier_a": 0.8416666666666666
+      },
+      {
+        "runId": "exp-012-dev-a",
+        "tier_a": 0.8416666666666666
+      },
+      {
+        "runId": "exp-012-dev-b",
+        "tier_a": 0.8
+      },
+      {
+        "runId": "v3-exp005-dev-b",
+        "tier_a": 0.8333333333333334
+      }
+    ],
+    "reusedRunIds": [
+      "exp-005-dev",
+      "exp-012-dev-a",
+      "exp-012-dev-b",
+      "v3-exp005-dev-b"
+    ],
+    "official": {
+      "A1": 0.95,
+      "A2": 0.5875,
+      "A3": 0.95,
+      "tier_a": 0.8291666666666667,
+      "A1_exact": 0.95,
+      "A2_exact": 0.4875,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.5833333333333334,
+      "risk_cases": 15,
+      "false_positives": 1.25,
+      "standard_cases": 5,
+      "critical_misses": 1,
+      "lethal_cases": 1,
+      "mean_ms": 1316.0124999999998,
+      "tokens_in": 68793,
+      "tokens_out": 2370
+    },
+    "spread": {
+      "tierAMin": 0.8,
+      "tierAMax": 0.8416666666666666,
+      "tierARange": 0.041667
+    }
+  },
+  "tierADelta": -0.0937,
+  "casesFailingOnlyWithout": [
+    "cyp2c19_cital_pm",
+    "cyp2c9_celec_pm",
+    "dpyd_fu_nm",
+    "ugt1a1_ataz_im"
+  ],
+  "cases": [
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "failedInRuns": 3,
+      "withoutChange": {
+        "runId": "exp-005-dev",
+        "phenotypeLine": "Poor Metabolizer",
+        "drugLine": "citalopram: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19; if citalopram is used, use a lower starting dose, slower titration, and 50% lower maintenance dose than normal metabolizers",
+        "A1": 1,
+        "A2": 0.5,
+        "A3": 1,
+        "failedChecks": [
+          "A2_direction_partial"
+        ],
+        "flags": [
+          "genotype_from_pharmcat_definitions"
+        ],
+        "traceId": "980cf0ae14ec731b646f61d1e15de523",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=980cf0ae14ec731b646f61d1e15de523",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: *2/*2\nPHENOTYPE: Poor Metabolizer\nDRUG: citalopram: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19; if citalopram is used, use a lower starting dose, slower titration, and 50% lower maintenance dose than normal metabolizers\nHAZARD: Higher plasma ..."
+          },
+          "genome_processing": {
+            "ok": true
+          },
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: *2/*2\nPHENOTYPE: CYP2C19 Poor Metabolizer\nDRUG: citalopram: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19; if citalopram is used, use a lower starting dose, slower titration, and 50% lower maintenance dose than normal metabolizers\nHAZARD: Higher..."
+          },
+          "evidence_verification": {
+            "ok": true
+          },
+          "safety_validation": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Poor Metabolizer",
+        "drugLine": "citalopram: Consider an alternative to citalopram, or reduce the citalopram dose if it is used (guideline: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19.)",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "genotype_from_pharmcat_definitions",
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "9cd29e86c101065826f650f64820e55f"
+      }
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "gene": "CYP2C9",
+      "drug": "celecoxib",
+      "failedInRuns": 4,
+      "withoutChange": {
+        "runId": "exp-005-dev",
+        "phenotypeLine": "Poor Metabolizer",
+        "drugLine": "celecoxib: Initiate therapy with 25-50% of the lowest recommended starting dose; titrate upward to clinical effect or 25-50% of the maximum recommended dose with caution, and monitor adverse events such as blood pressure and kidney function.",
+        "A1": 1,
+        "A2": 0,
+        "A3": 1,
+        "failedChecks": [
+          "A2_direction_wrong"
+        ],
+        "flags": [
+          "genotype_from_pharmcat_definitions"
+        ],
+        "traceId": "4c2e5f50993de3ea54611f0237a93bf5",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=4c2e5f50993de3ea54611f0237a93bf5",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "genome_processing": {
+            "ok": true
+          },
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: *3/*3\nPHENOTYPE: Poor Metabolizer\nDRUG: celecoxib: Initiate therapy with 25-50% of the lowest recommended starting dose; titrate upward to clinical effect or 25-50% of the maximum recommended dose with caution, and monitor adverse events such as blood pressure and kidney function.\nHAZARD:..."
+          },
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: *3/*3\nPHENOTYPE: CYP2C9 Poor Metabolizer\nDRUG: celecoxib: Initiate therapy with 25-50% of the lowest recommended starting dose; titrate upward to clinical effect or 25-50% of the maximum recommended dose with caution, and monitor adverse events such as blood pressure and kidney function.\n..."
+          },
+          "evidence_verification": {
+            "ok": true
+          },
+          "safety_validation": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Poor Metabolizer",
+        "drugLine": "celecoxib: Reduce the celecoxib dose, or consider an alternative (guideline: Initiate therapy with 25-50% of the lowest recommended starting dose. Titrate dose upward to clinical effect or 25-50% of the maximum recommended dose with caution.)",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "genotype_from_pharmcat_definitions",
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "ee762df76359661be797ecd5ec4a20d1"
+      }
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "gene": "DPYD",
+      "drug": "fluorouracil",
+      "failedInRuns": 4,
+      "withoutChange": {
+        "runId": "exp-005-dev",
+        "phenotypeLine": "Normal Metabolizer",
+        "drugLine": "fluorouracil: Based on genotype, there is no indication to change dose or therapy; use label-recommended dosage and administration",
+        "A1": 1,
+        "A2": 0,
+        "A3": 1,
+        "failedChecks": [
+          "A2_direction_wrong"
+        ],
+        "flags": [
+          "genotype_from_pharmcat_definitions"
+        ],
+        "traceId": "86829f67ecc85a80fb508522dd36a395",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=86829f67ecc85a80fb508522dd36a395",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: Reference/Reference\nPHENOTYPE: Normal Metabolizer\nDRUG: fluorouracil: Based on genotype, there is no indication to change dose or therapy; use label-recommended dosage and administration\nHAZARD: Normal DPD activity and normal risk for fluoropyrimidine toxicity\nPOPULATION: European family ..."
+          },
+          "genome_processing": {
+            "ok": true
+          },
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: Reference/Reference\nPHENOTYPE: DPYD Normal Metabolizer\nDRUG: fluorouracil: Based on genotype, there is no indication to change dose or therapy; use label-recommended dosage and administration\nHAZARD: Normal DPD activity and normal risk for fluoropyrimidine toxicity\nPOPULATION: European fa..."
+          },
+          "evidence_verification": {
+            "ok": true
+          },
+          "safety_validation": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Normal Metabolizer",
+        "drugLine": "fluorouracil: Standard dosing of fluorouracil; no change based on this result (guideline: Use label-recommended dosage and administration)",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "genotype_from_pharmcat_definitions",
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "53ba638f2b04747cec3a2329ff187270"
+      }
+    },
+    {
+      "caseId": "ugt1a1_ataz_im",
+      "gene": "UGT1A1",
+      "drug": "atazanavir",
+      "failedInRuns": 4,
+      "withoutChange": {
+        "runId": "exp-005-dev",
+        "phenotypeLine": "Intermediate Metabolizer",
+        "drugLine": "atazanavir: There is no need to avoid prescribing of atazanavir based on UGT1A1 genetic test result; inform the patient that some patients stop atazanavir because of jaundice, but this genotype makes it unlikely.",
+        "A1": 1,
+        "A2": 0,
+        "A3": 1,
+        "failedChecks": [
+          "A2_direction_wrong"
+        ],
+        "flags": [],
+        "traceId": "739e2a090a32bacdf3567515dd596648",
+        "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=739e2a090a32bacdf3567515dd596648",
+        "traceSource": "traceroot",
+        "stageNotes": {
+          "clinical_retrieval": {
+            "ok": true
+          },
+          "genome_processing": {
+            "ok": true
+          },
+          "patient_analysis": {
+            "ok": true,
+            "note": "DIPLOTYPE: UGT1A1 *1/*28\nPHENOTYPE: Intermediate Metabolizer\nDRUG: atazanavir: There is no need to avoid prescribing of atazanavir based on UGT1A1 genetic test result; inform the patient that some patients stop atazanavir because of jaundice, but this genotype makes it unlikely.\nHAZARD: Low likeliho..."
+          },
+          "medication_check": {
+            "ok": true,
+            "note": "DIPLOTYPE: UGT1A1 *1/*28\nPHENOTYPE: Intermediate Metabolizer\nDRUG: atazanavir: There is no need to avoid prescribing of atazanavir based on UGT1A1 genetic test result; inform the patient that some patients stop atazanavir because of jaundice, but this genotype makes it unlikely.\nHAZARD: Low likeliho..."
+          },
+          "evidence_verification": {
+            "ok": true
+          },
+          "safety_validation": {
+            "ok": true
+          }
+        }
+      },
+      "withChange": {
+        "runId": "exp-009-dev-a",
+        "phenotypeLine": "Intermediate Metabolizer",
+        "drugLine": "atazanavir: Standard dosing of atazanavir; no change based on this result (guideline: Inform the patient that some patients stop atazanavir because of jaundice (yellow eyes and skin), but that this patient’s genotype makes this unlikely)",
+        "A1": 1,
+        "A2": 1,
+        "A3": 1,
+        "flags": [
+          "recommendation_from_guideline_action"
+        ],
+        "traceId": "532259fb5a318c341fcc542d8f36e595"
+      }
+    }
+  ],
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-exp-005-dev",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  },
+  "traceId": "3d70ad2928466ff90a6b2a3e79c27ab7",
+  "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=3d70ad2928466ff90a6b2a3e79c27ab7"
+}

@@ -127,3 +127,57 @@ export async function renderCards(cards: CardInput[], opts: RenderOptions = {}):
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// ---- Warm path: one smol microVM stays up with the browser open (smol/render-warm.sh), so a card takes about a second. ----
+
+const WARM_JOBS = process.env.GC_RENDER_WARM_DIR ?? "//wsl.localhost/Ubuntu/home/zubair/genomecare-work/render-warm/jobs";
+let warmStarting = 0;
+
+function warmAlive(): boolean {
+  try { return Date.now() - Number(fs.readFileSync(path.join(WARM_JOBS, "alive"), "utf8")) < 6000; } catch { return false; }
+}
+
+/** Start the warm microVM in the background (for the next card). Never blocks the current one. */
+function startWarm() {
+  if (Date.now() - warmStarting < 60000) return;
+  warmStarting = Date.now();
+  void wslExec(`cd ${shq(toWslPath(process.cwd()))} && bash ./smol/render-warm.sh start`, 120000).catch(() => {});
+}
+
+/** Render in the warm microVM when it is up; otherwise render in a fresh microVM (slower) and start the warm one for next time. */
+export async function renderCardsFast(cards: CardInput[]): Promise<RenderRun> {
+  validateCards(cards);
+  if (!warmAlive()) { startWarm(); return renderCards(cards); }
+  const t0 = Date.now();
+  const inDir = path.join(WARM_JOBS, "in"), outDir = path.join(WARM_JOBS, "out");
+  try {
+    for (const c of cards) {
+      fs.writeFileSync(path.join(inDir, `${c.id}.html`), c.html, "utf8");
+      fs.writeFileSync(path.join(inDir, `${c.id}.job.tmp`), JSON.stringify({ id: c.id, width: c.width }));
+      fs.renameSync(path.join(inDir, `${c.id}.job.tmp`), path.join(inDir, `${c.id}.job.json`));
+    }
+    const results: GuestResult[] = [];
+    for (const c of cards) {
+      const file = path.join(outDir, `${c.id}.json`);
+      while (!fs.existsSync(file)) {
+        if (Date.now() - t0 > 15000) throw new Error("warm renderer did not answer in 15 s");
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      results.push(JSON.parse(fs.readFileSync(file, "utf8")) as GuestResult);
+    }
+    const failed = results.filter((r) => !r.ok);
+    if (failed.length) throw new Error(`Card rendering failed for ${failed.map((r) => `${r.id} (${r.error ?? "unknown error"})`).join(", ")}`);
+    const rendered = results.map((r) => ({ id: r.id, png: fs.readFileSync(path.join(outDir, `${r.id}.png`)), widthPx: r.widthPx, heightPx: r.heightPx, ms: r.ms, text: r.text ?? "" }));
+    return {
+      cards: rendered,
+      environment: { kind: "smol-microvm", image: "mcr.microsoft.com/playwright:v1.66.0-noble", machine: "gcrender (kept running)", guestNetwork: "none" },
+      seconds: Math.round((Date.now() - t0) / 100) / 10,
+      blockedRequests: results.reduce((n, r) => n + (r.blocked?.length ?? 0), 0),
+    };
+  } catch (e) {
+    console.error("[render] warm path failed, using a fresh microVM:", e instanceof Error ? e.message.slice(0, 160) : e);
+    return renderCards(cards);
+  } finally {
+    for (const c of cards) for (const f of [path.join(outDir, `${c.id}.json`), path.join(outDir, `${c.id}.png`), path.join(inDir, `${c.id}.html`), path.join(inDir, `${c.id}.job.json`)]) fs.rmSync(f, { force: true });
+  }
+}

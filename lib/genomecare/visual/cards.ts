@@ -266,9 +266,9 @@ export async function sendCards(event: Parameters<typeof selectCards>[0] | Built
     if (!ready.length) return;
 
     const rendered = await observe({ name: "image_rendering", type: "tool", captureInput: false, captureOutput: false }, async () => {
-      const { renderCards } = await import("./render");
+      const { renderCardsFast } = await import("./render");
       const t0 = Date.now();
-      const run = await renderCards(ready.map((r) => ({ id: r.cardId, html: r.html, width: CARD_WIDTH })));
+      const run = await renderCardsFast(ready.map((r) => ({ id: r.cardId, html: r.html, width: CARD_WIDTH })));
       fs.mkdirSync(path.join(dataDir(), "cards"), { recursive: true });
       for (const c of run.cards) fs.writeFileSync(cardPath(c.id), c.png);
       updateCurrentSpan({ metadata: { cards: run.cards.map((c) => ({ id: c.id, widthPx: c.widthPx, heightPx: c.heightPx, bytes: c.png.length })), environment: run.environment, seconds: run.seconds, blockedRequests: run.blockedRequests, ms: Date.now() - t0 } });

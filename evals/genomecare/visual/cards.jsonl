@@ -3,3 +3,8 @@
 {"at":"2026-12-13T23:10:11.397Z","event":"status","kind":"task_progress","sent":false,"reason":"no data for this card yet"}
 {"at":"2026-12-13T23:12:12.141Z","event":"status","kind":"task_progress","sent":false,"reason":"no data for this card yet"}
 {"at":"2026-12-13T23:12:21.903Z","event":"status","kind":"task_progress","sent":false,"reason":"no data for this card yet"}
+{"at":"2026-12-13T23:13:55.983Z","event":"generative","kind":"generative","cardId":"generative-d54eddb5","sent":true,"evaluation":{"expected":10,"found":10,"missing":[],"unexpectedNumbers":[],"ok":true}}
+{"at":"2026-12-13T23:15:24.589Z","event":"genes","kind":"genetic_profile","cardId":"genetic-profile-eec0aef4","sent":true,"evaluation":{"expected":11,"found":11,"missing":[],"unexpectedNumbers":[],"ok":true}}
+{"at":"2026-12-13T23:15:34.886Z","event":"prescriptions","kind":"prescription_summary","cardId":"prescription-summary-65811898","sent":true,"evaluation":{"expected":11,"found":11,"missing":[],"unexpectedNumbers":[],"ok":true}}
+{"at":"2026-12-13T23:19:39.863Z","event":"labs","kind":"lab_results","cardId":"lab-results-42223783","sent":true,"evaluation":{"expected":13,"found":13,"missing":[],"unexpectedNumbers":[],"ok":true}}
+{"at":"2026-12-13T23:19:45.261Z","event":"genes","kind":"genetic_profile","cardId":"genetic-profile-2b782c54","sent":true,"evaluation":{"expected":11,"found":11,"missing":[],"unexpectedNumbers":[],"ok":true}}

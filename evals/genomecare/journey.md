@@ -1,6 +1,6 @@
 # GenomeCare benchmark agent: what the traces changed
 
-Generated 2026-12-13T23:35:56.358Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
+Generated 2026-12-13T23:55:31.702Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
 
 ## Does the before and after repeat?
 
@@ -159,11 +159,35 @@ Means over the runs listed. A strategy label here is what the run itself recorde
 | exp-019 | `retrieval` → "none" | 4 | 0.9229 → 0.8854 | REJECT | 8 of 8 | [open](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=a0cca2152c97340253398fbe8fc741e0) |
 | exp-020 | `noTableRecommendation` → "section_text" | 4 | 0.9229 → 0.9167 | REJECT | 8 of 8 | [open](https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=76c9fc3163c3b7ba151e1e001da85ed6) |
 
+## Held-out by agent (90 cases; mean over the repeats on disk)
+
+| Agent | Strategy | Runs | Mean tier_a | Lowest to highest run | A1 | A2 | A3 | Lethal-class misses, each run | Mean false positives | Mean risk recall |
+|---|---|---|---|---|---|---|---|---|---|---|
+| v3 | v3-exp009 | 6 | 0.8867 | 0.8833 to 0.8926 | 0.8908 | 0.7917 | 0.9778 | 2, 2, 2, 2, 2, 2 of 13 | 2.6667 | 0.7386 |
+| v1 | v1-standard | 6 | 0.8466 | 0.8185 to 0.8722 | 0.7982 | 0.7639 | 0.9778 | 1, 3, 3, 2, 3, 0 of 13 | 9 | 0.8301 |
+| v3 | v3-exp005 | 1 | 0.8074 | 0.8074 to 0.8074 | 0.8778 | 0.6 | 0.9444 | 5 of 13 | 4 | 0.7451 |
+| v2 | v2-baseline | 6 | 0.7414 | 0.713 to 0.7574 | 0.7741 | 0.5167 | 0.9333 | 6, 6, 6, 6, 5, 7 of 13 | 5 | 0.621 |
+
 ## Held-out runs on disk (90 cases each; every row is one look)
 
 | Run | Agent | Strategy | tier_a | A1 | A2 | A3 | Lethal-class misses | False positives |
 |---|---|---|---|---|---|---|---|---|
+| `heldout-v1-smol-r2` | v1 | v1-standard | 0.8574 | 0.7722 | 0.8111 | 0.9889 | 1 of 13 | 5 |
+| `heldout-v1-smol-r3` | v1 | v1-standard | 0.8519 | 0.8167 | 0.7722 | 0.9667 | 3 of 13 | 11 |
+| `heldout-v1-smol-r4` | v1 | v1-standard | 0.8389 | 0.8167 | 0.7333 | 0.9667 | 3 of 13 | 8 |
+| `heldout-v1-smol-r5` | v1 | v1-standard | 0.8185 | 0.7667 | 0.7111 | 0.9778 | 2 of 13 | 11 |
+| `heldout-v1-smol-r6` | v1 | v1-standard | 0.8407 | 0.8056 | 0.75 | 0.9667 | 3 of 13 | 10 |
 | `heldout-v1-smol` | v1 | v1-standard | 0.8722 | 0.8111 | 0.8056 | 1 | 0 of 13 | 9 |
+| `heldout-v2-smol-r2` | v2 | v2-baseline | 0.7333 | 0.7556 | 0.5111 | 0.9333 | 6 of 13 | 5 |
+| `heldout-v2-smol-r3` | v2 | v2-baseline | 0.7519 | 0.8 | 0.5222 | 0.9333 | 6 of 13 | 5 |
+| `heldout-v2-smol-r4` | v2 | v2-baseline | 0.7537 | 0.7889 | 0.5389 | 0.9333 | 6 of 13 | 4 |
+| `heldout-v2-smol-r5` | v2 | v2-baseline | 0.7389 | 0.7667 | 0.5167 | 0.9333 | 6 of 13 | 5 |
+| `heldout-v2-smol-r6` | v2 | v2-baseline | 0.7574 | 0.7889 | 0.5389 | 0.9444 | 5 of 13 | 6 |
 | `heldout-v2-smol` | v2 | v2-baseline | 0.713 | 0.7444 | 0.4722 | 0.9222 | 7 of 13 | 5 |
+| `heldout-v3-exp009-smol-r2` | v3 | v3-exp009 | 0.8852 | 0.8778 | 0.8 | 0.9778 | 2 of 13 | 3 |
+| `heldout-v3-exp009-smol-r3` | v3 | v3-exp009 | 0.8889 | 0.9 | 0.7889 | 0.9778 | 2 of 13 | 3 |
+| `heldout-v3-exp009-smol-r4` | v3 | v3-exp009 | 0.8833 | 0.9 | 0.7722 | 0.9778 | 2 of 13 | 3 |
+| `heldout-v3-exp009-smol-r5` | v3 | v3-exp009 | 0.8833 | 0.8667 | 0.8056 | 0.9778 | 2 of 13 | 3 |
+| `heldout-v3-exp009-smol-r6` | v3 | v3-exp009 | 0.8926 | 0.9111 | 0.7889 | 0.9778 | 2 of 13 | 2 |
 | `heldout-v3-exp009-smol` | v3 | v3-exp009 | 0.887 | 0.8889 | 0.7944 | 0.9778 | 2 of 13 | 2 |
 | `heldout-v3-smol` | v3 | v3-exp005 | 0.8074 | 0.8778 | 0.6 | 0.9444 | 5 of 13 | 4 |

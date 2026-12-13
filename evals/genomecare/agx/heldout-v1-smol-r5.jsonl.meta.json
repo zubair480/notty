@@ -1,0 +1,18 @@
+{
+  "runId": "heldout-v1-smol-r5",
+  "version": "v1",
+  "strategy": null,
+  "strategyVersion": "v1-standard",
+  "model": "gpt-5.4-mini",
+  "split": "heldout",
+  "n": 90,
+  "errors": 0,
+  "startedAt": "2026-12-13T23:49:29.859Z",
+  "endedAt": "2026-12-13T23:50:04.111Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-heldout-v1-smol-r5",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

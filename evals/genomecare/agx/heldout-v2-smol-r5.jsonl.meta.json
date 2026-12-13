@@ -1,0 +1,29 @@
+{
+  "runId": "heldout-v2-smol-r5",
+  "version": "v2",
+  "strategy": {
+    "version": "v2-baseline",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "off",
+    "safetyCheck": "off",
+    "variantRowMatch": "off",
+    "noTableRecommendation": "off",
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v2-baseline",
+  "model": "gpt-5.4-mini",
+  "split": "heldout",
+  "n": 90,
+  "errors": 0,
+  "startedAt": "2026-12-13T23:50:27.758Z",
+  "endedAt": "2026-12-13T23:50:58.333Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-heldout-v2-smol-r5",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

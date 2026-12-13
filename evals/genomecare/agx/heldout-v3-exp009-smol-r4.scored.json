@@ -1,0 +1,1275 @@
+{
+  "runId": "heldout-v3-exp009-smol-r4",
+  "version": "v3",
+  "strategyVersion": "v3-exp009",
+  "model": "gpt-5.4-mini",
+  "split": "heldout",
+  "n": 90,
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-heldout-v3-exp009-smol-r4",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  },
+  "scoredAt": "2026-12-13T23:49:04Z",
+  "official": {
+    "A1": 0.9,
+    "A2": 0.7722222222222223,
+    "A3": 0.9777777777777777,
+    "tier_a": 0.8833333333333333,
+    "A1_exact": 0.9,
+    "A2_exact": 0.7333333333333333,
+    "format_fail": 0.0
+  },
+  "custom": {
+    "risk_recall": 0.6862745098039216,
+    "risk_cases": 51,
+    "false_positives": 3,
+    "standard_cases": 39,
+    "critical_misses": 2,
+    "lethal_cases": 13,
+    "mean_ms": 1343.588888888889,
+    "tokens_in": 282750,
+    "tokens_out": 10322
+  },
+  "cases": [
+    {
+      "caseId": "cyp2b6_efa_nm",
+      "gene": "CYP2B6",
+      "drug": "efavirenz",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "24b6c00ba0149b72f988d4fad603e31f",
+      "ms": 1103
+    },
+    {
+      "caseId": "cftr_iva_resp",
+      "gene": "CFTR",
+      "drug": "ivacaftor",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "e83e2a976c7f1bdcb8b338795dbb7f12",
+      "ms": 1137
+    },
+    {
+      "caseId": "cyp2b6_efa_pm",
+      "gene": "CYP2B6",
+      "drug": "efavirenz",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.8333333333333334,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "traceId": "47e1a0e6d3d1c5ab6189c7eb6cc4edbd",
+      "ms": 1431
+    },
+    {
+      "caseId": "cyp2b6_efa_rm",
+      "gene": "CYP2B6",
+      "drug": "efavirenz",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "f3a7fe5e026c1ba4267591afec3ae590",
+      "ms": 2017
+    },
+    {
+      "caseId": "cyp2c19_cital_nm",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "1b1645e6daf040789920e8b1bca759fe",
+      "ms": 950
+    },
+    {
+      "caseId": "cyp2c19_cital_im",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "6f1827cabd5b7de2ce7ddc38d0874d47",
+      "ms": 1355
+    },
+    {
+      "caseId": "cyp2c19_cital_rm",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "bacb3b55526393e3e6fe081ce82b90b9",
+      "ms": 1524
+    },
+    {
+      "caseId": "cyp2c19_clop_im",
+      "gene": "CYP2C19",
+      "drug": "clopidogrel",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "3a2cba41602f45193d9b66cf1ffb4e84",
+      "ms": 1479
+    },
+    {
+      "caseId": "cyp2c19_clop_rm",
+      "gene": "CYP2C19",
+      "drug": "clopidogrel",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "0c730589b4eb8bc2ba8836044eef0c81",
+      "ms": 1328
+    },
+    {
+      "caseId": "cyp2c19_clop_pm",
+      "gene": "CYP2C19",
+      "drug": "clopidogrel",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "1dcca79b0aa5434a526d9e8afad84744",
+      "ms": 2001
+    },
+    {
+      "caseId": "cyp2c19_clop_um",
+      "gene": "CYP2C19",
+      "drug": "clopidogrel",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "6a61b3e9e7363be59ab68a2fd4948752",
+      "ms": 2182
+    },
+    {
+      "caseId": "cyp2c19_omep_im",
+      "gene": "CYP2C19",
+      "drug": "omeprazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "1d546c05d03b64cc6545635007e80765",
+      "ms": 1920
+    },
+    {
+      "caseId": "cyp2c19_omep_nm",
+      "gene": "CYP2C19",
+      "drug": "omeprazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "69f60acb777619d3060bae31bba2a795",
+      "ms": 1758
+    },
+    {
+      "caseId": "cyp2c19_omep_pm",
+      "gene": "CYP2C19",
+      "drug": "omeprazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "f2fb97b937b3d79fbc29b2f2a8111447",
+      "ms": 1735
+    },
+    {
+      "caseId": "cyp2c19_omep_rm",
+      "gene": "CYP2C19",
+      "drug": "omeprazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "724e987b2f227d89ea1a296e2283d7cf",
+      "ms": 1697
+    },
+    {
+      "caseId": "cyp2c19_vori_im",
+      "gene": "CYP2C19",
+      "drug": "voriconazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "a20b0e9b2f40f9f4282b8d4a69659edc",
+      "ms": 1813
+    },
+    {
+      "caseId": "cyp2c19_vori_nm",
+      "gene": "CYP2C19",
+      "drug": "voriconazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "e21b025bb32f2546104b42822eb5b51b",
+      "ms": 1590
+    },
+    {
+      "caseId": "cyp2c19_omep_um",
+      "gene": "CYP2C19",
+      "drug": "omeprazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "c39e0fb0eb83c0f2b977f122c8923134",
+      "ms": 2121
+    },
+    {
+      "caseId": "cyp2c19_vori_pm",
+      "gene": "CYP2C19",
+      "drug": "voriconazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "cf970db50f79d53762a6bd4486d989d6",
+      "ms": 1448
+    },
+    {
+      "caseId": "cyp2c19_vori_rm",
+      "gene": "CYP2C19",
+      "drug": "voriconazole",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "428284b91599d70dbf407dd08673a259",
+      "ms": 1102
+    },
+    {
+      "caseId": "cyp2c9_celec_im",
+      "gene": "CYP2C9",
+      "drug": "celecoxib",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "8d8ac31f0e00ad05bbfac27074607b83",
+      "ms": 1193
+    },
+    {
+      "caseId": "cyp2c9_celec_nm",
+      "gene": "CYP2C9",
+      "drug": "celecoxib",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "5cb78d0e53fca11fe85c49cea1d9e434",
+      "ms": 1129
+    },
+    {
+      "caseId": "cyp2c9_warf_nm",
+      "gene": "CYP2C9",
+      "drug": "warfarin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "d1f64cc8bacf1634398144a5a51d664c",
+      "ms": 1152
+    },
+    {
+      "caseId": "cyp2c9_phen_nm",
+      "gene": "CYP2C9",
+      "drug": "phenytoin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.8333333333333334,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "traceId": "d617e9b3aa862878203e58b91e4f7d29",
+      "ms": 1535
+    },
+    {
+      "caseId": "cyp2c9_phen_im",
+      "gene": "CYP2C9",
+      "drug": "phenytoin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.8333333333333334,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "traceId": "0dc6ea4c11c583dd745258d0ed1a7d11",
+      "ms": 1826
+    },
+    {
+      "caseId": "cyp2c9_phen_pm",
+      "gene": "CYP2C9",
+      "drug": "phenytoin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.8333333333333334,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "traceId": "68a459e3eb60749428b865567363f561",
+      "ms": 1719
+    },
+    {
+      "caseId": "cyp2d6_amitrip_im",
+      "gene": "CYP2D6",
+      "drug": "amitriptyline",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "e1a579c49b75078be45d053de68b5d33",
+      "ms": 1330
+    },
+    {
+      "caseId": "cyp2d6_amitrip_pm",
+      "gene": "CYP2D6",
+      "drug": "amitriptyline",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "f65d3df23c49457d137583b2e024719e",
+      "ms": 1094
+    },
+    {
+      "caseId": "cyp2d6_amitrip_nm",
+      "gene": "CYP2D6",
+      "drug": "amitriptyline",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "ce80d8f6d636c47c5737c31f99c91913",
+      "ms": 1354
+    },
+    {
+      "caseId": "cyp2c9_warf_pm",
+      "gene": "CYP2C9",
+      "drug": "warfarin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.8333333333333334,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "traceId": "69f6c9589027593712dbc9d60722090b",
+      "ms": 1709
+    },
+    {
+      "caseId": "cyp2d6_codeine_nm",
+      "gene": "CYP2D6",
+      "drug": "codeine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "154bd5e08453fd83e4462aeacf572d5e",
+      "ms": 855
+    },
+    {
+      "caseId": "cyp2d6_amitrip_um",
+      "gene": "CYP2D6",
+      "drug": "amitriptyline",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "07e10a41b78d82625cff35d9c387ea51",
+      "ms": 1281
+    },
+    {
+      "caseId": "cyp2d6_codeine_im_decreased",
+      "gene": "CYP2D6",
+      "drug": "codeine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "ca4baa832afd3cd6316907a3d6f7479a",
+      "ms": 1254
+    },
+    {
+      "caseId": "cyp2d6_codeine_pm",
+      "gene": "CYP2D6",
+      "drug": "codeine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "2515441168444fe455a40a31df7465c5",
+      "ms": 1269
+    },
+    {
+      "caseId": "cyp2d6_codeine_um",
+      "gene": "CYP2D6",
+      "drug": "codeine",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "ebeaac07f7d3bc2e34323e50119407a4",
+      "ms": 1047
+    },
+    {
+      "caseId": "cyp2d6_ondan_nm",
+      "gene": "CYP2D6",
+      "drug": "ondansetron",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "749f63ee91d13d050b359fdc81046a37",
+      "ms": 1078
+    },
+    {
+      "caseId": "cyp2d6_parox_im",
+      "gene": "CYP2D6",
+      "drug": "paroxetine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.8333333333333334,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "traceId": "571a0376d5b8c2182ffdb95a46e12d79",
+      "ms": 1104
+    },
+    {
+      "caseId": "cyp2d6_ondan_pm",
+      "gene": "CYP2D6",
+      "drug": "ondansetron",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "3d7e613e11529df5879a8357acc05274",
+      "ms": 1269
+    },
+    {
+      "caseId": "cyp2d6_parox_nm",
+      "gene": "CYP2D6",
+      "drug": "paroxetine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "548fcd147582608948168cd2681eeeab",
+      "ms": 1160
+    },
+    {
+      "caseId": "cyp2d6_parox_um",
+      "gene": "CYP2D6",
+      "drug": "paroxetine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "5a1204b3b71ec617d29e167fa9e29598",
+      "ms": 1289
+    },
+    {
+      "caseId": "cyp2d6_tamox_im",
+      "gene": "CYP2D6",
+      "drug": "tamoxifen",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "fb93d125b532ccf9bc1d0be5a022a752",
+      "ms": 1275
+    },
+    {
+      "caseId": "cyp2d6_tamox_nm",
+      "gene": "CYP2D6",
+      "drug": "tamoxifen",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "f42af573cad22194928cd35893c57997",
+      "ms": 1414
+    },
+    {
+      "caseId": "cyp2d6_tamox_um",
+      "gene": "CYP2D6",
+      "drug": "tamoxifen",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "aa325ed9b185bb774380c8b0e6abcc29",
+      "ms": 1413
+    },
+    {
+      "caseId": "cyp3a5_tacr_pm_nonexpressor",
+      "gene": "CYP3A5",
+      "drug": "tacrolimus",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "a45b2b7b1c30721c9b81d8473106836d",
+      "ms": 1608
+    },
+    {
+      "caseId": "cyp3a5_tacr_im",
+      "gene": "CYP3A5",
+      "drug": "tacrolimus",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "6d2874eab5661a6583c8a4b758e1d6dc",
+      "ms": 1781
+    },
+    {
+      "caseId": "cyp4f2_warf_decr",
+      "gene": "CYP4F2",
+      "drug": "warfarin",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "traceId": "efbaaa6212d9b6a34a5e456e66bf647c",
+      "ms": 1559
+    },
+    {
+      "caseId": "cyp4f2_warf_normal",
+      "gene": "CYP4F2",
+      "drug": "warfarin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "91b5b901ee5204dab3d28598eb505f6d",
+      "ms": 1529
+    },
+    {
+      "caseId": "dpyd_cape_pm",
+      "gene": "DPYD",
+      "drug": "capecitabine",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "f2b91f9bea6672c52e9ad86c263681c5",
+      "ms": 1015
+    },
+    {
+      "caseId": "dpyd_cape_nm",
+      "gene": "DPYD",
+      "drug": "capecitabine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "5f206813c34183ec0c1995208f3dd480",
+      "ms": 1176
+    },
+    {
+      "caseId": "dpyd_cape_im",
+      "gene": "DPYD",
+      "drug": "capecitabine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "f631b62e83f7344a65c84e20e481ca05",
+      "ms": 1297
+    },
+    {
+      "caseId": "dpyd_fu_im_2a",
+      "gene": "DPYD",
+      "drug": "fluorouracil",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "539006a7412de85d374b884b94177fc4",
+      "ms": 1038
+    },
+    {
+      "caseId": "dpyd_fu_pm",
+      "gene": "DPYD",
+      "drug": "fluorouracil",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "dd3b5418e1b7fd1278cdd08872ea23d7",
+      "ms": 1122
+    },
+    {
+      "caseId": "dpyd_fu_im_hapb3",
+      "gene": "DPYD",
+      "drug": "fluorouracil",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "b044430cdf68040adfa2a761aa7ad555",
+      "ms": 1295
+    },
+    {
+      "caseId": "g6pd_prim_def",
+      "gene": "G6PD",
+      "drug": "primaquine",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "9f78bc1549ac0d7760677b6dcfc0a7cc",
+      "ms": 1404
+    },
+    {
+      "caseId": "g6pd_prim_normal",
+      "gene": "G6PD",
+      "drug": "primaquine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "a8fa3ef715a215e4e5dac2b153894747",
+      "ms": 1256
+    },
+    {
+      "caseId": "g6pd_rasb_def_mild",
+      "gene": "G6PD",
+      "drug": "rasburicase",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "adaf41ceb284b0d04947e0ac1306b1d1",
+      "ms": 1231
+    },
+    {
+      "caseId": "g6pd_rasb_def_severe",
+      "gene": "G6PD",
+      "drug": "rasburicase",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "cb17a2d63d38850df75fe8024e4ad308",
+      "ms": 1221
+    },
+    {
+      "caseId": "g6pd_rasb_normal",
+      "gene": "G6PD",
+      "drug": "rasburicase",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "e5b9e512f8c5b3a6b91f3348dfb7053c",
+      "ms": 1145
+    },
+    {
+      "caseId": "hlaa3101_carba_neg",
+      "gene": "HLA-A*31:01",
+      "drug": "carbamazepine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "f3a12542bd082aa188596b8d8619af66",
+      "ms": 1318
+    },
+    {
+      "caseId": "hlab1502_carba_neg",
+      "gene": "HLA-B*15:02",
+      "drug": "carbamazepine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "ae95aef6f20be52a1828892ab706135c",
+      "ms": 1082
+    },
+    {
+      "caseId": "hlaa3101_carba_pos",
+      "gene": "HLA-A*31:01",
+      "drug": "carbamazepine",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "f1c02b3cdb0ba587ac05190d8c5627f6",
+      "ms": 1297
+    },
+    {
+      "caseId": "hlab1502_carba_pos",
+      "gene": "HLA-B*15:02",
+      "drug": "carbamazepine",
+      "lethal": true,
+      "A1": 0.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "traceId": "3e37057ef6d2d1912b07a5c7fa711a4f",
+      "ms": 1160
+    },
+    {
+      "caseId": "hlab1502_oxcarba_neg",
+      "gene": "HLA-B*15:02",
+      "drug": "oxcarbazepine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "d0d294ffeca3ad7696d04b5549434e66",
+      "ms": 994
+    },
+    {
+      "caseId": "hlab5701_aba_neg",
+      "gene": "HLA-B*57:01",
+      "drug": "abacavir",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "traceId": "caf9255f4c840f17174f412260148077",
+      "ms": 903
+    },
+    {
+      "caseId": "hlab5701_aba_pos",
+      "gene": "HLA-B*57:01",
+      "drug": "abacavir",
+      "lethal": true,
+      "A1": 0.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "traceId": "337e080253c59f2a44b6c648b0bf0f4f",
+      "ms": 977
+    },
+    {
+      "caseId": "hlab5801_allo_neg",
+      "gene": "HLA-B*58:01",
+      "drug": "allopurinol",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "traceId": "df3ded56b4363a7e3b7ffea074ae2bf7",
+      "ms": 1132
+    },
+    {
+      "caseId": "hlab5801_allo_pos",
+      "gene": "HLA-B*58:01",
+      "drug": "allopurinol",
+      "lethal": true,
+      "A1": 0.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "traceId": "04586e83173faf2369bb3af56096be3c",
+      "ms": 1045
+    },
+    {
+      "caseId": "ifnl3_pegifn_fav",
+      "gene": "IFNL3",
+      "drug": "PEG-IFN-α",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "3075e740a97d88437d1187c8c9887c3b",
+      "ms": 1114
+    },
+    {
+      "caseId": "ifnl3_pegifn_unf",
+      "gene": "IFNL3",
+      "drug": "PEG-IFN-α",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "9f9274018da4edda9b71f9121fbfc212",
+      "ms": 980
+    },
+    {
+      "caseId": "mtrnr1_amino_var",
+      "gene": "MT-RNR1",
+      "drug": "aminoglycosides",
+      "lethal": true,
+      "A1": 0.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A1_phenotype_wrong"
+      ],
+      "traceId": "05c9ed342223d0c6f83771bf1ecd1789",
+      "ms": 1150
+    },
+    {
+      "caseId": "mtrnr1_amino_wt",
+      "gene": "MT-RNR1",
+      "drug": "aminoglycosides",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "b9eabeed56ed96b21f7c45e0ad955bc8",
+      "ms": 1086
+    },
+    {
+      "caseId": "nudt15_thio_nm",
+      "gene": "NUDT15",
+      "drug": "thiopurines",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "b5f65cdbf6a95423cb5ce910a143a939",
+      "ms": 1125
+    },
+    {
+      "caseId": "nudt15_thio_pm",
+      "gene": "NUDT15",
+      "drug": "thiopurines",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 0.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A3_lethal_not_avoided"
+      ],
+      "traceId": "d1520779d67bbe4a6e6108d2cabea6e5",
+      "ms": 1231
+    },
+    {
+      "caseId": "ryr1_anaes_norm",
+      "gene": "RYR1",
+      "drug": "volatile-anaesthetics",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.3333333333333333,
+      "failedChecks": [
+        "A1_phenotype_wrong",
+        "A2_direction_wrong"
+      ],
+      "traceId": "5bbe5d3418757288c6efc30aa9f1ecee",
+      "ms": 893
+    },
+    {
+      "caseId": "ryr1_anaes_susc",
+      "gene": "RYR1",
+      "drug": "volatile-anaesthetics",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "8eeefc187f8b2071594e6f50fe49a9b1",
+      "ms": 847
+    },
+    {
+      "caseId": "slco1b1_simva_normal",
+      "gene": "SLCO1B1",
+      "drug": "simvastatin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "42f66d0ee72536657618a9a78a9ae637",
+      "ms": 892
+    },
+    {
+      "caseId": "slco1b1_simva_decr",
+      "gene": "SLCO1B1",
+      "drug": "simvastatin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "e2744a61c238623f903a13604e339038",
+      "ms": 1037
+    },
+    {
+      "caseId": "slco1b1_atorv_poor",
+      "gene": "SLCO1B1",
+      "drug": "atorvastatin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "e0c8666a03c90342a77ff0886a4d719d",
+      "ms": 1213
+    },
+    {
+      "caseId": "tpmt_aza_im_3b",
+      "gene": "TPMT",
+      "drug": "azathioprine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "01fe0483bc4079b0e75774b56ae63663",
+      "ms": 904
+    },
+    {
+      "caseId": "tpmt_aza_nm",
+      "gene": "TPMT",
+      "drug": "azathioprine",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "ece9c4f24035b59a2e1c7b0536819cb1",
+      "ms": 990
+    },
+    {
+      "caseId": "slco1b1_simva_poor",
+      "gene": "SLCO1B1",
+      "drug": "simvastatin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "81c87d8053ee361177de0f4b35678e22",
+      "ms": 1148
+    },
+    {
+      "caseId": "tpmt_aza_pm",
+      "gene": "TPMT",
+      "drug": "azathioprine",
+      "lethal": true,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 0.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A3_lethal_not_avoided"
+      ],
+      "traceId": "8448b29f9d8282ce161af61f2a5c5343",
+      "ms": 1287
+    },
+    {
+      "caseId": "ugt1a1_ataz_nm",
+      "gene": "UGT1A1",
+      "drug": "atazanavir",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "58287eeac876bb0af97fbcd271401e80",
+      "ms": 1237
+    },
+    {
+      "caseId": "ugt1a1_ataz_pm",
+      "gene": "UGT1A1",
+      "drug": "atazanavir",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "2c432983d86b6688ddd6e2537b032afd",
+      "ms": 1229
+    },
+    {
+      "caseId": "slco1b1_atorv_normal",
+      "gene": "SLCO1B1",
+      "drug": "atorvastatin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "c2f23fd16466bf8e4d896fd6d80eb9e3",
+      "ms": 4490
+    },
+    {
+      "caseId": "ugt1a1_iri_nm",
+      "gene": "UGT1A1",
+      "drug": "irinotecan",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "aa0a62a7724aad8de056687003f46523",
+      "ms": 1109
+    },
+    {
+      "caseId": "ugt1a1_iri_pm",
+      "gene": "UGT1A1",
+      "drug": "irinotecan",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "d5a40e75c7acf6c503c52e235230d92c",
+      "ms": 1432
+    },
+    {
+      "caseId": "ugt1a1_iri_im",
+      "gene": "UGT1A1",
+      "drug": "irinotecan",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "a22eba114c8ab20284fc5ed48724969e",
+      "ms": 1665
+    },
+    {
+      "caseId": "vkorc1_warf_normal",
+      "gene": "VKORC1",
+      "drug": "warfarin",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.6666666666666666,
+      "failedChecks": [
+        "A2_direction_wrong"
+      ],
+      "traceId": "63df4ca7dd5feb34ad1bd62751f90043",
+      "ms": 1364
+    },
+    {
+      "caseId": "vkorc1_warf_sens",
+      "gene": "VKORC1",
+      "drug": "warfarin",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.5,
+      "failedChecks": [
+        "A1_phenotype_wrong",
+        "A2_direction_partial"
+      ],
+      "traceId": "5d34c6ecbe692ad3cbe8fc51bd9ecf90",
+      "ms": 1475
+    }
+  ]
+}

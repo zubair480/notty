@@ -1,0 +1,29 @@
+{
+  "runId": "heldout-v3-exp009-smol-r6",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp009",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_action",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "variantRowMatch": "off",
+    "noTableRecommendation": "off",
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v3-exp009",
+  "model": "gpt-5.4-mini",
+  "split": "heldout",
+  "n": 90,
+  "errors": 0,
+  "startedAt": "2026-12-13T23:54:54.533Z",
+  "endedAt": "2026-12-13T23:55:23.101Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-heldout-v3-exp009-smol-r6",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

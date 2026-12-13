@@ -163,7 +163,21 @@ export function buildJourney() {
     tokensInPerRun: runs.every((x) => typeof x.custom.tokens_in === "number") ? Math.round(runs.reduce((n, x) => n + (x.custom.tokens_in ?? 0), 0) / runs.length) : null,
   })).filter((g) => g.runs >= 4).sort((a, b) => (b.tier_a ?? 0) - (a.tier_a ?? 0));
 
+  // Held-out runs grouped by agent and strategy: mean and range over the repeats.
+  const hg = new Map<string, typeof heldout>();
+  for (const h of heldout) hg.set(`${h.version} | ${h.strategyVersion}`, [...(hg.get(`${h.version} | ${h.strategyVersion}`) ?? []), h]);
+  const heldoutByStrategy = [...hg.entries()].map(([key, runs]) => {
+    const t = runs.map((x) => x.tier_a ?? 0);
+    return {
+      agent: key.split(" | ")[0], strategyVersion: key.split(" | ")[1], runs: runs.length, runIds: runs.map((x) => x.runId),
+      tier_a: mean(t), tierAMin: Math.min(...t), tierAMax: Math.max(...t), A1: mean(runs.map((x) => x.A1 ?? 0)), A2: mean(runs.map((x) => x.A2 ?? 0)), A3: mean(runs.map((x) => x.A3 ?? 0)),
+      criticalMissesEachRun: runs.map((x) => x.criticalMisses), criticalMisses: mean(runs.map((x) => x.criticalMisses)), lethalCases: runs[0].lethalCases,
+      falsePositives: mean(runs.map((x) => x.falsePositives)), riskRecall: mean(runs.map((x) => x.riskRecall ?? 0)),
+    };
+  }).sort((a, b) => (b.tier_a ?? 0) - (a.tier_a ?? 0));
+
   return {
+    heldoutByStrategy,
     devByStrategy,
     replications,
     generatedAt: new Date().toISOString(),
@@ -234,6 +248,8 @@ export function journeyMarkdown(j: Journey): string {
     const to = typeof e.change.to === "string" && e.change.to.length > 60 ? `${e.change.to.slice(0, 60)}…` : e.change.to;
     out.push(`| ${e.id} | \`${e.change.field}\` → ${JSON.stringify(to).replace(/\|/g, "\\|")} | ${e.runsPerSide} | ${e.before.tier_a} → ${e.after.tier_a} | ${e.decision} | ${e.tracesReadFromTraceroot ?? "not recorded"}${e.tracesRead != null ? ` of ${e.tracesRead}` : ""} | ${link("open", e.loopTraceUrl)} |`);
   }
+  out.push("", "## Held-out by agent (90 cases; mean over the repeats on disk)", "", "| Agent | Strategy | Runs | Mean tier_a | Lowest to highest run | A1 | A2 | A3 | Lethal-class misses, each run | Mean false positives | Mean risk recall |", "|---|---|---|---|---|---|---|---|---|---|---|");
+  for (const g of j.heldoutByStrategy) out.push(`| ${g.agent} | ${g.strategyVersion} | ${g.runs} | ${g.tier_a} | ${g.tierAMin} to ${g.tierAMax} | ${g.A1} | ${g.A2} | ${g.A3} | ${g.criticalMissesEachRun.join(", ")}${g.lethalCases != null ? ` of ${g.lethalCases}` : ""} | ${g.falsePositives} | ${g.riskRecall} |`);
   out.push("", "## Held-out runs on disk (90 cases each; every row is one look)", "", "| Run | Agent | Strategy | tier_a | A1 | A2 | A3 | Lethal-class misses | False positives |", "|---|---|---|---|---|---|---|---|---|");
   for (const h of j.heldout) out.push(`| \`${h.runId}\` | ${h.version} | ${h.strategyVersion} | ${h.tier_a} | ${h.A1} | ${h.A2} | ${h.A3} | ${h.criticalMisses}${h.lethalCases != null ? ` of ${h.lethalCases}` : ""} | ${h.falsePositives} |`);
   out.push("");

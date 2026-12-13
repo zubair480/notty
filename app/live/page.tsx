@@ -167,12 +167,6 @@ export default function LivePage() {
       <header className="lv-top">
         <a className="lv-brand" href="/"><span className="lv-logo" aria-hidden="true" />GenomeCare<em>Live console</em></a>
         <nav className="lv-nav">
-          <ul className="lv-conn" aria-label="What is connected">
-            {([["genome", "Genome"], ["portal", "Patient portal"], ["doctor", "Doctor message"], ["pharmacy", "Pharmacy dispute"], ["phone", "Phone"]] as const).map(([k, label]) => {
-              const c = data?.connected?.[k];
-              return <li key={k} className={c?.on ? "on" : ""} title={c?.note}><i>{c?.on ? "✓" : ""}</i>{label}{c?.on && c.note && k !== "genome" ? <small>{c.note}</small> : null}</li>;
-            })}
-          </ul>
           <a href="/">Setup</a>
           <a href="/eval">Evaluation</a>
         </nav>

@@ -1,0 +1,56 @@
+{
+  "exp-001-incumbent-dev": {
+    "role": "previous",
+    "localRunId": "exp-001-incumbent-dev",
+    "candidateVersion": "v2-baseline",
+    "ok": true,
+    "evaluationRunId": "cmxmc3hm806obtay1yq8lz6hl",
+    "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmc3hm806obtay1yq8lz6hl",
+    "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+    "datasetVersionId": "390610501152800769",
+    "caseCount": 20,
+    "failedResultCount": 0,
+    "scoreMeans": {
+      "tier_a": 0.7333333333333333,
+      "A1_phenotype": 0.8,
+      "A2_direction": 0.45,
+      "A3_lethal_safety": 0.95
+    }
+  },
+  "exp-001-dev": {
+    "role": "next",
+    "localRunId": "exp-001-dev",
+    "candidateVersion": "v3-exp001",
+    "ok": true,
+    "evaluationRunId": "cmxmc3l2f06ujtay15o4yjit6",
+    "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmc3l2f06ujtay15o4yjit6",
+    "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+    "datasetVersionId": "390610501152800769",
+    "caseCount": 20,
+    "failedResultCount": 0,
+    "scoreMeans": {
+      "tier_a": 0.7,
+      "A1_phenotype": 0.7,
+      "A2_direction": 0.5,
+      "A3_lethal_safety": 0.9
+    }
+  },
+  "exp-002-dev": {
+    "role": "next",
+    "localRunId": "exp-002-dev",
+    "candidateVersion": "v3-exp002",
+    "ok": true,
+    "evaluationRunId": "cmxmc6ju0071ltay1beoqxxhh",
+    "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmc6ju0071ltay1beoqxxhh",
+    "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+    "datasetVersionId": "390610501152800769",
+    "caseCount": 20,
+    "failedResultCount": 0,
+    "scoreMeans": {
+      "tier_a": 0.7083333333333333,
+      "A1_phenotype": 0.75,
+      "A2_direction": 0.425,
+      "A3_lethal_safety": 0.95
+    }
+  }
+}

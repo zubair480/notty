@@ -1,0 +1,353 @@
+{
+  "id": "exp-002",
+  "iteration": 1,
+  "startedAt": "2026-12-13T21:08:28.061Z",
+  "endedAt": "2026-12-13T21:09:08.613Z",
+  "observation": "The traces show two distinct failure modes. Several CYP2C19/CYP2C9 cases fail immediately because the agent maps the genotype to an overly generic normal-metabolizer call, while other cases pass phenotype retrieval and evidence matching but still output a recommendation direction that the benchmark marks wrong. Only one shown failure is a safety miss, suggesting the main weakness is upstream interpretation plus direction selection rather than evidence lookup or formatting.",
+  "failedCaseIds": [
+    "cyp2c19_cital_pm",
+    "cyp2c19_cital_um",
+    "cyp2c19_vori_um",
+    "cyp2c9_celec_pm",
+    "cftr_iva_nonresp",
+    "cyp2d6_codeine_im",
+    "dpyd_fu_nm",
+    "hlab1502_oxcarba_pos",
+    "slco1b1_atorv_decr",
+    "ugt1a1_ataz_im",
+    "cyp2b6_efa_im",
+    "cyp2c9_warf_im",
+    "cyp2d6_parox_pm",
+    "g6pd_prim_int"
+  ],
+  "traceRefs": [
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "traceId": "5ae319f2a6b2ae761dd7e9c37f543788",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=5ae319f2a6b2ae761dd7e9c37f543788"
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "traceId": "5c55b30ac825c326cf6e68b673b28ce9",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=5c55b30ac825c326cf6e68b673b28ce9"
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "traceId": "1945fffe81a619670c23f12934856d72",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=1945fffe81a619670c23f12934856d72"
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "traceId": "5ad5c0cc76976dd88eb841459b4baec6",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=5ad5c0cc76976dd88eb841459b4baec6"
+    },
+    {
+      "caseId": "cftr_iva_nonresp",
+      "traceId": "7c649c7c1546f2058c0d9dcae4b3d4fb",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=7c649c7c1546f2058c0d9dcae4b3d4fb"
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "traceId": "53f821083f69bf4b6775621705f032bb",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=53f821083f69bf4b6775621705f032bb"
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "traceId": "8fab2b1a3efc62fd2e16c53ed928c193",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=8fab2b1a3efc62fd2e16c53ed928c193"
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "traceId": "26df35282352084d0a70841f131d6874",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=26df35282352084d0a70841f131d6874"
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "traceId": "00c693a15c31385c6fef98667d830c9c"
+    },
+    {
+      "caseId": "ugt1a1_ataz_im",
+      "traceId": "ef123416f732e6d4e4b8a5f9d415318f"
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "traceId": "a772015ea8e6826cd68b8bb263b4743b"
+    },
+    {
+      "caseId": "cyp2c9_warf_im",
+      "traceId": "4d3ff251f2f2b7dea210ae3b9540598b"
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "traceId": "f6c94982ab262da4ab6edbedad59475a"
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "traceId": "1d2625c181ef86617330dddfe8d01834"
+    }
+  ],
+  "failedStage": "genome_processing",
+  "rootCause": "Most failures come from incorrect genotype-to-phenotype interpretation, with a second cluster of wrong recommendation-direction outputs despite correct phenotype calls.",
+  "hypothesis": "The dominant errors are in genome-to-phenotype interpretation, and the agent is still using a model-generated recommendation path; forcing a deterministic guideline-row lookup should remove the second cluster of wrong-direction outputs by tying the final recommendation to the retrieved phenotype rather than free-form generation.",
+  "proposedChange": {
+    "field": "recommendationSource",
+    "from": "model",
+    "to": "guideline_row"
+  },
+  "expectedImprovement": "Should reduce wrong recommendation-direction errors on cases where phenotype is already correct, while also making the final drug-direction decision more consistent and less model-dependent.",
+  "candidateStrategy": {
+    "version": "v3-exp002",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_row",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "previous": {
+    "runId": "exp-001-incumbent-dev",
+    "official": {
+      "A1": 0.8,
+      "A2": 0.45,
+      "A3": 0.95,
+      "tier_a": 0.7333333333333333,
+      "A1_exact": 0.8,
+      "A2_exact": 0.35,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.4,
+      "risk_cases": 15,
+      "false_positives": 1,
+      "standard_cases": 5,
+      "critical_misses": 1,
+      "lethal_cases": 1,
+      "mean_ms": 1481.8,
+      "tokens_in": 68415,
+      "tokens_out": 2301
+    }
+  },
+  "next": {
+    "runId": "exp-002-dev",
+    "official": {
+      "A1": 0.75,
+      "A2": 0.425,
+      "A3": 0.95,
+      "tier_a": 0.7083333333333333,
+      "A1_exact": 0.75,
+      "A2_exact": 0.35,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.4,
+      "risk_cases": 15,
+      "false_positives": 1,
+      "standard_cases": 5,
+      "critical_misses": 1,
+      "lethal_cases": 1,
+      "mean_ms": 2539.4,
+      "tokens_in": 68415,
+      "tokens_out": 2290
+    }
+  },
+  "safetyRegression": {
+    "criticalMissesBefore": 1,
+    "criticalMissesAfter": 1,
+    "falsePositivesBefore": 1,
+    "falsePositivesAfter": 1,
+    "ok": true
+  },
+  "decision": "REJECT",
+  "decisionRule": "KEEP only if dev official.tier_a improves by more than 0.01 AND custom.critical_misses does not increase AND custom.false_positives does not increase; otherwise REJECT. Decided in code (lib/genomecare/improve/rules.ts), never by the model.",
+  "learning": "Switching recommendationSource from model to guideline_row did not improve the agent on development cases: official tier_a fell from 0.7333 to 0.7083 (-0.0250), A1_exact fell from 0.80 to 0.75, and A2_exact stayed flat at 0.35. Custom safety metrics also did not improve: critical_misses stayed at 1 and false_positives stayed at 1, while mean latency increased from 1481.8 ms to 2539.4 ms. The failure pattern still shows many A1 phenotype_wrong and A2 direction_wrong cases, with no cases newly fixed and no cases newly failing, so the deterministic guideline-row lookup did not remove the main error clusters under this run.",
+  "nextExperiment": "Set twoStep to true and rerun the experiment.",
+  "environment": {
+    "kind": "local"
+  },
+  "improvementTraceId": "e06105311f63e7734f24b360079712af",
+  "tierADelta": -0.025,
+  "decisionReasons": [
+    "tier_a changed by -0.0250, which is not more than 0.01"
+  ],
+  "targetCaseIds": [
+    "cftr_iva_nonresp",
+    "cyp2d6_codeine_im",
+    "dpyd_fu_nm",
+    "hlab1502_oxcarba_pos"
+  ],
+  "caseAnalyses": [
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The trace shows the agent interpreted rs4244285 A/A as *1/*1 normal metabolizer, but the benchmark marked A1 wrong, so the failure originated in genome-to-diplotype/phenotype interpretation."
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The agent again called rs12248560 T/T as normal metabolizer/*1/*1, while A1 failed, indicating a genotype interpretation error at the genome_processing stage."
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The same rs12248560 T/T case was read as normal metabolizer, but A1 failed, so the issue is a misread genotype-to-phenotype call."
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The agent called rs1057910 C/C as CYP2C9 normal metabolizer/*1/*1, but the benchmark says A1 failed, consistent with genotype misinterpretation."
+    },
+    {
+      "caseId": "cftr_iva_nonresp",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_direction_wrong",
+      "explanation": "Phenotype was correct (A1 passed), but the model still produced an avoid/not-recommended recommendation that did not match the benchmark, so the failure is in drug-direction selection."
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_direction_wrong",
+      "explanation": "A1 passed with intermediate metabolizer, yet A2 failed; the model’s recommendation wording did not match the required direction, so the error is in medication_check."
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_direction_wrong",
+      "explanation": "The phenotype was correct and evidence verification agreed, but A2 still failed, indicating the model chose the wrong recommendation direction despite correct retrieval."
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "failedStage": "safety_validation",
+      "rootCauseCategory": "safety_check_missed",
+      "explanation": "A1 and A2 both passed, but A3 failed for a lethal-class avoidance case, so the final safety gate missed the lethal-risk validation."
+    }
+  ],
+  "traceEvidence": [
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cftr_iva_nonresp",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    }
+  ],
+  "proposalAttempts": [
+    {
+      "attempt": 1,
+      "field": "recommendationSource",
+      "to": "guideline_row",
+      "valid": true
+    }
+  ],
+  "incumbentStrategy": {
+    "version": "v2-baseline",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "executor": {
+    "requested": "local",
+    "command": "npx tsx --env-file-if-exists=.env scripts/gc-bench.ts --version v3 --strategy evals/genomecare/strategy/candidates/exp-002.json --split dev --run-id exp-002-dev --out evals/genomecare/agx/exp-002-dev.jsonl",
+    "scoreCommand": "python bench/agx/score.py --results evals/genomecare/agx/exp-002-dev.jsonl --out evals/genomecare/agx/exp-002-dev.scored.json",
+    "retriedCaseIds": []
+  },
+  "model": "gpt-5.4-mini",
+  "tracerootEval": {
+    "supported": true,
+    "api": "@traceroot-ai/traceroot Dataset + evaluate() -> POST /api/v1/public/datasets, /datasets/{id}/versions, /evaluation-runs, /evaluation-runs/{id}/results, /evaluation-runs/{id}/complete",
+    "evaluationName": "genomecare-agx-dev",
+    "note": "Each upload replays a recorded run: per-case answers come from the run's JSONL and per-case scores from bench/agx/score.py. Nothing is re-executed or re-scored by traceroot.",
+    "uploads": [
+      {
+        "role": "previous",
+        "localRunId": "exp-001-incumbent-dev",
+        "candidateVersion": "v2-baseline",
+        "ok": true,
+        "evaluationRunId": "cmxmc3hm806obtay1yq8lz6hl",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmc3hm806obtay1yq8lz6hl",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.7333333333333333,
+          "A1_phenotype": 0.8,
+          "A2_direction": 0.45,
+          "A3_lethal_safety": 0.95
+        },
+        "reused": true
+      },
+      {
+        "role": "next",
+        "localRunId": "exp-002-dev",
+        "candidateVersion": "v3-exp002",
+        "ok": true,
+        "evaluationRunId": "cmxmc6ju0071ltay1beoqxxhh",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmc6ju0071ltay1beoqxxhh",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.7083333333333333,
+          "A1_phenotype": 0.75,
+          "A2_direction": 0.425,
+          "A3_lethal_safety": 0.95
+        }
+      }
+    ],
+    "label": {
+      "attempted": true,
+      "ok": false,
+      "value": "REJECT",
+      "status": 404,
+      "detail": "{\"detail\":\"Project label not found\"}"
+    }
+  },
+  "improvementTraceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e06105311f63e7734f24b360079712af"
+}

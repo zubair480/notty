@@ -1,0 +1,22 @@
+{
+  "runId": "exp-002-dev",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp002",
+    "retrieval": "gene",
+    "recommendationSource": "guideline_row",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v3-exp002",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T21:08:38.041Z",
+  "endedAt": "2026-12-13T21:08:51.854Z",
+  "environment": {
+    "kind": "local"
+  }
+}

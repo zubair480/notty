@@ -65,21 +65,13 @@ function run(cmd: string, args: string[], opts: { label: string; env?: Record<st
   });
 }
 
-export type BenchResult = { runId: string; requested: Executor; command: string; ms: number; rows: number; meta?: RunMeta; environment: Environment; smolEnv?: Record<string, unknown> };
+export type BenchResult = { runId: string; requested: Executor; command: string; ms: number; rows: number; meta?: RunMeta; environment: Environment; smolEnv?: Record<string, unknown>; retriedCaseIds: string[] };
+const MAX_ERROR_RETRIES = 2;
 
-/**
- * Run the dev split for one strategy. `smol` runs it in a smol machines microVM through WSL; `local`
- * runs scripts/gc-bench.ts as a child process. There is no fallback between them: if the requested
- * executor fails, or the run's own metadata says it ran somewhere else, this throws.
- */
-export async function runBench(input: { executor: Executor; version: "v2" | "v3"; strategyPath: string; runId: string; split?: "dev" }): Promise<BenchResult> {
-  const { executor, version, strategyPath, runId } = input;
-  const split = input.split ?? "dev"; // the improvement loop never runs the held-out split
+/** One runner invocation on the requested executor. Throws unless it ran there and wrote rows. */
+async function invoke(executor: Executor, runId: string, flags: string[]): Promise<{ command: string; ms: number; rows: RunRow[]; meta: RunMeta; smolEnv?: Record<string, unknown> }> {
   const out = jsonlPath(runId);
-  const flags = ["--version", version, "--strategy", strategyPath, "--split", split, "--run-id", runId, "--out", out];
-  if (!/^[A-Za-z0-9._-]+$/.test(runId)) throw new Error(`run id "${runId}" may only contain letters, digits, dot, underscore and dash`);
-  if (/[^A-Za-z0-9._/-]/.test(strategyPath)) throw new Error(`strategy path "${strategyPath}" must be a plain relative path`);
-
+  const all = [...flags, "--run-id", runId, "--out", out];
   // Never let an older file with the same name stand in for this run.
   for (const p of [out, `${out}.meta.json`, `${AGX_DIR}/${runId}.env.json`]) fs.rmSync(abs(p), { force: true });
   fs.mkdirSync(abs(AGX_DIR), { recursive: true });
@@ -87,13 +79,13 @@ export async function runBench(input: { executor: Executor; version: "v2" | "v3"
   let proc: Proc;
   let command: string;
   if (executor === "smol") {
-    const inner = `cd ${WSL_REPO} && ./smol/sync-wsl.sh && ./smol/bench.sh ${flags.join(" ")}`;
+    const inner = `cd ${WSL_REPO} && ./smol/sync-wsl.sh && ./smol/bench.sh ${all.join(" ")}`;
     command = `wsl -e bash -lc "${inner}"`;
     proc = await run("wsl", ["-e", "bash", "-lc", inner], { label: "smol" });
   } else {
     const tsx = path.join("node_modules", "tsx", "dist", "cli.mjs");
-    command = `npx tsx --env-file-if-exists=.env scripts/gc-bench.ts ${flags.join(" ")}`;
-    proc = await run(process.execPath, [tsx, "--env-file-if-exists=.env", "scripts/gc-bench.ts", ...flags], { label: "bench", env: { GC_ENVIRONMENT: "local" } });
+    command = `npx tsx --env-file-if-exists=.env scripts/gc-bench.ts ${all.join(" ")}`;
+    proc = await run(process.execPath, [tsx, "--env-file-if-exists=.env", "scripts/gc-bench.ts", ...all], { label: "bench", env: { GC_ENVIRONMENT: "local" } });
   }
   if (proc.code !== 0) throw new Error(`${executor} benchmark run ${runId} failed (exit ${proc.code}).\n${proc.tail}`);
 
@@ -105,7 +97,46 @@ export async function runBench(input: { executor: Executor; version: "v2" | "v3"
   const expected = executor === "smol" ? "smol-microvm" : "local";
   if (meta.environment.kind !== expected) throw new Error(`run ${runId} was requested on "${executor}" but its metadata says environment.kind = "${meta.environment.kind}". Not relabelling it.`);
   if (executor === "smol" && smolEnv?.kind !== "smol-microvm") throw new Error(`run ${runId}: smol/bench.sh left no ${runId}.env.json proving a microVM ran it`);
-  return { runId, requested: executor, command, ms: proc.ms, rows: rows.length, meta, environment: meta.environment, smolEnv };
+  return { command, ms: proc.ms, rows, meta, smolEnv };
+}
+
+/**
+ * Run the dev split for one strategy. `smol` runs it in a smol machines microVM through WSL; `local`
+ * runs scripts/gc-bench.ts as a child process. There is no fallback between them: if the requested
+ * executor fails, or the run's own metadata says it ran somewhere else, this throws.
+ *
+ * A row with `error` is a runner failure (for example the model API failing), not an answer. Those cases
+ * are re-run on the same executor, at most ${MAX_ERROR_RETRIES} times, and merged in. If any remain, the run is
+ * not a valid measurement and this throws rather than letting an outage decide an experiment.
+ */
+export async function runBench(input: { executor: Executor; version: "v2" | "v3"; strategyPath: string; runId: string; split?: "dev" }): Promise<BenchResult> {
+  const { executor, version, strategyPath, runId } = input;
+  const split = input.split ?? "dev"; // the improvement loop never runs the held-out split
+  if (!/^[A-Za-z0-9._-]+$/.test(runId)) throw new Error(`run id "${runId}" may only contain letters, digits, dot, underscore and dash`);
+  if (/[^A-Za-z0-9._/-]/.test(strategyPath)) throw new Error(`strategy path "${strategyPath}" must be a plain relative path`);
+  const strategyFlags = ["--version", version, "--strategy", strategyPath];
+
+  const first = await invoke(executor, runId, [...strategyFlags, "--split", split]);
+  let rows = first.rows;
+  let ms = first.ms;
+  const retriedCaseIds: string[] = [];
+  for (let attempt = 1; attempt <= MAX_ERROR_RETRIES; attempt++) {
+    const errored = rows.filter((r) => r.error).map((r) => r.caseId);
+    if (!errored.length) break;
+    if (errored.some((id) => !/^[A-Za-z0-9._-]+$/.test(id))) throw new Error("a case id contains characters that cannot be passed to the runner");
+    const retryId = `${runId}-retry${attempt}`;
+    console.log(`    ${errored.length} case(s) hit a runner error (not an answer): re-running them as ${retryId}`);
+    const again = await invoke(executor, retryId, [...strategyFlags, "--ids", errored.join(",")]);
+    ms += again.ms;
+    const fixed = new Map(again.rows.filter((r) => !r.error).map((r) => [r.caseId, { ...r, runId, retriedAs: retryId }]));
+    rows = rows.map((r) => fixed.get(r.caseId) ?? r);
+    for (const id of fixed.keys()) if (!retriedCaseIds.includes(id)) retriedCaseIds.push(id);
+    fs.writeFileSync(abs(jsonlPath(runId)), rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+    for (const p of [jsonlPath(retryId), `${jsonlPath(retryId)}.meta.json`, `${AGX_DIR}/${retryId}.env.json`]) fs.rmSync(abs(p), { force: true });
+  }
+  const still = rows.filter((r) => r.error);
+  if (still.length) throw new Error(`run ${runId}: ${still.length} case(s) still have runner errors after ${MAX_ERROR_RETRIES} retries (${still.map((r) => `${r.caseId}: ${String(r.error).slice(0, 80)}`).join("; ")}). Not a valid measurement.`);
+  return { runId, requested: executor, command: first.command, ms, rows: rows.length, meta: first.meta, environment: first.meta.environment!, smolEnv: first.smolEnv, retriedCaseIds };
 }
 
 /** Official scorer, as a child process. Returns the scored JSON it wrote. */

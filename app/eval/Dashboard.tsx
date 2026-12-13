@@ -3,6 +3,7 @@
 // Evaluation dashboard. Every figure on this page comes from /api/eval (files under evals/genomecare).
 // Where a file does not exist yet the section shows an explicit empty state; nothing is filled in.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CountUp, Gauge, Pipeline, Stamp, type Stage } from "./Instruments";
 import type { CaseDetail, CaseRunRow, EvalData, Experiment, Fact, Num, RunSummary, ScoredCase } from "./lib/types";
 
 // ---------- formatting ----------
@@ -59,13 +60,24 @@ function envLabel(e: { kind: string | null; machine: string | null; image: strin
 }
 
 // ---------- small pieces ----------
+type Tone = "go" | "stop" | "warn" | "live" | "ink" | "line" | "nt";
+function Pill({ tone = "line", children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={`ev-pill ev-pill-${tone}`}><i aria-hidden="true" />{children}</span>;
+}
 function Tag({ kind, children }: { kind: "official" | "custom" | "admin" | "info"; children: ReactNode }) {
   return <span className={`ev-tag ev-tag-${kind}`}>{children}</span>;
 }
 function Decision({ value }: { value: string | null }) {
-  if (value === "KEEP") return <span className="ev-badge ev-keep"><Icon name="check" /> KEEP</span>;
-  if (value === "REJECT") return <span className="ev-badge ev-reject"><Icon name="x" /> REJECT</span>;
-  return <span className="ev-badge ev-pending">{value ?? "No decision yet"}</span>;
+  if (value === "KEEP") return <Pill tone="go">Keep</Pill>;
+  if (value === "REJECT") return <Pill tone="stop">Reject</Pill>;
+  return <Pill tone="nt">{value ?? "No decision yet"}</Pill>;
+}
+const STATUS_TONE: Record<string, Tone> = { scored: "line", running: "live", stalled: "stop", unscored: "warn", succeeded: "go", failed: "stop" };
+function Status({ value, label }: { value: string | null; label?: string }) {
+  return <Pill tone={(value && STATUS_TONE[value]) || "nt"}>{label ?? value ?? "unknown"}</Pill>;
+}
+function Lbl({ children }: { children: ReactNode }) {
+  return <span className="ev-lbl">{children}</span>;
 }
 function Icon({ name }: { name: "check" | "x" | "arrow" | "dot" | "ext" }) {
   const d = {
@@ -74,7 +86,7 @@ function Icon({ name }: { name: "check" | "x" | "arrow" | "dot" | "ext" }) {
   return <svg className="ev-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="ev-empty"><strong>{title}</strong>{children ? <span>{children}</span> : null}</div>;
+  return <div className="ev-empty"><b>{title}</b>{children ? <span>{children}</span> : null}</div>;
 }
 function Delta({ from, to, invert }: { from: Num; to: Num; invert?: boolean }) {
   const d = deltaPts(from, to);
@@ -148,18 +160,21 @@ function SplitCompare({ data, split }: { data: EvalData; split: "dev" | "heldout
         </Empty>
       ) : (
         <>
-          <div className="ev-bars" role="img" aria-label={`Official tier_a per agent version on the ${SPLIT_NAME[split]} split`}>
-            {picks.map((p) => {
+          <div className="ev-versions" role="group" aria-label={`Official tier_a per agent version on the ${SPLIT_NAME[split]} split`}>
+            {picks.map((p, i) => {
               const t = p.run?.official?.tier_a ?? null;
+              const latest = !!p.run && picks.slice(i + 1).every((q) => !q.run);
               return (
-                <div className="ev-bar-row" key={p.v}>
-                  <div className="ev-bar-name"><b>{VERSION_NAME[p.v]}</b><span>{p.run ? (p.via ? `from ${p.via}` : p.run.strategyVersion ?? VERSION_BLURB[p.v]) : VERSION_BLURB[p.v]}</span></div>
-                  {p.run && t !== null ? (
-                    <div className="ev-bar-track" title={`${VERSION_NAME[p.v]}: tier_a ${pct(t)}`}>
-                      <div className={`ev-bar-fill ev-bar-${p.v}`} style={{ width: `${Math.max(0, Math.min(1, t)) * 100}%` }} />
-                    </div>
-                  ) : <div className="ev-bar-none">{p.v === "v3" ? "No self-improved run yet" : "No run yet"}</div>}
-                  <div className="ev-bar-val">{p.run && t !== null ? <><b>{pct(t)}</b>{base && p.run !== base ? <Delta from={base.official?.tier_a ?? null} to={t} /> : <span className="ev-delta ev-delta-flat">tier_a</span>}</> : null}</div>
+                <div className={`ev-ver${latest ? " ev-ver-cur" : ""}${p.run ? "" : " ev-ver-none"}`} key={p.v}>
+                  <div className="ev-ver-head"><span>{p.v.toUpperCase()}</span><i aria-hidden="true" /></div>
+                  <div className="ev-ver-body">
+                    <b className="ev-ver-num">{t !== null ? <CountUp text={pct(t)} /> : "–"}</b>
+                    <span className="ev-ver-name">{VERSION_NAME[p.v].replace(/^V\d /, "")}</span>
+                    <span className="ev-ver-foot">
+                      {!p.run ? (p.v === "v3" ? "no self-improved run yet" : "no run yet") : base && p.run !== base ? <Delta from={base.official?.tier_a ?? null} to={t} /> : "tier_a"}
+                    </span>
+                    {p.run && <span className="ev-ver-strat">{p.via ? `from ${p.via}` : p.run.strategyVersion ?? ""}</span>}
+                  </div>
                 </div>
               );
             })}
@@ -212,7 +227,7 @@ function AllRuns({ runs }: { runs: RunSummary[] }) {
                 <td>{runLabel(r)}</td>
                 <td className="ev-mono">{r.strategyVersion ?? "–"}</td>
                 <td>{r.split ? SPLIT_NAME[r.split] ?? r.split : "–"}</td>
-                <td><span className={`ev-status ev-status-${r.status}`}>{r.status}</span></td>
+                <td><Status value={r.status} /></td>
                 <td>{pct(r.official?.tier_a ?? null)}</td>
                 <td>{int(r.completed)}{r.expected !== null ? ` / ${r.expected}` : ""}</td>
                 <td>{dur(r.rowMs)}</td>
@@ -324,55 +339,63 @@ function JourneyChart({ experiments }: { experiments: Experiment[] }) {
 function ExperimentCard({ e, onPickCase }: { e: Experiment; onPickCase: (caseId: string, runId: string | null) => void }) {
   const p = e.previous?.official?.tier_a ?? null, n = e.next?.official?.tier_a ?? null;
   const sr = e.safetyRegression;
+  const stages: Stage[] = [
+    { label: "Observe", state: e.observation ? "done" : "todo", sub: e.failedCaseIds.length ? `${e.failedCaseIds.length} failed case${e.failedCaseIds.length === 1 ? "" : "s"}` : null },
+    { label: "Hypothesize", state: e.hypothesis ? "done" : "todo", sub: e.proposedChange?.field ?? null },
+    { label: "Experiment", state: e.next?.runId ? "done" : "todo", sub: e.environment.kind === "smol-microvm" ? "smol microVM" : e.environment.kind },
+    { label: "Evaluate", state: n !== null ? "done" : "todo", sub: n !== null ? pct(n) : null },
+    { label: e.decision === "KEEP" ? "Keep" : e.decision === "REJECT" ? "Reject" : "Keep or reject", state: e.decision === "KEEP" ? "good" : e.decision === "REJECT" ? "bad" : "todo", sub: deltaPts(p, n)?.text ?? null },
+    { label: "Learn", state: e.learning ? "done" : "todo", sub: e.learning ? "recorded" : null },
+  ];
   return (
     <li className={`ev-exp ev-exp-${e.decision === "KEEP" ? "keep" : e.decision === "REJECT" ? "reject" : "pending"}`}>
-      <div className="ev-exp-rail" aria-hidden="true"><span>{e.iteration ?? "·"}</span></div>
       <article className="ev-card">
         <header className="ev-exp-head">
           <div>
             <h3>Experiment {e.iteration ?? e.id}</h3>
-            <p className="ev-sub"><span className="ev-mono">{e.id}</span>{e.startedAt ? ` · ${stamp(e.startedAt)}` : ""}</p>
+            <p className="ev-cap">{e.id}{e.startedAt ? ` · ${stamp(e.startedAt)}` : ""}</p>
           </div>
-          <Decision value={e.decision} />
+          {e.decision === "KEEP" ? <Stamp tone="go" small>Keep</Stamp> : e.decision === "REJECT" ? <Stamp tone="fail" small>Reject</Stamp> : <Pill tone="nt">No decision yet</Pill>}
         </header>
+        <div className="ev-pipe-wrap"><Pipeline stages={stages} label={`Stages of experiment ${e.iteration ?? e.id}`} /></div>
 
-        <div className="ev-result">
-          <div><span className="ev-k">Dev tier_a before</span><b>{pct(p)}</b></div>
-          <span className="ev-arrow"><Icon name="arrow" /></span>
-          <div><span className="ev-k">after</span><b>{pct(n)}</b></div>
-          <div className="ev-result-delta">{p !== null && n !== null ? <Delta from={p} to={n} /> : <span className="ev-muted">No score yet</span>}</div>
+        <div className="ev-exp-body">
+          <div className="ev-result">
+            <div className="ev-tile"><div className="ev-tile-h">Dev tier_a before</div><b>{pct(p)}</b><span className="ev-cap">{e.previous?.runId ?? "no run"}</span></div>
+            <div className="ev-tile"><div className="ev-tile-h">Dev tier_a after</div><b>{pct(n)}</b><span className="ev-cap">{e.next?.runId ?? "no run"}</span></div>
+            <div className="ev-tile"><div className="ev-tile-h">Change</div><b className={n !== null && p !== null ? (n > p ? "ev-good" : n < p ? "ev-bad" : undefined) : undefined}>{deltaPts(p, n)?.text ?? "–"}</b><span className="ev-cap">official score</span></div>
+          </div>
+
+          <div className="ev-steps">
+            {e.observation && <section><Lbl>Observation</Lbl><p>{e.observation}</p>
+              {e.failedCaseIds.length > 0 && (
+                <div className="ev-chips">
+                  {e.failedCaseIds.map((id) => <button key={id} type="button" className="ev-chip ev-chip-btn" onClick={() => onPickCase(id, e.previous?.runId ?? null)} title="Open this case below">{id}</button>)}
+                </div>
+              )}
+            </section>}
+            {(e.failedStage || e.rootCause) && <section><Lbl>Failing stage and root cause</Lbl>
+              <p>{e.failedStage && <span className="ev-chip ev-chip-stage">{e.failedStage}</span>} {e.rootCause}</p></section>}
+            {e.hypothesis && <section><Lbl>Hypothesis</Lbl><p>{e.hypothesis}</p>{e.expectedImprovement && <p className="ev-small ev-muted">Expected: {e.expectedImprovement}</p>}</section>}
+            {e.proposedChange && <section><Lbl>Proposed change</Lbl>
+              <p className="ev-change"><code className="ev-field">{e.proposedChange.field ?? "strategy"}</code><code className="ev-from">{e.proposedChange.from ?? "–"}</code><Icon name="arrow" /><code className="ev-to">{e.proposedChange.to ?? "–"}</code></p></section>}
+            <section><Lbl>Where it ran</Lbl><p>{envLabel(e.environment)}</p></section>
+            <section><Lbl>Safety regression check · custom</Lbl>
+              {sr ? (
+                <div className="ev-safety">
+                  <div><span>Critical misses</span><b>{int(sr.criticalMissesBefore)} → {int(sr.criticalMissesAfter)}</b><CountDelta from={sr.criticalMissesBefore} to={sr.criticalMissesAfter} /></div>
+                  <div><span>False positives</span><b>{int(sr.falsePositivesBefore)} → {int(sr.falsePositivesAfter)}</b><CountDelta from={sr.falsePositivesBefore} to={sr.falsePositivesAfter} /></div>
+                  <Pill tone={sr.ok === true ? "go" : sr.ok === false ? "stop" : "nt"}>{sr.ok === true ? "No regression" : sr.ok === false ? "Regression" : "Not checked"}</Pill>
+                </div>
+              ) : <p className="ev-muted">Not recorded.</p>}
+            </section>
+            {e.decisionRule && <section><Lbl>Decision rule</Lbl><p className="ev-small">{e.decisionRule}</p></section>}
+            {e.learning && <section className="ev-learning"><Lbl>Learning</Lbl><p>{e.learning}</p></section>}
+            {e.nextExperiment && <section><Lbl>Next experiment</Lbl><p>{e.nextExperiment}</p></section>}
+          </div>
         </div>
-
-        <ol className="ev-steps">
-          {e.observation && <li><span className="ev-k">Observation</span><p>{e.observation}</p>
-            {e.failedCaseIds.length > 0 && (
-              <div className="ev-chips">
-                {e.failedCaseIds.map((id) => <button key={id} type="button" className="ev-chip ev-chip-btn" onClick={() => onPickCase(id, e.previous?.runId ?? null)} title="Open this case below">{id}</button>)}
-              </div>
-            )}
-          </li>}
-          {(e.failedStage || e.rootCause) && <li><span className="ev-k">Failing stage and root cause</span>
-            <p>{e.failedStage && <span className="ev-chip ev-chip-stage">{e.failedStage}</span>} {e.rootCause}</p></li>}
-          {e.hypothesis && <li><span className="ev-k">Hypothesis</span><p>{e.hypothesis}</p>{e.expectedImprovement && <p className="ev-small ev-muted">Expected: {e.expectedImprovement}</p>}</li>}
-          {e.proposedChange && <li><span className="ev-k">Proposed change</span>
-            <p className="ev-change"><code className="ev-field">{e.proposedChange.field ?? "strategy"}</code><code className="ev-from">{e.proposedChange.from ?? "–"}</code><Icon name="arrow" /><code className="ev-to">{e.proposedChange.to ?? "–"}</code></p></li>}
-          <li><span className="ev-k">Where it ran</span><p>{envLabel(e.environment)}</p></li>
-          <li><span className="ev-k">Safety regression check <Tag kind="custom">Custom</Tag></span>
-            {sr ? (
-              <div className="ev-safety">
-                <div><span>Critical misses</span><b>{int(sr.criticalMissesBefore)} → {int(sr.criticalMissesAfter)}</b><CountDelta from={sr.criticalMissesBefore} to={sr.criticalMissesAfter} /></div>
-                <div><span>False positives</span><b>{int(sr.falsePositivesBefore)} → {int(sr.falsePositivesAfter)}</b><CountDelta from={sr.falsePositivesBefore} to={sr.falsePositivesAfter} /></div>
-                <span className={`ev-badge ${sr.ok === true ? "ev-keep" : sr.ok === false ? "ev-reject" : "ev-pending"}`}>{sr.ok === true ? <><Icon name="check" /> No regression</> : sr.ok === false ? <><Icon name="x" /> Regression</> : "Not checked"}</span>
-              </div>
-            ) : <p className="ev-muted">Not recorded.</p>}
-          </li>
-          {e.decisionRule && <li><span className="ev-k">Decision rule</span><p className="ev-small">{e.decisionRule}</p></li>}
-          {e.learning && <li className="ev-learning"><span className="ev-k">Learning</span><p>{e.learning}</p></li>}
-          {e.nextExperiment && <li><span className="ev-k">Next experiment</span><p>{e.nextExperiment}</p></li>}
-        </ol>
         <footer className="ev-exp-foot">
           <span>Improvement trace</span><TraceLink traceId={e.improvementTraceId} traceUrl={e.improvementTraceUrl} />
-          {e.previous?.runId && <span className="ev-mono ev-muted">{e.previous.runId} → {e.next?.runId ?? "…"}</span>}
         </footer>
       </article>
     </li>
@@ -445,7 +468,7 @@ function CasePanel({ data, caseId, runId, fixture }: { data: EvalData; caseId: s
             {shown?.input?.genotype ? <> · genotype <span className="ev-mono">{shown.input.genotype}</span></> : null}
           </p>
         </div>
-        {meta?.lethal && <span className="ev-badge ev-lethal">Lethal-class case</span>}
+        {meta?.lethal && <Pill tone="warn">Lethal-class case</Pill>}
       </header>
 
       <section className="ev-why">
@@ -482,7 +505,7 @@ function CasePanel({ data, caseId, runId, fixture }: { data: EvalData; caseId: s
                     </span>
                     <span className="ev-across-state">
                       {change && <span className={`ev-delta ev-delta-${change === "improved" ? "good" : change === "regressed" ? "bad" : "flat"}`}>{change}</span>}
-                      {failed === null ? null : failed ? <span className="ev-badge ev-reject"><Icon name="x" /> Fail</span> : <span className="ev-badge ev-keep"><Icon name="check" /> Pass</span>}
+                      {failed === null ? null : failed ? <Pill tone="stop">Fail</Pill> : <Pill tone="go">Pass</Pill>}
                     </span>
                   </summary>
                   {sc && sc.failedChecks.length > 0 && <div className="ev-chips">{sc.failedChecks.map((c) => <span className="ev-chip ev-chip-fail" key={c}>{CHECK_SHORT[c] ?? c}</span>)}</div>}
@@ -530,7 +553,7 @@ function FailedCases({ data, fixture, pick }: { data: EvalData; fixture: string 
     <div className="ev-failed">
       <div className="ev-card ev-failed-list">
         <label className="ev-select">
-          <span className="ev-k">Run</span>
+          <Lbl>Run</Lbl>
           <select value={run.runId} onChange={(e) => { setRunId(e.target.value); setCaseId(null); }}>
             {scored.map((r) => <option key={r.runId} value={r.runId}>{runLabel(r)} · {r.split ? SPLIT_NAME[r.split] ?? r.split : "?"} · {r.cases.filter((c) => c.failedChecks.length).length} failed</option>)}
           </select>
@@ -575,7 +598,7 @@ function Live({ data }: { data: EvalData }) {
                 <li key={r.runId}>
                   <div className="ev-progress-top">
                     <b>{runLabel(r)}{r.split ? ` · ${SPLIT_NAME[r.split] ?? r.split}` : ""}</b>
-                    <span className={`ev-status ev-status-${r.status}`}>{r.status === "running" ? "running" : r.status === "stalled" ? "no new rows for 3+ min" : "finished, awaiting score"}</span>
+                    <Status value={r.status} label={r.status === "running" ? "running" : r.status === "stalled" ? "no new rows 3+ min" : "awaiting score"} />
                   </div>
                   <div className="ev-track" role="progressbar" aria-valuemin={0} aria-valuemax={r.expected ?? undefined} aria-valuenow={r.completed ?? undefined}>
                     <div className={r.status === "running" ? "ev-track-fill ev-track-live" : "ev-track-fill"} style={{ width: frac !== null ? `${frac * 100}%` : "0%" }} />
@@ -645,7 +668,7 @@ function Admin({ data }: { data: EvalData }) {
                   {ev.cases.map((c, i) => (
                     <li key={c.caseId ?? i}>
                       <div className="ev-dcase-top"><b>{c.scenario ?? c.caseId ?? `Case ${i + 1}`}</b>
-                        {c.trusted === null ? null : c.trusted ? <span className="ev-badge ev-keep"><Icon name="check" /> Trusted</span> : <span className="ev-badge ev-reject"><Icon name="x" /> Not trusted</span>}</div>
+                        {c.trusted === null ? null : c.trusted ? <Pill tone="go">Trusted</Pill> : <Pill tone="stop">Not trusted</Pill>}</div>
                       <div className="ev-dcase-meta">
                         {c.caseId && c.scenario && <span className="ev-mono">{c.caseId}</span>}
                         <span>expected <b>{c.expectedOutcome ?? "–"}</b> → got <b>{c.outcome ?? "–"}</b></span>
@@ -664,7 +687,7 @@ function Admin({ data }: { data: EvalData }) {
       </div>
       <div className="ev-card">
         <header className="ev-card-head"><div><h3>Latest live dispute run</h3><p className="ev-sub"><Tag kind="admin">Administrative</Tag> The most recent run from the patient app.</p></div>
-          {live && <span className={`ev-status ev-status-${live.status === "succeeded" ? "scored" : live.status === "failed" ? "stalled" : "running"}`}>{live.status ?? "unknown"}</span>}</header>
+          {live && <Status value={live.status === "succeeded" || live.status === "failed" ? live.status : "running"} label={live.status ?? "unknown"} />}</header>
         {!live ? <Empty title="No live dispute run yet">Start one from the patient app.</Empty> : (
           <>
             {live.summary && <p className="ev-livesum">{live.summary}</p>}
@@ -685,7 +708,7 @@ function Admin({ data }: { data: EvalData }) {
 }
 
 // ---------- page ----------
-export default function Dashboard({ initial, fixture }: { initial: EvalData; fixture: string | null }) {
+export default function Dashboard({ initial, fixture, fontClass }: { initial: EvalData; fixture: string | null; fontClass: string }) {
   const [data, setData] = useState(initial);
   const [stale, setStale] = useState(false);
   const [pick, setPick] = useState<{ caseId: string; runId: string | null; n: number } | null>(null);
@@ -710,32 +733,67 @@ export default function Dashboard({ initial, fixture }: { initial: EvalData; fix
   const running = data.runs.filter((r) => r.status === "running").length;
   const kept = data.experiments.filter((e) => e.decision === "KEEP").length;
   const rejected = data.experiments.filter((e) => e.decision === "REJECT").length;
+  const byId = new Map(data.runs.map((r) => [r.runId, r]));
+  const head = (split: string, v: string) => { const h = data.headline[split]?.[v]; return h ? byId.get(h.runId) ?? null : null; };
+  const best = (split: string) => (["v3", "v2", "v1"] as const).map((v) => ({ v, run: head(split, v) })).find((x) => x.run?.official?.tier_a != null) ?? null;
+  const devBest = best("dev"), heldBest = best("heldout");
+  const devV1 = head("dev", "v1")?.official?.tier_a ?? null, heldV1 = head("heldout", "v1")?.official?.tier_a ?? null;
+  const devT = devBest?.run?.official?.tier_a ?? null, heldT = heldBest?.run?.official?.tier_a ?? null;
+  const statement = devT === null ? "No scored run yet" : devBest!.v !== "v1" && devV1 !== null ? `Dev tier_a ${pct(devV1)} → ${pct(devT)}` : `Dev tier_a ${pct(devT)}`;
 
   return (
-    <div className="gc-eval" role="main">
-      {data.source.fixture && <div className="ev-fixture" role="alert">Fixture data ({data.source.fixture}). These are development fixtures, not benchmark results.</div>}
-      <header className="ev-hero">
-        <div className="ev-wrap">
-          <div className="ev-hero-top">
-            <span className="ev-brand"><span className="ev-logo" aria-hidden="true">G</span>GenomeCare</span>
-            <a className="ev-back" href="/">Patient app <Icon name="arrow" /></a>
-          </div>
-          <h1>Evaluation</h1>
-          <p className="ev-lead">AgenticGenomics v3: {b.cases ?? 110} public pharmacogenomic cases{b.genes !== null ? ` across ${b.genes} genes` : ""}, MIT licensed, scored with the benchmark&apos;s own scorer.</p>
-          <dl className="ev-hero-facts">
-            <div><dt>Split</dt><dd>{b.dev ?? 20} dev / {b.heldout ?? 90} held-out</dd></div>
-            <div><dt>Model</dt><dd>{model ?? "Not recorded yet"}{!data.models.length && data.configuredModel ? " (configured)" : ""}</dd></div>
-            <div><dt>Experiments</dt><dd>{data.experiments.length ? `${data.experiments.length} run · ${kept} kept · ${rejected} rejected` : "None recorded yet"}</dd></div>
-            <div><dt>Status</dt><dd><span className={`ev-pulse ${stale ? "ev-pulse-off" : ""}`} aria-hidden="true" />{stale ? "Connection lost, retrying" : running ? `${running} run${running === 1 ? "" : "s"} in progress` : "Live, refreshes every 5 s"}</dd></div>
-          </dl>
+    <div className={`gc-eval ${fontClass}`} role="main">
+      <div className="ev-strip"><span>{stale ? "Connection lost · retrying" : `Live · every value comes from ${data.source.root}`}</span></div>
+      {data.source.fixture && <div className="ev-fixture" role="alert">Fixture data ({data.source.fixture}) · development fixtures, not benchmark results</div>}
+      <header className="ev-top">
+        <div className="ev-bar">
+          <a className="ev-back" href="/">← Patient app</a>
+          <span className="ev-brand"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 1c0 5 8 5 8 9s-8 4-8 9M14 1c0 5-8 5-8 9s8 4 8 9M7.2 4.5h5.6M7.2 15.5h5.6M6.4 10h7.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>Genome<b>Care</b></span>
+          <nav className="ev-tabs" aria-label="Sections">
+            <a href="#ev-results">Results</a><a href="#ev-journey">Journey</a><a href="#ev-failed">Failed cases</a><a href="#ev-live">Live{running ? <i aria-hidden="true" /> : null}</a><a href="#ev-admin">Admin</a>
+          </nav>
         </div>
       </header>
 
-      <nav className="ev-nav" aria-label="Sections">
-        <div className="ev-wrap">
-          <a href="#ev-results">Results</a><a href="#ev-journey">Journey</a><a href="#ev-failed">Failed cases</a><a href="#ev-live">Live</a><a href="#ev-admin">Admin</a>
-        </div>
-      </nav>
+      <div className="ev-wrap ev-herowrap">
+        <section className="ev-card ev-panel" aria-label="Evaluation summary">
+          <div className="ev-panel-head">
+            <div>
+              <p className="ev-kicker">Evaluation</p>
+              <h1>{statement}</h1>
+              <p className="ev-lead">AgenticGenomics v3: {b.cases ?? 110} public pharmacogenomic cases{b.genes !== null ? ` across ${b.genes} genes` : ""}, MIT licensed, scored with the benchmark&apos;s own scorer.</p>
+            </div>
+            {kept > 0 ? <Stamp tone="go">{kept} kept</Stamp> : running > 0 ? <Stamp tone="warn">Running</Stamp> : devT !== null ? <Stamp tone="warn">{data.experiments.length ? "0 kept" : "Baseline"}</Stamp> : <Stamp tone="warn">Awaiting runs</Stamp>}
+          </div>
+          <div className="ev-panel-body">
+            <Gauge fraction={devT} readout={devT === null ? "–" : (devT * 100).toFixed(1)} unit={devT === null ? undefined : "%"} tone={devT === null ? "warn" : "ink"}
+              caption={devT === null ? "No scored dev run" : `Dev tier_a · ${devBest!.v.toUpperCase()} · official`} />
+            <div className="ev-metrics">
+              <div className="ev-tile"><div className="ev-tile-h">Held-out tier_a{heldBest ? ` · ${heldBest.v.toUpperCase()}` : ""}</div>
+                <b>{heldT === null ? "–" : <CountUp text={pct(heldT)} />}</b>
+                <span className="ev-cap">{heldT === null ? "No held-out run yet" : heldBest!.v !== "v1" && heldV1 !== null ? `V1 ${pct(heldV1)} · ${deltaPts(heldV1, heldT)?.text}` : "official"}</span></div>
+              <div className="ev-tile"><div className="ev-tile-h">Experiments</div>
+                <b>{data.experiments.length ? <CountUp text={String(data.experiments.length)} /> : "–"}</b>
+                <span className="ev-cap">{data.experiments.length ? `${kept} kept · ${rejected} rejected` : "None recorded yet"}</span></div>
+              <div className="ev-tile"><div className="ev-tile-h">Cases</div>
+                <b><CountUp text={String(b.cases ?? 110)} /></b>
+                <span className="ev-cap">{b.dev ?? 20} dev · {b.heldout ?? 90} held-out</span></div>
+              <div className="ev-tile"><div className="ev-tile-h">Model</div>
+                <b className="ev-tile-text">{model ?? "–"}</b>
+                <span className="ev-cap">{model ? (data.models.length ? "same model for every version" : "configured, no run yet") : "Not recorded yet"}</span></div>
+            </div>
+          </div>
+          <div className="ev-panel-foot">
+            <Lbl>Explore</Lbl>
+            <div className="ev-next">
+              <a className="ev-btn ev-btn-pri" href="#ev-journey">Improvement journey</a>
+              <a className="ev-btn" href="#ev-results">Before and after</a>
+              <a className="ev-btn" href="#ev-failed">Failed cases</a>
+              <a className="ev-btn" href="#ev-live">Live status</a>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <div className="ev-wrap ev-body">
         <section id="ev-results">

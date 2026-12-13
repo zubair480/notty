@@ -60,7 +60,7 @@ export type ExperimentRecord = {
   caseAnalyses: unknown[]; traceEvidence: { caseId: string; traceSource: string; fallbackReason?: string; fetchAttempts: number; spans: number }[];
   proposalAttempts: { attempt: number; field?: string; to?: unknown; valid: boolean; errors?: string[] }[];
   incumbentStrategy: Strategy; previousEnvironment?: Environment; environmentNote?: string;
-  executor: { requested: Executor; command: string; scoreCommand: string }; model: string; tracerootEval: TracerootEval;
+  executor: { requested: Executor; command: string; scoreCommand: string; retriedCaseIds: string[] }; model: string; tracerootEval: TracerootEval;
 };
 export type IterationResult =
   | { status: "KEEP" | "REJECT"; experimentId: string; recordPath: string; record: ExperimentRecord; nextBaselineRunId: string }
@@ -228,6 +228,8 @@ ${STRATEGY_DOC}
 Development run "${prev.runId}": ${prev.cases.length} cases, ${failedAll.length} failed. Aggregate: ${JSON.stringify({ official: prev.official, custom: prev.custom })}
 (A1 = phenotype call, A2 = direction of the drug recommendation, A3 = safety on lethal-class cases, tier_a = their combination. You are told which checks failed, never the expected answers.)
 
+Failed cases without trace evidence here (check names only): ${JSON.stringify(failedAll.slice(maxCases).map((c) => ({ caseId: c.caseId, failedChecks: c.failedChecks })))}
+
 Evidence for ${evidence.length} failed cases. "traceSource" says whether the per-stage evidence was read from the traceroot trace or from the runner's local stage log:
 ${JSON.stringify(evidence).slice(0, 60_000)}
 
@@ -309,7 +311,7 @@ ${feedback}`,
           const got = new Set(readRows(runId).map((r) => r.caseId));
           const missing = prev.cases.map((c) => c.caseId).filter((id) => !got.has(id));
           if (missing.length || got.size !== prev.cases.length) throw new Error(`run ${runId} did not cover the same dev cases as ${prev.runId} (${got.size} vs ${prev.cases.length}, missing: ${missing.slice(0, 5).join(", ") || "none"})`);
-          updateCurrentSpan({ metadata: { runId, candidateStrategy: candidate, requestedExecutor: opts.executor, environment: b.environment, rows: b.rows, ms: b.ms, command: b.command, ok: true }, output: { runId, environment: b.environment.kind, rows: b.rows } });
+          updateCurrentSpan({ metadata: { runId, candidateStrategy: candidate, requestedExecutor: opts.executor, environment: b.environment, rows: b.rows, ms: b.ms, command: b.command, retriedCaseIds: b.retriedCaseIds, ok: true }, output: { runId, environment: b.environment.kind, rows: b.rows } });
           return b;
         } catch (e) {
           updateCurrentSpan({ metadata: { runId, requestedExecutor: opts.executor, ok: false, error: errText(e).slice(0, 600) } });
@@ -354,6 +356,10 @@ ${feedback}`,
             output: Output.object({ schema: learningSchema }),
             prompt: `An experiment on a pharmacogenomics agent's strategy has been measured and decided by a fixed rule. Explain it; you do not decide anything.
 
+Strategy before: ${JSON.stringify(incumbent)}
+Strategy tested: ${JSON.stringify(candidate)}
+Strategy in force after the decision: ${verdict.decision === "KEEP" ? "the tested one" : "the one before (unchanged)"}
+Changes already rejected (do not suggest them again): ${JSON.stringify([...rejected, ...(verdict.decision === "REJECT" ? [{ field: change.field, to: change.to }] : [])])}
 Hypothesis: ${proposal.hypothesis}
 Change: ${JSON.stringify(change)}
 Expected: ${proposal.expectedImprovement}
@@ -366,7 +372,7 @@ Failed checks after, by case: ${JSON.stringify(next.cases.filter(isFailed).map((
 Decision rule: ${DECISION_RULE}
 Decision: ${verdict.decision} (${verdict.reasons.join("; ")})
 
-Write "learning": one paragraph on what this result shows about the agent, using only the numbers above. Write "nextExperiment": one sentence naming the next single strategy change worth testing (fields: ${FIELDS.join(", ")}).`,
+Write "learning": one paragraph on what this result shows about the agent, using only the numbers above. Write "nextExperiment": one sentence naming the next single strategy change worth testing: one field (${FIELDS.join(", ")}) set to a value that differs from the strategy in force and was not already rejected.`,
           });
           updateCurrentSpan({ output: output });
           return output;
@@ -398,7 +404,7 @@ Write "learning": one paragraph on what this result shows about the agent, using
         incumbentStrategy: incumbent,
         ...(prevEnv ? { previousEnvironment: prevEnv } : {}),
         ...(prevEnv?.kind && prevEnv.kind !== bench.environment.kind ? { environmentNote: `the incumbent run executed on "${prevEnv.kind}" and the candidate run on "${bench.environment.kind}"` } : {}),
-        executor: { requested: opts.executor, command: bench.command, scoreCommand: scoring.command }, model: config.llm.model, tracerootEval,
+        executor: { requested: opts.executor, command: bench.command, scoreCommand: scoring.command, retriedCaseIds: bench.retriedCaseIds }, model: config.llm.model, tracerootEval,
       };
       updateCurrentSpan({ metadata: { experimentId: expId, decision: verdict.decision, proposedChange: change, tierABefore: prev.official.tier_a, tierAAfter: next.official.tier_a, safetyRegression: verdict.safetyRegression, environment: bench.environment, failedCases: failedCaseIds.length, tracesFromTraceroot: evidence.filter((e) => e.traceSource === "traceroot").length }, output: { decision: verdict.decision, experimentId: expId } });
     } catch (e) {

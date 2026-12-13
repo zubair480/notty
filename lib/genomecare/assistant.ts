@@ -19,11 +19,11 @@ export type Channel = "photon" | "console";
 const INTENTS = ["greet", "medications", "doctor", "bill", "yes", "no", "status", "help"] as const;
 type Intent = (typeof INTENTS)[number];
 
-/** Say something to the user. Phone replies go out by iMessage; console replies stay on the live screen. */
+/** Say something to the user. When a phone is connected every message goes there, wherever the request was typed. */
 async function say(text: string, channel: Channel) {
   const bad = wordingProblems(text);
   if (bad.length) throw new Error(`Assistant message breaks the wording rules: ${bad.join(", ")}`);
-  if (channel === "photon") return sendPhoton(text);
+  if (outcomeChannel(channel) === "photon") return sendPhoton(text);
   update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "out", text, at: now() }));
 }
 
@@ -108,7 +108,7 @@ async function checkMedicationsFlow(channel: Channel) {
 
 async function doctorFlow(channel: Channel) {
   if (!buildReviewRequest()) return say("Nothing is flagged for your doctor right now, so there is nothing to send.", channel);
-  await say("I will draft a message to your cardiologist in your patient portal now. I will ask you before I send it.", channel);
+  await say("On it. I am signing in to your patient portal now and drafting a message to your cardiologist. I will show you what it says and ask before I send it.", channel);
   const run = await runFollowup();
   const r = (run.result ?? {}) as { outcome?: string; reference?: string; recipient?: string };
   if (r.outcome === "message_sent") return say(`Sent. ${String(r.recipient).split(" · ")[0]}'s office received your review request. Reference ${r.reference}. I will let you know when they reply.`, outcomeChannel(channel));
@@ -117,7 +117,7 @@ async function doctorFlow(channel: Channel) {
 }
 
 async function billFlow(channel: Channel) {
-  await say("I will sign in to your pharmacy account and go through your statement now.", channel);
+  await say("On it. I am signing in to your pharmacy account now and will go through every charge on your statement. This takes about 15 seconds.", channel);
   const run = await runDispute();
   const r = (run.result ?? {}) as { outcome?: string; reference?: string; amountUsd?: number };
   if (r.outcome === "dispute_filed") return say(`Done. I filed a dispute for the duplicate $${Number(r.amountUsd).toFixed(2)} charge. Reference ${r.reference}. I checked the statement afterwards and the charge now shows as disputed.`, outcomeChannel(channel));
@@ -136,7 +136,9 @@ export async function handleUserMessage(text: string, channel: Channel): Promise
   if (intent === "yes" || intent === "no") {
     if (!approval) return say("Nothing is waiting for your answer right now.", channel);
     decide(approval.id, intent === "yes", channel === "photon" ? "phone" : "console");
-    return say(intent === "yes" ? "Okay, going ahead now." : "Okay, I will not do that.", channel);
+    const isMessage = /review request|message/i.test(approval.action);
+    if (intent === "no") return say(isMessage ? "Okay. I will not send the message." : "Okay. I will not file the dispute.", channel);
+    return say(isMessage ? `Okay. Sending it to ${approval.payee.split(" · ")[0]} now. I will text you the confirmation in a few seconds.` : `Okay. Filing the dispute with ${approval.payee} now, then I will check your statement to make sure it went through. I will text you the reference in a few seconds.`, channel);
   }
   if (approval) return say("I am waiting for your answer to my last question. Reply YES or NO.", channel);
   if (intent === "status") {

@@ -130,7 +130,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
     // Faint elliptical orbit paths the capsules travel on.
     const ringMat = keep(new THREE.LineBasicMaterial({ color: 0x8fa3a8, transparent: true, opacity: 0.45 }));
     for (const y of [-3.1, -1.55, 0, 1.55, 3.1]) {
-      const pts = new THREE.EllipseCurve(0, 0, 6.1, 6.1 * 0.55, 0, Math.PI * 2).getPoints(120).map((q) => new THREE.Vector3(q.x, y, q.y));
+      const pts = new THREE.EllipseCurve(0, 0, 5.4, 5.4 * 0.55, 0, Math.PI * 2).getPoints(120).map((q) => new THREE.Vector3(q.x, y, q.y));
       atmo.add(new THREE.LineLoop(keep(new THREE.BufferGeometry().setFromPoints(pts)), ringMat));
     }
     // Drifting particles for depth.
@@ -180,7 +180,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
     let capsules: Capsule[] = [], geneMarks: GeneMark[] = [], linkObjs: Link[] = [];
     const dynGarbage: { dispose: () => void }[] = [];
     const dk = <T extends { dispose: () => void }>(x: T) => (dynGarbage.push(x), x);
-    const ORBIT = 6.1;
+    const ORBIT = 5.4;
 
     const build = () => {
       dyn.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
@@ -276,7 +276,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
       renderer.setSize(w, h, false);
       labels.setSize(w, h);
       camera.aspect = w / h;
-      camera.position.setLength(w / h < 0.75 ? 31 : w / h < 1.35 ? 22.5 : 20);
+      camera.position.setLength(w / h < 0.75 ? 34 : w / h < 1.35 ? 26 : 22);
       camera.updateProjectionMatrix();
     };
     const ro = new ResizeObserver(resize);
@@ -306,7 +306,7 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
         c.group.position.set(Math.cos(a) * r, (i - (capsules.length - 1) / 2) * 1.4 + 0.5 + Math.sin(a * 2 + i) * 0.2, Math.sin(a) * r * 0.55);
         c.group.scale.setScalar(0.001 + medsIn * 1.45);
         // Labels sit on the outer side of each capsule, so they never cover the helix.
-        c.label.position.set(Math.cos(a) >= 0 ? 1.75 : -1.75, -0.05, 0);
+        c.label.position.set(0, -1.35, 0);
         c.group.children[0].rotation.y = time * 0.9 + i;
         const ring = c.group.children.find((k) => k.userData.ring);
         if (ring) { ring.lookAt(camera.position); ring.scale.setScalar(1 + (c.status === "review" ? (Math.sin(time * 3.4 + i) + 1) * 0.09 : 0)); }

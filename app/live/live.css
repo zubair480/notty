@@ -2,7 +2,7 @@
 .lv { --bg: #f6f7f8; --card: #fff; --line: #e5e7eb; --ink: #0f1419; --muted: #6b7280; --soft: #f3f4f6; --accent: #0d9488; --accent-soft: #e6f6f4; --blue: #0a84ff; --warn: #b45309; --warn-soft: #fef3e2; --ok: #15803d; --bad: #b91c1c;
   position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 400 14px/1.5 var(--lv-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 .lv * { box-sizing: border-box; }
-.lv h2, .lv h3, .lv p { margin: 0; text-transform: none; letter-spacing: 0; color: inherit; }
+:where(.lv) :where(h2, h3, p) { margin: 0; text-transform: none; letter-spacing: 0; color: inherit; }
 .lv button { font: inherit; border-radius: 8px; box-shadow: none; }
 
 .lv-top { height: 56px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--line); }

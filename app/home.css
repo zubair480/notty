@@ -2,7 +2,7 @@
 .hm { --bg: #f6f7f8; --card: #fff; --line: #e5e7eb; --ink: #0f1419; --muted: #5f6772; --soft: #f3f4f6; --accent: #0d9488; --accent-soft: #e6f6f4;
   min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--hm-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 .hm * { box-sizing: border-box; }
-.hm h1, .hm h2, .hm p, .hm ol, .hm ul { margin: 0; padding: 0; text-transform: none; letter-spacing: 0; color: inherit; }
+:where(.hm) :where(h1, h2, p, ol, ul) { margin: 0; padding: 0; text-transform: none; letter-spacing: 0; color: inherit; }
 
 .hm-top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; background: var(--card); border-bottom: 1px solid var(--line); }
 .hm-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: none; }
@@ -14,7 +14,7 @@
 
 .hm-main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 48px 32px 32px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 .hm-eyebrow { font-size: 13px; font-weight: 600; color: #0f766e; margin-bottom: 16px; }
-.hm h1 { font-size: clamp(28px, 3.1vw, 40px); line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; }
+.hm h1 { margin: 0; font-size: clamp(28px, 3.1vw, 40px); line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; }
 .hm-lead { margin-top: 16px; font-size: 16px; color: var(--muted); max-width: 560px; }
 
 .hm-steps { list-style: none; margin-top: 32px; display: flex; flex-direction: column; gap: 12px; }

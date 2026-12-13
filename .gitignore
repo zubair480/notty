@@ -5,3 +5,5 @@ __pycache__/
 .venv/
 jobs/
 node_modules/
+traceroot-harbor/
+smolvm/

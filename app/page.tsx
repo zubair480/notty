@@ -152,12 +152,12 @@ const BILL_PHASES: PhaseMap = [
   [/^validation\.|reopen_statement/, "Checking the confirmation"],
 ];
 const MSG_PHASES: PhaseMap = [
-  [/login|username|password|sign_in/, "Signing in to your patient portal"],
+  [/login|username|password|sign_in|open_portal/, "Signing in to your patient portal"],
   [/^permission\./, "Asking for your approval"],
   [/^validation\./, "Checking the confirmation"],
-  [/send|submit/, "Sending"],
-  [/new_message|open_message|open_compose|compose|inbox/, "Opening a new message"],
-  [/fill|write|draft|subject|body|recipient|type/, "Writing the message"],
+  [/send_|submit/, "Sending"],
+  [/new_message|open_message|compose/, "Opening a new message"],
+  [/fill|write|draft|subject|body|recipient/, "Writing the message"],
 ];
 const GENERIC: Record<string, string> = { browser: "Working in the browser", tool: "Running a check", permission: "Asking for your approval", validation: "Checking the result" };
 function phases(steps: Step[], map: PhaseMap) {
@@ -298,7 +298,7 @@ function AgentView({ agent, kind }: { agent: Agent; kind: "bill" | "message" }) 
             </figure>
           )}
 
-          {(live || list.length > 0) && (
+          {live && (
             <ol className="gc-phases" aria-live="polite">
               {list.map((p, i) => (
                 <li key={i} className="done"><span className="c" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m4 8.4 2.6 2.6L12 5.4" /></svg></span><span>{p.label}</span></li>
@@ -504,7 +504,7 @@ export default function Home() {
           <p className="gc-lead gc-in" style={{ "--d": 6 } as CSSProperties}>An agent reads your records, checks each prescription against published guidelines, flags what your care team should review, and handles the follow-up paperwork you authorize.</p>
           <div className="gc-primary gc-in" style={{ "--d": 8 } as CSSProperties}>
             <button type="button" onClick={() => begin(1)} disabled={loading} className="gc-btn pri lg">
-              {loading ? <span className="gc-spinner" /> : null}{loading ? "Loading…" : "Load synthetic patient"}{!loading && <IconArrow size={18} />}
+              {loading ? <span className="gc-spinner" /> : null}{loading ? "Loading…" : "Load synthetic patient"}{!loading && <IconArrow size={18} className="arr" />}
             </button>
           </div>
           {loadError && <p className="gc-vcf bad" role="alert"><IconAlert size={18} /><span>Could not load the synthetic patient. Try again.</span></p>}
@@ -639,7 +639,7 @@ export default function Home() {
             </section>
 
             <div className="gc-primary gc-in" style={{ "--d": 5 } as CSSProperties}>
-              <button type="button" className="gc-btn pri lg" onClick={() => setStep(2)}>Check my medications<IconArrow size={18} /></button>
+              <button type="button" className="gc-btn pri lg" onClick={() => setStep(2)}>Check my medications<IconArrow size={18} className="arr" /></button>
             </div>
           </>
         )}
@@ -760,7 +760,7 @@ export default function Home() {
             </div>
 
             <div className="gc-primary gc-in" style={{ "--d": 6 } as CSSProperties}>
-              <button type="button" className="gc-btn pri lg" onClick={() => setStep(3)}>Next: check my pharmacy bill<IconArrow size={18} /></button>
+              <button type="button" className="gc-btn pri lg" onClick={() => setStep(3)}>Next: check my pharmacy bill<IconArrow size={18} className="arr" /></button>
             </div>
           </>
         )}
@@ -774,7 +774,7 @@ export default function Home() {
                   : <>It looks like you were charged twice for {dupMed}: <em>{usd(dup.duplicate.amountUsd)}</em>.</>}
             </h1>
 
-            {dup && (
+            {dup && !dispute.approval && (
               <section className="gc-in" style={{ "--d": 2 } as CSSProperties}>
                 <span className="gc-pill-tag warn"><i />Possible duplicate charge</span>
                 <p className="gc-dup-desc">{dup.duplicate.description}</p>
@@ -798,7 +798,7 @@ export default function Home() {
             {!dispute.live && (
               <div className="gc-primary gc-in" style={{ "--d": 4 } as CSSProperties}>
                 {billDone ? (
-                  <button type="button" className="gc-btn pri lg" onClick={() => setStep(4)}>Next: see the proof<IconArrow size={18} /></button>
+                  <button type="button" className="gc-btn pri lg" onClick={() => setStep(4)}>Next: see the proof<IconArrow size={18} className="arr" /></button>
                 ) : (
                   <button type="button" className="gc-btn pri lg" onClick={dispute.start} disabled={dispute.busy}>
                     {dispute.busy ? <span className="gc-spinner" /> : <IconPlay size={18} />}
@@ -865,7 +865,7 @@ export default function Home() {
             <section className="gc-proof gc-in" style={{ "--d": 4 } as CSSProperties}>
               <span className="gc-kicker rule">3 · How it gets better</span>
               <div className="gc-primary tight">
-                <a className="gc-btn pri lg" href="/eval"><IconChart size={18} />See how the agent is measured and improves<IconArrow size={18} /></a>
+                <a className="gc-btn pri lg" href="/eval"><IconChart size={18} />See how the agent is measured and improves<IconArrow size={18} className="arr" /></a>
               </div>
             </section>
 
@@ -892,7 +892,7 @@ export default function Home() {
       </main>
 
       {pending > 0 && !(step === pending && authSeen) && (
-        <button type="button" className="gc-attn" onClick={goAuth}><i /><span><strong>Authorization needed</strong>The agent is paused until you decide</span><IconArrow size={18} /></button>
+        <button type="button" className="gc-attn" onClick={goAuth}><i /><span><strong>Authorization needed</strong>The agent is paused until you decide</span><IconArrow size={18} className="arr" /></button>
       )}
     </div>
   );

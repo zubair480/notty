@@ -11,6 +11,7 @@ import type {
 
 type Obj = Record<string, unknown>;
 const STALE_MS = 3 * 60 * 1000;
+const VERSION_LABEL: Record<string, string> = { v1: "V1 baseline", v2: "V2 GenomeCare", v3: "V3 self-improving" };
 
 // ---- small tolerant helpers ----
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -219,7 +220,7 @@ async function loadRun(dir: string, runId: string, files: Set<string>, splitSize
     envFacts: facts(envRaw),
     official: official(scored?.official), custom: custom(scored?.custom),
     rowMs: sum("ms"), rowTokensIn: sum("tokensIn"), rowTokensOut: sum("tokensOut"),
-    cases, experiment: null,
+    cases, experiment: null, label: runId, partial: false, evalUrl: null,
   };
 }
 
@@ -250,7 +251,18 @@ export async function loadEvalData(fixture?: string | null): Promise<EvalData> {
   const expFiles = (await list(expDir)).filter((f) => /^exp-.*\.json$/.test(f));
   const experiments = (await Promise.all(expFiles.map(async (f) => experiment(await readJson(path.join(expDir, f)), f))))
     .filter((e): e is Experiment => e !== null)
-    .sort((a, b) => (a.iteration ?? 1e9) - (b.iteration ?? 1e9) || a.id.localeCompare(b.id));
+    .sort((a, b) => (Date.parse(a.startedAt ?? "") || 0) - (Date.parse(b.startedAt ?? "") || 0) || a.id.localeCompare(b.id));
+
+  // Attempts the improvement engine set aside (experiments/failed): listed, never charted.
+  const failedDir = path.join(expDir, "failed");
+  const failedExperiments: EvalData["failedExperiments"] = [];
+  for (const f of (await list(failedDir)).filter((x) => x.endsWith(".json"))) {
+    const raw = obj(await readJson(path.join(failedDir, f)));
+    failedExperiments.push({
+      id: str(raw.id) ?? f.replace(/\.json$/, ""), status: str(raw.status) ?? str(raw.decision), stage: str(raw.stage) ?? str(raw.failedStage),
+      error: str(raw.error)?.split(/\r?\n/)[0].slice(0, 240) ?? null, startedAt: str(raw.startedAt),
+    });
+  }
   const byId = new Map(runs.map((r) => [r.runId, r]));
   for (const e of experiments) {
     const prev = e.previous?.runId ? byId.get(e.previous.runId) : undefined;
@@ -259,33 +271,42 @@ export async function loadEvalData(fixture?: string | null): Promise<EvalData> {
     if (next) next.experiment = { id: e.id, role: "candidate", decision: e.decision };
   }
 
-  // Headline run per split and version: the latest scored run that is not an experiment candidate.
-  // V3 falls back to the candidate run of the latest KEEP experiment when no dedicated V3 run exists for that split.
-  const headline: EvalData["headline"] = {};
-  for (const sp of ["dev", "heldout"]) {
-    headline[sp] = {};
-    for (const v of ["v1", "v2", "v3"]) {
-      const pool = runs.filter((r) => r.status === "scored" && r.split === sp && r.version === v);
-      const plain = pool.filter((r) => r.experiment?.role !== "candidate");
-      const pick = (plain.length ? plain : v === "v3" ? pool : []).at(-1);
-      headline[sp][v] = pick ? { runId: pick.runId, via: null } : null;
-    }
-    if (!headline[sp].v3) {
-      const kept = [...experiments].reverse().find((e) => e.decision === "KEEP" && e.next?.runId && byId.get(e.next.runId)?.split === sp && byId.get(e.next.runId)?.status === "scored");
-      if (kept?.next?.runId) headline[sp].v3 = { runId: kept.next.runId, via: kept.id };
-    }
-    // The V2 baseline is the run the first experiment started from, when that is known.
-    const firstPrev = experiments[0]?.previous?.runId;
-    const base = firstPrev ? byId.get(firstPrev) : undefined;
-    if (base && base.status === "scored" && base.split === sp && base.version === "v2") headline[sp].v2 = { runId: base.runId, via: null };
-  }
-
-  // Strategy
+  // Strategy the loop kept (read before choosing headline runs: V3 is defined as the run of the kept strategy).
   const [currentRaw, historyRaw] = await Promise.all([
     readJson(path.join(src.dir, "strategy", "current.json")),
     readJson(path.join(src.dir, "strategy", "history.json")),
   ]);
   const history = Array.isArray(historyRaw) ? historyRaw : isObj(historyRaw) && Array.isArray(historyRaw.history) ? historyRaw.history : null;
+  const currentVersion = str(obj(currentRaw).version);
+
+  // traceroot evaluation uploads, when the uploader has written its index (runId -> dashboardUrl).
+  const uploads = obj(await readJson(path.join(src.dir, "traceroot-eval-uploads.json")));
+  for (const r of runs) {
+    const u = str(obj(uploads[r.runId]).dashboardUrl);
+    if (u && u.startsWith("https://app.traceroot.ai/")) r.evalUrl = u;
+    r.partial = !!r.split && !!splitSizes[r.split] && r.completed !== null && r.status !== "running" && (r.expected ?? r.completed) < splitSizes[r.split];
+    const name = r.version ? VERSION_LABEL[r.version] ?? r.version : r.runId;
+    r.label = r.experiment?.role === "candidate" ? `${r.experiment.id} candidate`
+      : r.version === "v3" && r.strategyVersion !== currentVersion ? `Candidate ${r.strategyVersion ?? r.runId}` : name;
+    if (r.partial) r.label += ` (${r.expected ?? r.completed}-case partial run)`;
+  }
+
+  // Headline run per split and version: the latest scored run that covers the whole split.
+  // V1 and V2: runs of that version that are not experiment candidates.
+  // V3: the run of the kept strategy (strategy/current.json), else the candidate run of the latest KEEP experiment.
+  // A V3-versioned run of a strategy that was never kept is a candidate, not V3.
+  const headline: EvalData["headline"] = {};
+  for (const sp of ["dev", "heldout"]) {
+    headline[sp] = {};
+    const full = runs.filter((r) => r.status === "scored" && r.split === sp && !r.partial);
+    for (const v of ["v1", "v2"]) {
+      const pick = full.filter((r) => r.version === v && r.experiment?.role !== "candidate").at(-1);
+      headline[sp][v] = pick ? { runId: pick.runId, via: null } : null;
+    }
+    const keptRun = currentVersion ? full.filter((r) => r.version !== "v1" && r.strategyVersion === currentVersion).at(-1) : undefined;
+    const keptExp = [...experiments].reverse().find((e) => e.decision === "KEEP" && e.next?.runId && full.some((r) => r.runId === e.next!.runId));
+    headline[sp].v3 = keptRun ? { runId: keptRun.runId, via: null } : keptExp?.next?.runId ? { runId: keptExp.next.runId, via: keptExp.id } : null;
+  }
 
   // Administrative execution
   const dDir = path.join(src.dir, "dispute");
@@ -328,15 +349,15 @@ export async function loadEvalData(fixture?: string | null): Promise<EvalData> {
   }
   const rxPrepared = (await mtime(path.resolve("bench", "rxsafe", "README.md"))) !== null;
 
-  // Repeated runs: more than one scored, non-experiment run for the same version, strategy and split.
+  // Repeated runs: more than one scored, full-split, non-candidate run for the same version, strategy and split.
   const groups = new Map<string, RunSummary[]>();
   for (const r of runs) {
-    if (r.status !== "scored" || r.experiment?.role === "candidate") continue;
+    if (r.status !== "scored" || r.partial || r.experiment?.role === "candidate" || r.label.startsWith("Candidate")) continue;
     const key = `${r.version}|${r.strategyVersion}|${r.split}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   const repeats = [...groups.values()].filter((g) => g.length > 1)
-    .map((g) => ({ version: g[0].version, strategyVersion: g[0].strategyVersion, split: g[0].split, runIds: g.map((r) => r.runId) }));
+    .map((g) => ({ version: g[0].version, strategyVersion: g[0].strategyVersion, split: g[0].split, runIds: g.map((r) => r.runId), tierA: g.map((r) => r.official?.tier_a ?? null) }));
 
   return {
     generatedAt: new Date().toISOString(),
@@ -347,9 +368,9 @@ export async function loadEvalData(fixture?: string | null): Promise<EvalData> {
     },
     models: [...new Set(runs.map((r) => r.model).filter((m): m is string => m !== null))],
     configuredModel: process.env.LLM_MODEL ?? null,
-    runs, headline, experiments,
+    runs, headline, experiments, failedExperiments,
     strategy: {
-      current: isObj(currentRaw) ? facts(currentRaw) : null, currentVersion: str(obj(currentRaw).version),
+      current: isObj(currentRaw) ? facts(currentRaw) : null, currentVersion,
       historyVersions: (history ?? []).map((h) => str(obj(h).version) ?? str(obj(obj(h).strategy).version)).filter((x): x is string => x !== null),
       historyCount: history ? history.length : null,
     },

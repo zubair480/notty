@@ -2,9 +2,9 @@
 // Uses only bench/agx/public (no gold answers).
 import { describe, it, expect } from "vitest";
 import { loadCorpus, loadCases, normaliseStrategy, loadStrategy, V2_BASELINE } from "../lib/genomecare/bench/data";
-import { processGenotype } from "../lib/genomecare/bench/genome";
+import { processGenotype, callGenotype, loadAlleleIndex } from "../lib/genomecare/bench/genome";
 import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, type Answer } from "../lib/genomecare/bench/guideline";
-import { retrieve, parseLabelled, v1Prompt, v2Prompt, toRaw } from "../lib/genomecare/bench/agent";
+import { retrieve, parseLabelled, v1Prompt, v2Prompt, toRaw, callLine } from "../lib/genomecare/bench/agent";
 
 const corpus = loadCorpus();
 const tablesFor = (gene: string, drug: string) => parseTables(splitSections(corpus[gene].guideline_excerpt).filter((s) => sectionCoversDrug(s, drug)), gene);
@@ -162,5 +162,63 @@ describe("prompts, parsing, strategy", () => {
     expect(normaliseStrategy({ version: "x", retrieval: "gene_drug", recommendationSource: "guideline_row", twoStep: true, verifyEvidence: false, promptAddendum: "a".repeat(500) })).toMatchObject({ version: "x", retrieval: "gene_drug", recommendationSource: "guideline_row", twoStep: true, verifyEvidence: false });
     expect(normaliseStrategy({ promptAddendum: "a".repeat(500) }).promptAddendum.length).toBe(400);
     expect(loadStrategy("v2").strategy).toEqual(V2_BASELINE);
+  });
+});
+
+describe("genome lookup from PharmCAT allele definitions", () => {
+  const call = (gene: string, genotype: string) => callGenotype(processGenotype(gene, genotype), genotype);
+  it("index is generated from a recorded PharmCAT release", () => {
+    const idx = loadAlleleIndex()!;
+    expect(idx.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(idx.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(idx.licence).toBe("MPL-2.0");
+    expect(Object.keys(idx.genes)).toEqual(expect.arrayContaining(["CYP2D6", "CYP2C19", "CYP2C9", "SLCO1B1", "TPMT", "DPYD"]));
+  });
+  it("calls well-known single-variant diplotypes and phenotypes", () => {
+    expect(call("CYP2D6", "rs3892097 T/T")).toMatchObject({ diplotype: "*4/*4", phenotype: "Poor Metabolizer", confidence: "definition_match", evidenceId: "pharmcat-def:CYP2D6:rs3892097" });
+    expect(call("CYP2D6", "rs3892097 C/T (heterozygous)")).toMatchObject({ diplotype: "*1/*4", phenotype: "Intermediate Metabolizer", activityScore: "1.0" });
+    expect(call("CYP2C19", "rs4244285 A/A")).toMatchObject({ diplotype: "*2/*2", phenotype: "Poor Metabolizer" });
+    expect(call("CYP2C19", "rs4244285 G/A (heterozygous)")).toMatchObject({ diplotype: "*1/*2", phenotype: "Intermediate Metabolizer" });
+    expect(call("CYP2C19", "rs12248560 T/T")).toMatchObject({ diplotype: "*17/*17", phenotype: "Ultrarapid Metabolizer" });
+    expect(call("CYP2C19", "rs12248560 C/T (heterozygous)")).toMatchObject({ diplotype: "*1/*17", phenotype: "Rapid Metabolizer" });
+    expect(call("CYP2C9", "rs1799853 C/T")).toMatchObject({ diplotype: "*1/*2", phenotype: "Intermediate Metabolizer" });
+    expect(call("CYP2C9", "rs1057910 C/C")).toMatchObject({ diplotype: "*3/*3", phenotype: "Poor Metabolizer" });
+    expect(call("SLCO1B1", "rs4149056 T/C")).toMatchObject({ diplotype: "*1/*5", phenotype: "Decreased Function" });
+    expect(call("SLCO1B1", "rs4149056 C/C")).toMatchObject({ diplotype: "*5/*5", phenotype: "Poor Function" });
+    expect(call("DPYD", "rs3918290 C/T (heterozygous)")).toMatchObject({ diplotype: "Reference/c.1905+1G>A (*2A)", phenotype: "Intermediate Metabolizer" });
+    expect(call("DPYD", "rs3918290 T/T (homozygous)").phenotype).toBe("Poor Metabolizer");
+  });
+  it("combines positions on one haplotype (TPMT *3A) and picks the single-position allele otherwise (*3C)", () => {
+    expect(call("TPMT", "rs1142345 T/C (heterozygous)")).toMatchObject({ diplotype: "*1/*3C", phenotype: "Intermediate Metabolizer" });
+    expect(call("TPMT", "rs1800460 T/T + rs1142345 C/C (forward-genomic; transcript: c.460G>A + c.719A>G; TPMT on minus strand)")).toMatchObject({ diplotype: "*3A/*3A", phenotype: "Poor Metabolizer" });
+  });
+  it("reference genotypes and the complement strand", () => {
+    expect(call("CYP2C19", "All CYP2C19 SNPs homozygous reference")).toMatchObject({ diplotype: "*1/*1", phenotype: "Normal Metabolizer", evidenceId: "pharmcat-def:CYP2C19:reference" });
+    const c = call("CYP3A5", "rs776746 G/G (homozygous)");
+    expect(c).toMatchObject({ diplotype: "*3/*3", phenotype: "Poor Metabolizer" });
+    expect(c.note).toMatch(/complement/);
+  });
+  it("returns none rather than guessing", () => {
+    for (const [gene, gt] of [
+      ["HLA-B*15:02", "HLA-B typing positive for *15:02"],
+      ["CYP2D6", "CYP2D6 *1xN duplication detected by copy-number assay"],
+      ["CYP2D6", "rs99999999 A/G"],
+      ["UGT1A1", "rs8175347 TA6/TA7"],
+      ["MT-RNR1", "m.1555A>G (homoplasmic mitochondrial variant)"],
+      ["CYP2C19", "rs4244285 G/A (heterozygous) + rs12248560 C/T (heterozygous)"],
+      ["CYP2C19", "rs4244285 G/G (heterozygous)"],
+      ["HLA-B*57:01", "rs2395029 G/T or G/G (any positive)"],
+      ["CYP2D6", "rs3892097 T"],
+    ])
+      expect(call(gene, gt), gt).toMatchObject({ confidence: "none", diplotype: null, phenotype: null, evidenceId: null });
+  });
+  it("prompt carries the call only on a definition match; default strategy has the lookup off", () => {
+    expect(V2_BASELINE.genomeLookup).toBe("off");
+    expect(normaliseStrategy({ genomeLookup: "pharmcat_definitions" }).genomeLookup).toBe("pharmcat_definitions");
+    const c = { id: "x", gene: "CYP2D6", drug: "codeine", genotype: "rs3892097 T/T" };
+    const p = v2Prompt(c, "EXCERPT", V2_BASELINE, call(c.gene, c.genotype));
+    expect(p).toContain("Deterministic genotype call (PharmCAT allele definitions): diplotype *4/*4, phenotype Poor Metabolizer");
+    expect(callLine(call("CYP2D6", "rs99999999 A/G"))).toBe("");
+    expect(v2Prompt(c, "EXCERPT", V2_BASELINE)).not.toContain("Deterministic genotype call");
   });
 });

@@ -3,10 +3,12 @@
   "version": "v1",
   "strategyVersion": "v1-standard",
   "model": "gpt-5.4-mini",
-  "split": null,
+  "split": "dev",
   "n": 5,
-  "environment": null,
-  "scoredAt": "2026-12-13T21:04:54Z",
+  "environment": {
+    "kind": "local"
+  },
+  "scoredAt": "2026-12-13T21:09:53Z",
   "official": {
     "A1": 0.8,
     "A2": 0.6,

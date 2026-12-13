@@ -3,10 +3,15 @@
   "version": "v1",
   "strategyVersion": "v1-standard",
   "model": "gpt-5.4-mini",
-  "split": null,
+  "split": "dev",
   "n": 20,
-  "environment": null,
-  "scoredAt": "2026-12-13T21:08:11Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-dev-v1-smol",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  },
+  "scoredAt": "2026-12-13T21:09:51Z",
   "official": {
     "A1": 0.825,
     "A2": 0.675,

@@ -1,0 +1,8 @@
+{
+  "version": "v3-exp003",
+  "retrieval": "gene",
+  "recommendationSource": "model",
+  "twoStep": true,
+  "verifyEvidence": true,
+  "promptAddendum": ""
+}

@@ -13,8 +13,8 @@ import { z } from "zod";
 import { model } from "../../llm";
 import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../../tracing";
-import { DECISION_RULE, FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, ADDENDUM_MAX, V2_BASELINE, keepDecision, nextExperimentId, strategySchema, validateProposal } from "./rules";
-import type { Lexicon, Metrics, PriorChange, ProposedChange, SafetyRegression, Strategy } from "./rules";
+import { DECISION_RULE, FIELDS, GENOME_LOOKUP, RETRIEVAL, RECOMMENDATION_SOURCE, ADDENDUM_MAX, V2_BASELINE, keepDecision, nextExperimentId, strategySchema, validateProposal } from "./rules";
+import type { Field, Lexicon, Metrics, PriorChange, ProposedChange, SafetyRegression, Strategy } from "./rules";
 import { STAGES, collectEvidence, fetchTraceWithRetry, scrub } from "./evidence";
 import type { CaseEvidence } from "./evidence";
 import { readJson, readRows, readScored, runBench, scoreRun } from "./executor";
@@ -75,21 +75,34 @@ const analysisSchema = z.object({
   rootCause: z.string().describe("one sentence: the dominant root cause across the failed cases"),
   observation: z.string().describe("one overall observation, 2-4 sentences, grounded in the trace evidence"),
 });
-const proposalSchema = z.object({
+/** genomeLookup is offered only once the shared contract (and so the runner) defines it. */
+export function allowedFields(): Field[] {
+  const mentions = (p: string) => {
+    try {
+      return fs.readFileSync(abs(p), "utf8").includes("genomeLookup");
+    } catch {
+      return false;
+    }
+  };
+  const landed = mentions("bench/agx/CONTRACT.md") && mentions("lib/genomecare/bench/data.ts");
+  return FIELDS.filter((f) => f !== "genomeLookup" || landed);
+}
+const proposalSchemaFor = (fields: Field[]) => z.object({
   hypothesis: z.string().describe("exactly one hypothesis: why the failures happen and why this one change should fix them"),
-  field: z.enum(FIELDS),
+  field: z.enum(fields as [Field, ...Field[]]),
   to: z.string().describe('the new value as text: an enum value, "true"/"false", or the prompt addendum text'),
   expectedImprovement: z.string(),
   targetCaseIds: z.array(z.string()).describe("failing case ids this change targets"),
 });
+type ProposalOut = z.infer<ReturnType<typeof proposalSchemaFor>>;
 const learningSchema = z.object({ learning: z.string().describe("one paragraph"), nextExperiment: z.string().describe("one sentence: the next single change worth testing") });
 
-const STRATEGY_DOC = `Strategy JSON fields (the ONLY thing that may change):
+const strategyDoc = (fields: Field[]) => `Strategy JSON fields (the ONLY thing that may change):
 - retrieval: ${RETRIEVAL.join(" | ")} : which slice of the fixed guideline corpus the agent retrieves (none, the gene's guideline, or the gene+drug part).
 - recommendationSource: ${RECOMMENDATION_SOURCE.join(" | ")} : the drug recommendation is written by the model, or taken from a deterministic guideline-row lookup.
 - twoStep: true | false : call the diplotype/phenotype first, then look up the recommendation in a second step.
 - verifyEvidence: true | false : check the answer against the retrieved guideline text.
-- promptAddendum: string, at most ${ADDENDUM_MAX} characters of extra general instruction.`;
+- promptAddendum: string, at most ${ADDENDUM_MAX} characters of extra general instruction.${fields.includes("genomeLookup") ? `\n- genomeLookup: ${GENOME_LOOKUP.join(" | ")} : off = the model reads the genotype and calls the diplotype and phenotype itself; pharmcat_definitions = the genome_processing stage calls the diplotype and phenotype deterministically from PharmCAT's published allele-definition files, and the answer's DIPLOTYPE and PHENOTYPE lines are bound to that call.` : ""}`;
 
 // ---- inputs ----------------------------------------------------------------------------------------
 type PublicCase = { id: string; gene: string; drug: string; genotype: string };
@@ -147,7 +160,10 @@ export async function runIteration(opts: { iteration: number; executor: Executor
     updateCurrentTrace({ tags: ["genomecare", "improvement-loop", expId], metadata: { workflow: "genomecare-improvement", benchmark: "agenticgenomics-v3", split: "dev", experimentId: expId, iteration: opts.iteration, executor: opts.executor } });
     try {
       // ---------- inputs: incumbent, public vocabulary, memory ----------
-      const incumbent = loadIncumbent();
+      const fields = allowedFields();
+      const STRATEGY_DOC = strategyDoc(fields);
+      const loaded = loadIncumbent();
+      const incumbent: Strategy = fields.includes("genomeLookup") ? { ...loaded, genomeLookup: loaded.genomeLookup ?? "off" } : loaded;
       const publicCases = readJson<PublicCase[]>(PUBLIC_CASES) ?? [];
       const devIds = new Set(readJson<{ dev: string[] }>(PUBLIC_SPLIT)?.dev ?? []);
       if (!publicCases.length || !devIds.size) throw new Error(`${PUBLIC_CASES} or ${PUBLIC_SPLIT} is missing or empty`);
@@ -250,13 +266,13 @@ For EACH case above: which stage failed and the root-cause category. Then name t
       const accepted = await observe({ name: "improvement_hypothesis", type: "span", captureInput: false, captureOutput: false }, async () => {
         let feedback = "";
         for (let attempt = 1; attempt <= MAX_PROPOSAL_ATTEMPTS; attempt++) {
-          let proposal: z.infer<typeof proposalSchema> | undefined;
+          let proposal: ProposalOut | undefined;
           let errors: string[];
           try {
             proposal = (
               await generateText({
                 model: model(),
-                output: Output.object({ schema: proposalSchema }),
+                output: Output.object({ schema: proposalSchemaFor(fields) }),
                 prompt: `You are the researcher in an improvement loop for a pharmacogenomics agent. Propose exactly ONE hypothesis and exactly ONE change to the agent's strategy. A deterministic rule, not you, decides whether the change is kept after it is measured on the development cases.
 
 Incumbent strategy: ${JSON.stringify(incumbent)}
@@ -277,7 +293,7 @@ ${past.length ? JSON.stringify(past) : "none yet"}
 ${feedback}`,
               })
             ).output;
-            const v = validateProposal({ proposal, incumbent, failedCaseIds, rejected, lexicon });
+            const v = validateProposal({ proposal, incumbent, failedCaseIds, rejected, lexicon, allowedFields: fields });
             if (v.ok) {
               attempts.push({ attempt, field: v.change.field, to: v.change.to, valid: true });
               updateCurrentSpan({ metadata: { attempts: attempt, valid: true, field: v.change.field, from: v.change.from, to: v.change.to, targetCaseIds: proposal.targetCaseIds, priorExperiments: past.length, priorRejected: rejected.length }, output: { hypothesis: proposal.hypothesis, expectedImprovement: proposal.expectedImprovement } });
@@ -372,7 +388,7 @@ Failed checks after, by case: ${JSON.stringify(next.cases.filter(isFailed).map((
 Decision rule: ${DECISION_RULE}
 Decision: ${verdict.decision} (${verdict.reasons.join("; ")})
 
-Write "learning": one paragraph on what this result shows about the agent, using only the numbers above. Write "nextExperiment": one sentence naming the next single strategy change worth testing: one field (${FIELDS.join(", ")}) set to a value that differs from the strategy in force and was not already rejected.`,
+Write "learning": one paragraph on what this result shows about the agent, using only the numbers above. Write "nextExperiment": one sentence naming the next single strategy change worth testing: one field (${fields.join(", ")}) set to a value that differs from the strategy in force and was not already rejected.`,
           });
           updateCurrentSpan({ output: output });
           return output;

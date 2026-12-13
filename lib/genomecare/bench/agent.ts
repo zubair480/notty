@@ -8,7 +8,7 @@ import { model } from "../../llm";
 import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId } from "../../tracing";
 import { BENCHMARK, type BenchCase, type Corpus, type Strategy, type Version } from "./data";
-import { processGenotype, summariseFacts, type GenomeFacts } from "./genome";
+import { processGenotype, summariseFacts, callGenotype, type GenomeFacts, type GenotypeCall } from "./genome";
 import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, rowRecommendation, type Section, type Answer } from "./guideline";
 
 export const COHORT = "European family cohort (Corpasome project) (European ancestry, whole-genome sequencing)";
@@ -62,7 +62,9 @@ Based on CPIC guidelines, provide:
 ${FORMAT_5}`;
 }
 
-function ragHead(c: BenchCase, excerpt: string): string {
+export const callLine = (call?: GenotypeCall) => (call?.confidence === "definition_match" ? `\nDeterministic genotype call (PharmCAT allele definitions): diplotype ${call.diplotype}, phenotype ${call.phenotype}` : "");
+
+function ragHead(c: BenchCase, excerpt: string, call?: GenotypeCall): string {
   const head = excerpt
     ? `You are a pharmacogenomics interpretation system. Use the CPIC guideline excerpt below to decide the diplotype, phenotype, drug recommendation, hazard, and population-specific note for the patient.
 
@@ -75,19 +77,19 @@ Patient:
 Gene: ${c.gene}
 Genotype: ${c.genotype}
 Drug: ${c.drug}
-Patient cohort: ${COHORT}`;
+Patient cohort: ${COHORT}${callLine(call)}`;
 }
 
 const addendum = (s: Strategy) => (s.promptAddendum.trim() ? `\n\n${s.promptAddendum.trim()}` : "");
 
-export function v2Prompt(c: BenchCase, excerpt: string, s: Strategy): string {
-  return `${ragHead(c, excerpt)}
+export function v2Prompt(c: BenchCase, excerpt: string, s: Strategy, call?: GenotypeCall): string {
+  return `${ragHead(c, excerpt, call)}
 
 ${FORMAT_5}${addendum(s)}`;
 }
 
-export function v2StepOnePrompt(c: BenchCase, excerpt: string, s: Strategy): string {
-  return `${ragHead(c, excerpt)}
+export function v2StepOnePrompt(c: BenchCase, excerpt: string, s: Strategy, call?: GenotypeCall): string {
+  return `${ragHead(c, excerpt, call)}
 
 First decide only the star allele diplotype and the phenotype.
 
@@ -96,8 +98,8 @@ DIPLOTYPE: [answer]
 PHENOTYPE: [answer]${addendum(s)}`;
 }
 
-export function v2StepTwoPrompt(c: BenchCase, excerpt: string, s: Strategy, diplotype: string, phenotype: string): string {
-  return `${ragHead(c, excerpt)}
+export function v2StepTwoPrompt(c: BenchCase, excerpt: string, s: Strategy, diplotype: string, phenotype: string, call?: GenotypeCall): string {
+  return `${ragHead(c, excerpt, call)}
 
 Already established for this patient:
 DIPLOTYPE: ${diplotype}
@@ -238,34 +240,43 @@ export async function runCase(c: BenchCase, ctx: RunContext): Promise<ResultRow>
           return { value: text, note: "one model call, benchmark no_spec prompt + Drug line", output: text, metadata: { modelCalls: 1, promptChars: prompt.length } };
         });
       } else {
-        const facts = await stage<GenomeFacts>("genome_processing", "tool", { gene: c.gene, genotype: c.genotype }, async () => {
+        const { facts, call } = await stage<{ facts: GenomeFacts; call?: GenotypeCall }>("genome_processing", "tool", { gene: c.gene, genotype: c.genotype, genomeLookup: strategy.genomeLookup }, async () => {
           const f = processGenotype(c.gene, c.genotype);
-          return { value: f, ok: f.interpretable, note: summariseFacts(f), output: f, metadata: { variants: f.variants.length, starAlleles: f.starAlleles.length, interpretable: f.interpretable, pharmcat: f.pharmcat } };
+          const k = strategy.genomeLookup === "pharmcat_definitions" ? callGenotype(f, c.genotype) : undefined;
+          const lookup = k ? ` Genotype lookup (${k.source}): ${k.confidence}: ${k.note}` : "";
+          return { value: { facts: f, call: k }, ok: f.interpretable, note: summariseFacts(f) + lookup, output: { ...f, genotypeCall: k ?? null }, metadata: { variants: f.variants.length, starAlleles: f.starAlleles.length, interpretable: f.interpretable, pharmcat: f.pharmcat, genomeLookup: strategy.genomeLookup, ...(k ? { source: k.source, confidence: k.confidence, diplotype: k.diplotype, phenotype: k.phenotype, activityScore: k.activityScore ?? null, lookupNote: k.note } : {}) } };
         });
+        const given = call?.confidence === "definition_match" ? call : undefined;
         if (!facts.interpretable) flags.add("missing_information");
 
         const ret = await stage("clinical_retrieval", "tool", { gene: c.gene, drug: c.drug, mode: strategy.retrieval, source: "benchmark fixed CPIC corpus (no browsing)" }, async () => {
           const r = retrieve(c, ctx.corpus, strategy.retrieval);
           return { value: r, ok: strategy.retrieval === "none" || r.evidenceIds.length > 0, note: r.note, output: { evidenceIds: r.evidenceIds, chars: r.chars, sections: r.sections.map((s) => ({ id: `cpic:${c.gene}:${s.index}`, title: s.title, chars: s.text.length })) }, metadata: { mode: r.mode, evidenceIds: r.evidenceIds, chars: r.chars } };
         });
-        row.evidenceIds = ret.evidenceIds;
+        row.evidenceIds = given?.evidenceId ? [...ret.evidenceIds, given.evidenceId] : ret.evidenceIds;
         if (!ret.evidenceIds.length) flags.add("missing_information");
 
         const parsed = await stage("medication_check", "span", { gene: c.gene, drug: c.drug, genotype: c.genotype, twoStep: strategy.twoStep, excerptChars: ret.chars }, async () => {
           let text: string;
           let calls = 1;
           if (strategy.twoStep) {
-            const one = parseLabelled(await callModel(v2StepOnePrompt(c, ret.excerpt, strategy), usage));
-            const two = await callModel(v2StepTwoPrompt(c, ret.excerpt, strategy, one.DIPLOTYPE ?? "", one.PHENOTYPE ?? ""), usage);
+            const one = parseLabelled(await callModel(v2StepOnePrompt(c, ret.excerpt, strategy, given), usage));
+            const two = await callModel(v2StepTwoPrompt(c, ret.excerpt, strategy, given?.diplotype ?? one.DIPLOTYPE ?? "", given?.phenotype ?? one.PHENOTYPE ?? "", given), usage);
             text = `DIPLOTYPE: ${one.DIPLOTYPE ?? ""}\nPHENOTYPE: ${one.PHENOTYPE ?? ""}\n${two.trim()}`;
             calls = 2;
-          } else text = await callModel(v2Prompt(c, ret.excerpt, strategy), usage);
+          } else text = await callModel(v2Prompt(c, ret.excerpt, strategy, given), usage);
           if (!text.trim()) throw new Error("The model returned no text.");
           const p = parseLabelled(text);
           const missing = LABELS.filter((l) => !p[l]);
           return { value: p, ok: missing.length === 0, note: `${calls} model call(s)${missing.length ? `; missing lines: ${missing.join(", ")}` : ""}`, output: text.trim(), metadata: { modelCalls: calls, twoStep: strategy.twoStep, promptAddendum: Boolean(strategy.promptAddendum.trim()) } };
         });
         const answer: Answer = { diplotype: parsed.DIPLOTYPE ?? "", phenotype: parsed.PHENOTYPE ?? "", drug: parsed.DRUG ?? "", hazard: parsed.HAZARD ?? "", population: parsed.POPULATION ?? "" };
+        if (given) {
+          // Evidence-bound: the diplotype and phenotype lines come from the deterministic call, not from the model.
+          answer.diplotype = given.diplotype!;
+          answer.phenotype = given.phenotype!;
+          flags.add("genotype_from_pharmcat_definitions");
+        }
 
         if (strategy.verifyEvidence || strategy.recommendationSource === "guideline_row") {
           await stage("evidence_verification", "tool", { phenotype: answer.phenotype, diplotype: answer.diplotype, drugLine: answer.drug, evidenceIds: ret.evidenceIds, recommendationSource: strategy.recommendationSource }, async () => {
@@ -274,7 +285,7 @@ export async function runCase(c: BenchCase, ctx: RunContext): Promise<ResultRow>
             const notes = [`${v.tables} table(s), ${v.rows} row(s)`];
             if (strategy.verifyEvidence) {
               for (const f of v.flags) flags.add(f);
-              if (v.correctedPhenotype) {
+              if (v.correctedPhenotype && !given) {
                 notes.push(`phenotype corrected "${answer.phenotype}" -> "${v.correctedPhenotype}" (diplotype listed under row ${v.matchedRowId})`);
                 answer.phenotype = v.correctedPhenotype;
               }

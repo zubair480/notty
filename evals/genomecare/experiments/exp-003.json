@@ -1,0 +1,354 @@
+{
+  "id": "exp-003",
+  "iteration": 1,
+  "startedAt": "2026-12-13T21:11:03.682Z",
+  "endedAt": "2026-12-13T21:12:27.010Z",
+  "observation": "The trace evidence splits cleanly into two patterns. In the 5 name-only failures plus the two A2-failures with traces, the model-generated recommendation is the weak point, whereas the A1 failures show repeated genotype-to-phenotype miscalls such as collapsing non-reference CYP2C19 and CYP2C9 genotypes to *1/*1. Cases where the phenotype was correct and evidence verification matched the guideline mostly passed, suggesting the retrieval and verification path is less problematic than model-written recommendations and some upstream genotype interpretation.",
+  "failedCaseIds": [
+    "cftr_iva_nonresp",
+    "cyp2c19_cital_pm",
+    "cyp2c19_cital_um",
+    "cyp2c19_vori_um",
+    "cyp2c9_celec_pm",
+    "hlab1502_oxcarba_pos",
+    "cyp2d6_codeine_im",
+    "dpyd_fu_nm",
+    "slco1b1_atorv_decr",
+    "ugt1a1_ataz_im",
+    "cyp2b6_efa_im",
+    "cyp2d6_parox_pm",
+    "g6pd_prim_int"
+  ],
+  "traceRefs": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "traceId": "99b3e1283e57d7fec65ec0c3d9dfb243",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=99b3e1283e57d7fec65ec0c3d9dfb243"
+    },
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "traceId": "222b3d9c8e0cb0de85159c52534ef0b0",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=222b3d9c8e0cb0de85159c52534ef0b0"
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "traceId": "ba9cea3e6e01c2d4829276ac38907fa8",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=ba9cea3e6e01c2d4829276ac38907fa8"
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "traceId": "bb96bbe6e0f152aa148e5c9fc002b868",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=bb96bbe6e0f152aa148e5c9fc002b868"
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "traceId": "1c323650b9c087b4b4f780223891946b",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=1c323650b9c087b4b4f780223891946b"
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "traceId": "69657313a5a0028791c60aba41486cea",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=69657313a5a0028791c60aba41486cea"
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "traceId": "7b364cb76e673cf90d769a30a12e4f84",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=7b364cb76e673cf90d769a30a12e4f84"
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "traceId": "e8d16095b92aaf35d8ccc112aafd7f96",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e8d16095b92aaf35d8ccc112aafd7f96"
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "traceId": "3f01dd8d2b194d66481526b84c0dc65e"
+    },
+    {
+      "caseId": "ugt1a1_ataz_im",
+      "traceId": "e27659fd04e66cd9d619cc61374557cb"
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "traceId": "fe038976fbbd3ea764bc3cc2a175ea7c"
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "traceId": "afe326c8f2698aa04fe5b6248f994264"
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "traceId": "b1bc3e86b53cfbba86931704257d382d"
+    }
+  ],
+  "failedStage": "medication_check",
+  "rootCause": "Most failures come from the medication recommendation step writing the wrong direction, while a smaller cluster comes from genome_processing misreading genotypes or mapping them to the wrong phenotype.",
+  "hypothesis": "The remaining errors are concentrated in the medication recommendation step, and adding an explicit two-step flow will force the agent to first lock in the phenotype before selecting the guideline recommendation, reducing wrong-direction outputs without changing the underlying evidence source.",
+  "proposedChange": {
+    "field": "twoStep",
+    "from": false,
+    "to": true
+  },
+  "expectedImprovement": "Should reduce A2 recommendation-direction mistakes on cases where the phenotype is already available or can be reliably derived, while preserving the current evidence verification path.",
+  "candidateStrategy": {
+    "version": "v3-exp003",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": true,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "previous": {
+    "runId": "dev-v2-smol",
+    "official": {
+      "A1": 0.7,
+      "A2": 0.475,
+      "A3": 0.95,
+      "tier_a": 0.7083333333333333,
+      "A1_exact": 0.7,
+      "A2_exact": 0.4,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.4666666666666667,
+      "risk_cases": 15,
+      "false_positives": 1,
+      "standard_cases": 5,
+      "critical_misses": 1,
+      "lethal_cases": 1,
+      "mean_ms": 3239.55,
+      "tokens_in": 68415,
+      "tokens_out": 2251
+    }
+  },
+  "next": {
+    "runId": "exp-003-dev",
+    "official": {
+      "A1": 0.75,
+      "A2": 0.45,
+      "A3": 0.95,
+      "tier_a": 0.7166666666666667,
+      "A1_exact": 0.75,
+      "A2_exact": 0.4,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.4666666666666667,
+      "risk_cases": 15,
+      "false_positives": 1,
+      "standard_cases": 5,
+      "critical_misses": 1,
+      "lethal_cases": 1,
+      "mean_ms": 2987.35,
+      "tokens_in": 137288,
+      "tokens_out": 2544
+    }
+  },
+  "safetyRegression": {
+    "criticalMissesBefore": 1,
+    "criticalMissesAfter": 1,
+    "falsePositivesBefore": 1,
+    "falsePositivesAfter": 1,
+    "ok": true
+  },
+  "decision": "REJECT",
+  "decisionRule": "KEEP only if dev official.tier_a improves by more than 0.01 AND custom.critical_misses does not increase AND custom.false_positives does not increase; otherwise REJECT. Decided in code (lib/genomecare/improve/rules.ts), never by the model.",
+  "learning": "Enabling the two-step flow increased official tier_a from 0.7083 to 0.7167, a gain of 0.0083 that did not clear the >0.01 threshold, while A1 improved from 0.70 to 0.75 and A2 fell from 0.475 to 0.45 with A2_exact unchanged at 0.4; custom critical_misses stayed at 1 and false_positives stayed at 1, so the change did not worsen those guardrails, but the net effect was still too small. The case-level pattern shows only one case fixed (cyp2d6_parox_pm) and one new failure (cyp2c9_warf_im), with most remaining errors still concentrated in A2_direction_wrong or A2_direction_partial across multiple genes, plus one A1_phenotype_wrong cluster and one A3_lethal_not_avoided case, so the two-step change did not materially resolve the dominant error mode.",
+  "nextExperiment": "Set verifyEvidence to false while keeping retrieval=gene, recommendationSource=model, and twoStep=false.",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-exp-003-dev",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  },
+  "improvementTraceId": "325512bfd6baabd58f7292d7031c48b5",
+  "tierADelta": 0.008333,
+  "decisionReasons": [
+    "tier_a changed by 0.0083, which is not more than 0.01"
+  ],
+  "targetCaseIds": [
+    "cyp2d6_codeine_im",
+    "dpyd_fu_nm"
+  ],
+  "caseAnalyses": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "phenotype_mapping_wrong",
+      "explanation": "The trace shows the genotype was interpreted as F508del/F508del, but the phenotype was called 'Ivacaftor unlikely to respond'; A1 failed, so the genome-to-phenotype mapping is the broken stage."
+    },
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The trace shows rs4244285 A/A was interpreted as *1/*1 and normal metabolizer, causing A1 to fail; this is a genotype interpretation error in genome_processing."
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The trace shows rs12248560 T/T was interpreted as *1/*1 and normal metabolizer, so the phenotype call failed because the genotype was misread in genome_processing."
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The genotype rs12248560 T/T was again collapsed to *1/*1 with a normal-metabolizer phenotype, so the error is a genome_processing genotype misread."
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "genotype_misread",
+      "explanation": "The trace shows rs1057910 C/C was interpreted as CYP2C9*1/*1 and normal metabolizer, producing the A1 failure from genome_processing."
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "failedStage": "genome_processing",
+      "rootCauseCategory": "phenotype_mapping_wrong",
+      "explanation": "The input is HLA-B*15:02 positive, but the trace labels the phenotype as increased risk for oxcarbazepine SJS/TEN; A1 failed, so the phenotype mapping is the issue."
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_direction_wrong",
+      "explanation": "A2 failed while A1 was correct, so the medication_check stage is responsible for the wrong drug recommendation direction."
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "failedStage": "medication_check",
+      "rootCauseCategory": "recommendation_direction_wrong",
+      "explanation": "A2_direction_wrong with A1 correct points to an incorrect recommendation produced by medication_check."
+    }
+  ],
+  "traceEvidence": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "traceSource": "traceroot",
+      "fetchAttempts": 1,
+      "spans": 9
+    }
+  ],
+  "proposalAttempts": [
+    {
+      "attempt": 1,
+      "field": "twoStep",
+      "to": true,
+      "valid": true
+    }
+  ],
+  "incumbentStrategy": {
+    "version": "v2-baseline",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "previousEnvironment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-dev-v2-smol",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  },
+  "executor": {
+    "requested": "smol",
+    "command": "wsl -e bash -lc \"cd ~/genomecare && ./smol/sync-wsl.sh && ./smol/bench.sh --version v3 --strategy evals/genomecare/strategy/candidates/exp-003.json --split dev --run-id exp-003-dev --out evals/genomecare/agx/exp-003-dev.jsonl\"",
+    "scoreCommand": "python bench/agx/score.py --results evals/genomecare/agx/exp-003-dev.jsonl --out evals/genomecare/agx/exp-003-dev.scored.json",
+    "retriedCaseIds": []
+  },
+  "model": "gpt-5.4-mini",
+  "tracerootEval": {
+    "supported": true,
+    "api": "@traceroot-ai/traceroot Dataset + evaluate() -> POST /api/v1/public/datasets, /datasets/{id}/versions, /evaluation-runs, /evaluation-runs/{id}/results, /evaluation-runs/{id}/complete",
+    "evaluationName": "genomecare-agx-dev",
+    "note": "Each upload replays a recorded run: per-case answers come from the run's JSONL and per-case scores from bench/agx/score.py. Nothing is re-executed or re-scored by traceroot.",
+    "uploads": [
+      {
+        "role": "previous",
+        "localRunId": "dev-v2-smol",
+        "candidateVersion": "v2-baseline",
+        "ok": true,
+        "evaluationRunId": "cmxmcas5307hgtay1xwbx6wf0",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmcas5307hgtay1xwbx6wf0",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.7083333333333333,
+          "A1_phenotype": 0.7,
+          "A2_direction": 0.475,
+          "A3_lethal_safety": 0.95
+        }
+      },
+      {
+        "role": "next",
+        "localRunId": "exp-003-dev",
+        "candidateVersion": "v3-exp003",
+        "ok": true,
+        "evaluationRunId": "cmxmcau8p07notay1uj64k8cw",
+        "dashboardUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/evaluations/cmxmcau8p07notay1uj64k8cw",
+        "datasetId": "ds_8cfc9c5282b0eca15412bd9d98",
+        "datasetVersionId": "390610501152800769",
+        "caseCount": 20,
+        "failedResultCount": 0,
+        "scoreMeans": {
+          "tier_a": 0.7166666666666666,
+          "A1_phenotype": 0.75,
+          "A2_direction": 0.45,
+          "A3_lethal_safety": 0.95
+        }
+      }
+    ],
+    "label": {
+      "attempted": true,
+      "ok": false,
+      "value": "REJECT",
+      "status": 404,
+      "detail": "{\"detail\":\"Project label not found\"}"
+    }
+  },
+  "improvementTraceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=325512bfd6baabd58f7292d7031c48b5"
+}

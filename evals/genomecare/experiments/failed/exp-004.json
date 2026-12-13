@@ -1,0 +1,147 @@
+{
+  "id": "exp-004",
+  "iteration": 1,
+  "status": "FAILED",
+  "stage": "experiment_execution",
+  "error": "smol benchmark run exp-004-dev failed (exit 24).\nfile has vanished: \"/mnt/c/Users/zubai/Personal Agent hackathon/ATTRIBUTION.md.tmp.17480.b7b41c5ae4c9\"\nrsync warning: some files vanished before they could be transferred (code 24) at main.c(1356) [sender=3.2.7]",
+  "startedAt": "2026-12-13T21:12:48.712Z",
+  "endedAt": "2026-12-13T21:13:06.722Z",
+  "requestedExecutor": "smol",
+  "improvementTraceId": "5896a712e08c3169578e17dfdb8db2d9",
+  "incumbentStrategy": {
+    "version": "v2-baseline",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": "",
+    "genomeLookup": "off"
+  },
+  "previous": {
+    "runId": "dev-v2-smol",
+    "official": {
+      "A1": 0.7,
+      "A2": 0.475,
+      "A3": 0.95,
+      "tier_a": 0.7083333333333333,
+      "A1_exact": 0.7,
+      "A2_exact": 0.4,
+      "format_fail": 0
+    },
+    "custom": {
+      "risk_recall": 0.4666666666666667,
+      "risk_cases": 15,
+      "false_positives": 1,
+      "standard_cases": 5,
+      "critical_misses": 1,
+      "lethal_cases": 1,
+      "mean_ms": 3239.55,
+      "tokens_in": 68415,
+      "tokens_out": 2251
+    }
+  },
+  "failedCaseIds": [
+    "cftr_iva_nonresp",
+    "cyp2c19_cital_pm",
+    "cyp2c19_cital_um",
+    "cyp2c19_vori_um",
+    "cyp2c9_celec_pm",
+    "hlab1502_oxcarba_pos",
+    "cyp2d6_codeine_im",
+    "dpyd_fu_nm",
+    "slco1b1_atorv_decr",
+    "ugt1a1_ataz_im",
+    "cyp2b6_efa_im",
+    "cyp2d6_parox_pm",
+    "g6pd_prim_int"
+  ],
+  "traceRefs": [
+    {
+      "caseId": "cftr_iva_nonresp",
+      "traceId": "99b3e1283e57d7fec65ec0c3d9dfb243",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=99b3e1283e57d7fec65ec0c3d9dfb243"
+    },
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "traceId": "222b3d9c8e0cb0de85159c52534ef0b0",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=222b3d9c8e0cb0de85159c52534ef0b0"
+    },
+    {
+      "caseId": "cyp2c19_cital_um",
+      "traceId": "ba9cea3e6e01c2d4829276ac38907fa8",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=ba9cea3e6e01c2d4829276ac38907fa8"
+    },
+    {
+      "caseId": "cyp2c19_vori_um",
+      "traceId": "bb96bbe6e0f152aa148e5c9fc002b868",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=bb96bbe6e0f152aa148e5c9fc002b868"
+    },
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "traceId": "1c323650b9c087b4b4f780223891946b",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=1c323650b9c087b4b4f780223891946b"
+    },
+    {
+      "caseId": "hlab1502_oxcarba_pos",
+      "traceId": "69657313a5a0028791c60aba41486cea",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=69657313a5a0028791c60aba41486cea"
+    },
+    {
+      "caseId": "cyp2d6_codeine_im",
+      "traceId": "7b364cb76e673cf90d769a30a12e4f84",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=7b364cb76e673cf90d769a30a12e4f84"
+    },
+    {
+      "caseId": "dpyd_fu_nm",
+      "traceId": "e8d16095b92aaf35d8ccc112aafd7f96",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=e8d16095b92aaf35d8ccc112aafd7f96"
+    },
+    {
+      "caseId": "slco1b1_atorv_decr",
+      "traceId": "3f01dd8d2b194d66481526b84c0dc65e"
+    },
+    {
+      "caseId": "ugt1a1_ataz_im",
+      "traceId": "e27659fd04e66cd9d619cc61374557cb"
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "traceId": "fe038976fbbd3ea764bc3cc2a175ea7c"
+    },
+    {
+      "caseId": "cyp2d6_parox_pm",
+      "traceId": "afe326c8f2698aa04fe5b6248f994264"
+    },
+    {
+      "caseId": "g6pd_prim_int",
+      "traceId": "b1bc3e86b53cfbba86931704257d382d"
+    }
+  ],
+  "observation": "Across the traced failures, many cases have correct retrieval and even correct evidence verification, yet the final medication text still gets the recommendation direction wrong. The other prominent pattern is genome-processing miscalls on straightforward genotype-to-phenotype cases, where the agent assigns a normal or generic phenotype that does not match the benchmark’s expected call. This suggests the pipeline’s main weakness is not evidence access but either phenotype inference at the front end or direction selection at the recommendation stage.",
+  "failedStage": "medication_check",
+  "rootCause": "The dominant issue is wrong drug-direction generation in medication_check, with a second cluster of upstream phenotype-mapping errors in genome_processing.",
+  "proposalAttempts": [
+    {
+      "attempt": 1,
+      "field": "verifyEvidence",
+      "to": false,
+      "valid": true
+    }
+  ],
+  "hypothesis": "The development failures show two distinct problems, but the dominant one is wrong recommendation direction even when phenotype and evidence are correct; the previous deterministic lookup and two-step changes did not fix that, so the remaining leverage is to make the final recommendation step explicitly constrained by retrieved guideline text instead of model-generated free-form direction. Tightening the evidence check should reduce A2_direction_wrong outputs without changing the upstream genotype-to-phenotype path.",
+  "proposedChange": {
+    "field": "verifyEvidence",
+    "from": true,
+    "to": false
+  },
+  "expectedImprovement": "I expect fewer wrong-direction medication outputs in the cases where phenotype/evidence are already correct, with the main benefit on the medication_check failures. This is a narrow strategy change that avoids repeating the rejected recommendationSource and twoStep experiments.",
+  "candidateStrategy": {
+    "version": "v3-exp004",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": false,
+    "promptAddendum": "",
+    "genomeLookup": "off"
+  }
+}

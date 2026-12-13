@@ -1,0 +1,9 @@
+{
+  "version": "v3-exp004",
+  "retrieval": "gene",
+  "recommendationSource": "model",
+  "twoStep": false,
+  "verifyEvidence": false,
+  "promptAddendum": "",
+  "genomeLookup": "off"
+}

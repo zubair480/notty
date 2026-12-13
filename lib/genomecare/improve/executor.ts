@@ -81,7 +81,17 @@ async function invoke(executor: Executor, runId: string, flags: string[]): Promi
   if (executor === "smol") {
     const inner = `cd ${WSL_REPO} && ./smol/sync-wsl.sh && ./smol/bench.sh ${all.join(" ")}`;
     command = `wsl -e bash -lc "${inner}"`;
-    proc = await run("wsl", ["-e", "bash", "-lc", inner], { label: "smol" });
+    // At most GC_MAX_VMS bench microVMs run at once; other agents share them. Wait for a slot, do not fail.
+    for (let waited = 0; ; waited++) {
+      proc = await run("wsl", ["-e", "bash", "-lc", inner], { label: "smol" });
+      // Two failures happen before any benchmark starts and are safe to retry on the same executor:
+      // no free slot, and rsync exit 24 (another process replaced a file in the repo during the sync).
+      const noSlot = /bench microVMs already running/.test(proc.tail);
+      const syncRace = proc.code === 24 && /some files vanished/.test(proc.tail);
+      if (proc.code === 0 || !(noSlot || syncRace) || waited >= 45) break;
+      console.log(noSlot ? `    no free microVM slot yet: waiting 60s (${waited + 1}/45)` : "    the repo changed during the WSL sync (rsync exit 24): syncing again");
+      await new Promise((r) => setTimeout(r, noSlot ? 60_000 : 3_000));
+    }
   } else {
     const tsx = path.join("node_modules", "tsx", "dist", "cli.mjs");
     command = `npx tsx --env-file-if-exists=.env scripts/gc-bench.ts ${all.join(" ")}`;

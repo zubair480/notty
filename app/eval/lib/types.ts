@@ -37,6 +37,9 @@ export type RunSummary = {
   rowMs: Num; rowTokensIn: Num; rowTokensOut: Num; // summed from the .jsonl rows
   cases: ScoredCase[];
   experiment: { id: string; role: "previous" | "candidate"; decision: string | null } | null;
+  label: string;          // display name: version name, or the experiment / candidate strategy it belongs to
+  partial: boolean;       // covers fewer cases than its split (a --limit or --ids run)
+  evalUrl: string | null; // traceroot evaluation page, from traceroot-eval-uploads.json
 };
 
 export type Experiment = {
@@ -80,10 +83,11 @@ export type EvalData = {
   runs: RunSummary[];
   headline: Record<string, Record<string, { runId: string; via: string | null } | null>>; // split -> version -> run
   experiments: Experiment[];
+  failedExperiments: { id: string; status: string | null; stage: string | null; error: string | null; startedAt: string | null }[];
   strategy: { current: Fact[] | null; currentVersion: string | null; historyVersions: string[]; historyCount: Num };
   dispute: { evals: DisputeEval[]; live: LiveDispute | null };
   rxsafe: { prepared: boolean; runs: { file: string; facts: Fact[] }[] };
-  repeats: { version: string | null; strategyVersion: string | null; split: string | null; runIds: string[] }[];
+  repeats: { version: string | null; strategyVersion: string | null; split: string | null; runIds: string[]; tierA: Num[] }[];
 };
 
 export type CaseRunRow = {

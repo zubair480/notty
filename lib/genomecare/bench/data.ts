@@ -23,11 +23,13 @@ export type Strategy = {
   twoStep: boolean;
   /** Check the answer against the retrieved guideline text. */
   verifyEvidence: boolean;
+  /** Deterministic rsID -> diplotype -> phenotype from PharmCAT's allele definitions (genome_processing). */
+  genomeLookup: "off" | "pharmcat_definitions";
   /** <= 400 chars of extra instruction. */
   promptAddendum: string;
 };
 
-export const V2_BASELINE: Strategy = { version: "v2-baseline", retrieval: "gene", recommendationSource: "model", twoStep: false, verifyEvidence: true, promptAddendum: "" };
+export const V2_BASELINE: Strategy = { version: "v2-baseline", retrieval: "gene", recommendationSource: "model", twoStep: false, verifyEvidence: true, genomeLookup: "off", promptAddendum: "" };
 /** v1 has no strategy; this label only fills the strategyVersion field. */
 export const V1_STRATEGY_VERSION = "v1-standard";
 
@@ -46,6 +48,7 @@ export function normaliseStrategy(raw: unknown): Strategy {
     recommendationSource: s.recommendationSource === "guideline_row" ? "guideline_row" : "model",
     twoStep: s.twoStep === true,
     verifyEvidence: s.verifyEvidence !== false,
+    genomeLookup: s.genomeLookup === "pharmcat_definitions" ? "pharmcat_definitions" : "off",
     promptAddendum: typeof s.promptAddendum === "string" ? s.promptAddendum.slice(0, 400) : "",
   };
 }

@@ -1,0 +1,25 @@
+{
+  "runId": "exp-003-dev",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp003",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": true,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v3-exp003",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T21:11:59.299Z",
+  "endedAt": "2026-12-13T21:12:16.639Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-exp-003-dev",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

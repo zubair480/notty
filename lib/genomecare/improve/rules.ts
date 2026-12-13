@@ -5,7 +5,8 @@ import { z } from "zod";
 // ---- strategy (bench/agx/CONTRACT.md) ----------------------------------------------------------
 export const RETRIEVAL = ["none", "gene", "gene_drug"] as const;
 export const RECOMMENDATION_SOURCE = ["model", "guideline_row"] as const;
-export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum"] as const;
+export const GENOME_LOOKUP = ["off", "pharmcat_definitions"] as const;
+export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup"] as const;
 export type Field = (typeof FIELDS)[number];
 export const ADDENDUM_MAX = 400;
 
@@ -16,6 +17,8 @@ export const strategySchema = z.object({
   twoStep: z.boolean(),
   verifyEvidence: z.boolean(),
   promptAddendum: z.string().max(ADDENDUM_MAX),
+  /** Present only once the runner supports it (see bench/agx/CONTRACT.md). Absent means "off". */
+  genomeLookup: z.enum(GENOME_LOOKUP).optional(),
 });
 export type Strategy = z.infer<typeof strategySchema>;
 
@@ -82,6 +85,7 @@ export function parseValue(field: Field, to: unknown): { ok: true; value: string
   if (field === "retrieval") return (RETRIEVAL as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `retrieval must be one of ${RETRIEVAL.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "recommendationSource")
     return (RECOMMENDATION_SOURCE as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `recommendationSource must be one of ${RECOMMENDATION_SOURCE.join(" | ")}, got ${JSON.stringify(to)}` };
+  if (field === "genomeLookup") return (GENOME_LOOKUP as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `genomeLookup must be one of ${GENOME_LOOKUP.join(" | ")}, got ${JSON.stringify(to)}` };
   return { ok: true, value: to.trim() };
 }
 
@@ -113,15 +117,16 @@ export function addendumViolations(text: string, lexicon: Lexicon): string[] {
   return errors;
 }
 
-export function validateProposal(input: { proposal: Proposal; incumbent: Strategy; failedCaseIds: string[]; rejected: PriorChange[]; lexicon: Lexicon }): Validation {
+export function validateProposal(input: { proposal: Proposal; incumbent: Strategy; failedCaseIds: string[]; rejected: PriorChange[]; lexicon: Lexicon; allowedFields?: readonly Field[] }): Validation {
   const { proposal, incumbent, failedCaseIds, rejected, lexicon } = input;
   const errors: string[] = [];
-  if (!(FIELDS as readonly string[]).includes(proposal.field)) return { ok: false, errors: [`field must be one of ${FIELDS.join(" | ")}, got ${JSON.stringify(proposal.field)}`] };
+  const allowed: readonly string[] = input.allowedFields ?? FIELDS;
+  if (!allowed.includes(proposal.field)) return { ok: false, errors: [`field must be one of ${allowed.join(" | ")}, got ${JSON.stringify(proposal.field)}`] };
   const field = proposal.field as Field;
   const parsed = parseValue(field, proposal.to);
   if (!parsed.ok) return { ok: false, errors: [parsed.error] };
   const to = parsed.value;
-  const from = incumbent[field];
+  const from = incumbent[field] ?? "off"; // only genomeLookup can be absent, and absent means "off"
 
   if (norm(to) === norm(from)) errors.push(`${field} is already ${JSON.stringify(from)} in the incumbent strategy: the change must differ from it`);
   if (field === "promptAddendum") errors.push(...addendumViolations(to as string, lexicon));

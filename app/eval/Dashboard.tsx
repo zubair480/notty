@@ -29,6 +29,7 @@ function deltaPts(from: Num, to: Num): { text: string; dir: "up" | "down" | "fla
   return { text: `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts`, dir: d > 0 ? "up" : "down" };
 }
 
+const expNo = (e: { id: string }) => e.id.replace(/^exp-0*/, "") || e.id;
 const VERSION_NAME: Record<string, string> = { v1: "V1 baseline", v2: "V2 GenomeCare", v3: "V3 self-improving" };
 const VERSION_BLURB: Record<string, string> = {
   v1: "One model call, official prompt",
@@ -49,10 +50,7 @@ const CHECK_SHORT: Record<string, string> = {
   A2_direction_wrong: "A2 wrong", A2_direction_partial: "A2 partial", A3_lethal_not_avoided: "A3 lethal miss",
 };
 
-function runLabel(r: RunSummary): string {
-  if (r.experiment?.role === "candidate") return `${r.experiment.id} candidate`;
-  return (r.version && VERSION_NAME[r.version]) || r.version || r.runId;
-}
+const runLabel = (r: RunSummary): string => r.label;
 function envLabel(e: { kind: string | null; machine: string | null; image: string | null; smolvmVersion: string | null }): string {
   if (!e.kind && !e.machine && !e.image) return "Environment not recorded";
   const kind = e.kind === "smol-microvm" ? "smol microVM" : e.kind === "local" ? "Local" : e.kind ?? "";
@@ -171,7 +169,7 @@ function SplitCompare({ data, split }: { data: EvalData; split: "dev" | "heldout
                     <b className="ev-ver-num">{t !== null ? <CountUp text={pct(t)} /> : "–"}</b>
                     <span className="ev-ver-name">{VERSION_NAME[p.v].replace(/^V\d /, "")}</span>
                     <span className="ev-ver-foot">
-                      {!p.run ? (p.v === "v3" ? "no self-improved run yet" : "no run yet") : base && p.run !== base ? <Delta from={base.official?.tier_a ?? null} to={t} /> : "tier_a"}
+                      {!p.run ? (p.v === "v3" ? "no kept strategy yet" : "no run yet") : base && p.run !== base ? <Delta from={base.official?.tier_a ?? null} to={t} /> : "tier_a"}
                     </span>
                     {p.run && <span className="ev-ver-strat">{p.via ? `from ${p.via}` : p.run.strategyVersion ?? ""}</span>}
                   </div>
@@ -223,7 +221,7 @@ function AllRuns({ runs }: { runs: RunSummary[] }) {
           <tbody>
             {runs.map((r) => (
               <tr key={r.runId}>
-                <td className="ev-mono">{r.runId}</td>
+                <td className="ev-mono">{r.evalUrl ? <a href={r.evalUrl} target="_blank" rel="noreferrer" title="Open this evaluation in traceroot">{r.runId}</a> : r.runId}</td>
                 <td>{runLabel(r)}</td>
                 <td className="ev-mono">{r.strategyVersion ?? "–"}</td>
                 <td>{r.split ? SPLIT_NAME[r.split] ?? r.split : "–"}</td>
@@ -254,7 +252,7 @@ function JourneyChart({ experiments }: { experiments: Experiment[] }) {
     for (const e of usable) {
       const prev = e.previous!.official!.tier_a!;
       const next = e.next?.official?.tier_a ?? null;
-      out.push({ label: e.iteration !== null ? String(e.iteration) : e.id.replace(/^exp-0*/, ""), incumbent: e.decision === "KEEP" && next !== null ? next : prev, candidate: next, decision: e.decision, exp: e });
+      out.push({ label: expNo(e), incumbent: e.decision === "KEEP" && next !== null ? next : prev, candidate: next, decision: e.decision, exp: e });
     }
     return out;
   }, [experiments]);
@@ -336,7 +334,7 @@ function JourneyChart({ experiments }: { experiments: Experiment[] }) {
   );
 }
 
-function ExperimentCard({ e, onPickCase }: { e: Experiment; onPickCase: (caseId: string, runId: string | null) => void }) {
+function ExperimentCard({ e, onPickCase, evalUrl }: { e: Experiment; onPickCase: (caseId: string, runId: string | null) => void; evalUrl: string | null }) {
   const p = e.previous?.official?.tier_a ?? null, n = e.next?.official?.tier_a ?? null;
   const sr = e.safetyRegression;
   const stages: Stage[] = [
@@ -352,18 +350,18 @@ function ExperimentCard({ e, onPickCase }: { e: Experiment; onPickCase: (caseId:
       <article className="ev-card">
         <header className="ev-exp-head">
           <div>
-            <h3>Experiment {e.iteration ?? e.id}</h3>
+            <h3>Experiment {expNo(e)}</h3>
             <p className="ev-cap">{e.id}{e.startedAt ? ` · ${stamp(e.startedAt)}` : ""}</p>
           </div>
           {e.decision === "KEEP" ? <Stamp tone="go" small>Keep</Stamp> : e.decision === "REJECT" ? <Stamp tone="fail" small>Reject</Stamp> : <Pill tone="nt">No decision yet</Pill>}
         </header>
-        <div className="ev-pipe-wrap"><Pipeline stages={stages} label={`Stages of experiment ${e.iteration ?? e.id}`} /></div>
+        <div className="ev-pipe-wrap"><Pipeline stages={stages} label={`Stages of experiment ${expNo(e)}`} /></div>
 
         <div className="ev-exp-body">
           <div className="ev-result">
-            <div className="ev-tile"><div className="ev-tile-h">Dev tier_a before</div><b>{pct(p)}</b><span className="ev-cap">{e.previous?.runId ?? "no run"}</span></div>
-            <div className="ev-tile"><div className="ev-tile-h">Dev tier_a after</div><b>{pct(n)}</b><span className="ev-cap">{e.next?.runId ?? "no run"}</span></div>
-            <div className="ev-tile"><div className="ev-tile-h">Change</div><b className={n !== null && p !== null ? (n > p ? "ev-good" : n < p ? "ev-bad" : undefined) : undefined}>{deltaPts(p, n)?.text ?? "–"}</b><span className="ev-cap">official score</span></div>
+            <div className="ev-tile"><div className="ev-tile-h">Before</div><b>{pct(p)}</b><span className="ev-cap">{e.previous?.runId ?? "no run"}</span></div>
+            <div className="ev-tile"><div className="ev-tile-h">After</div><b>{pct(n)}</b><span className="ev-cap">{e.next?.runId ?? "no run"}</span></div>
+            <div className="ev-tile"><div className="ev-tile-h">Change</div><b className={n !== null && p !== null ? (n > p ? "ev-good" : n < p ? "ev-bad" : undefined) : undefined}>{deltaPts(p, n)?.text ?? "–"}</b><span className="ev-cap">dev tier_a · official</span></div>
           </div>
 
           <div className="ev-steps">
@@ -396,6 +394,7 @@ function ExperimentCard({ e, onPickCase }: { e: Experiment; onPickCase: (caseId:
         </div>
         <footer className="ev-exp-foot">
           <span>Improvement trace</span><TraceLink traceId={e.improvementTraceId} traceUrl={e.improvementTraceUrl} />
+          {evalUrl && <a className="ev-trace" href={evalUrl} target="_blank" rel="noreferrer">Scored run in traceroot <Icon name="ext" /></a>}
         </footer>
       </article>
     </li>
@@ -693,7 +692,7 @@ function Admin({ data }: { data: EvalData }) {
             {live.summary && <p className="ev-livesum">{live.summary}</p>}
             <dl className="ev-facts">
               <div><dt>Outcome</dt><dd>{live.outcome ?? "–"}</dd></div>
-              <div><dt>Confirmation reference</dt><dd className="ev-mono">{live.reference ?? "None issued (nothing was submitted)"}</dd></div>
+              <div><dt>Confirmation reference</dt><dd className="ev-mono">{live.reference ?? "None recorded"}</dd></div>
               <div><dt>Trace</dt><dd><TraceLink traceId={live.traceId} traceUrl={live.traceUrl} /></dd></div>
               <div><dt>Tool calls</dt><dd>{int(live.toolCalls)}</dd></div>
               <div><dt>Duration</dt><dd>{dur(live.ms)}</dd></div>
@@ -748,7 +747,7 @@ export default function Dashboard({ initial, fixture, fontClass }: { initial: Ev
       <header className="ev-top">
         <div className="ev-bar">
           <a className="ev-back" href="/">← Patient app</a>
-          <span className="ev-brand"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 1c0 5 8 5 8 9s-8 4-8 9M14 1c0 5-8 5-8 9s8 4 8 9M7.2 4.5h5.6M7.2 15.5h5.6M6.4 10h7.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>Genome<b>Care</b></span>
+          <span className="ev-brand"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 1c0 5 8 5 8 9s-8 4-8 9M14 1c0 5-8 5-8 9s8 4 8 9M7.2 4.5h5.6M7.2 15.5h5.6M6.4 10h7.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg><span>Genome<b>Care</b></span></span>
           <nav className="ev-tabs" aria-label="Sections">
             <a href="#ev-results">Results</a><a href="#ev-journey">Journey</a><a href="#ev-failed">Failed cases</a><a href="#ev-live">Live{running ? <i aria-hidden="true" /> : null}</a><a href="#ev-admin">Admin</a>
           </nav>
@@ -810,8 +809,20 @@ export default function Dashboard({ initial, fixture, fontClass }: { initial: Ev
           {data.experiments.length === 0 ? <div className="ev-card"><Empty title="No experiment recorded yet">The first card appears when the improvement engine writes evals/genomecare/experiments/exp-001.json.</Empty></div> : (
             <>
               <JourneyChart experiments={data.experiments} />
-              <ol className="ev-timeline">{data.experiments.map((e) => <ExperimentCard key={e.id} e={e} onPickCase={(caseId, runId) => setPick((p) => ({ caseId, runId, n: (p?.n ?? 0) + 1 }))} />)}</ol>
+              <ol className="ev-timeline">{data.experiments.map((e) => <ExperimentCard key={e.id} e={e} evalUrl={data.runs.find((r) => r.runId === e.next?.runId)?.evalUrl ?? null} onPickCase={(caseId, runId) => setPick((p) => ({ caseId, runId, n: (p?.n ?? 0) + 1 }))} />)}</ol>
             </>
+          )}
+          {data.failedExperiments.length > 0 && (
+            <details className="ev-card ev-details">
+              <summary>Attempts that did not complete <span className="ev-count">{data.failedExperiments.length}</span></summary>
+              <div className="ev-table-wrap">
+                <table className="ev-table">
+                  <thead><tr><th>Id</th><th>Status</th><th>Stage</th><th>Started</th><th>Error</th></tr></thead>
+                  <tbody>{data.failedExperiments.map((x) => <tr key={x.id}><td className="ev-mono">{x.id}</td><td>{x.status ?? "set aside"}</td><td className="ev-mono">{x.stage ?? "–"}</td><td>{stamp(x.startedAt)}</td><td className="ev-small">{x.error ?? "–"}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <p className="ev-foot ev-details-foot">Set aside by the improvement engine in experiments/failed. They are not charted and did not change the strategy.</p>
+            </details>
           )}
         </section>
 
@@ -845,7 +856,7 @@ export default function Dashboard({ initial, fixture, fontClass }: { initial: Ev
             <li><Tag kind="official">Official</Tag> tier_a, A1, A2 and A3 come from the benchmark&apos;s unmodified scorer.</li>
             <li><Tag kind="custom">Custom</Tag> Risk recall, false positives and critical misses are our own metrics, derived from the official per-case scores. They are not part of the benchmark.</li>
             <li><Tag kind="admin">Administrative</Tag> Trusted completion measures the billing-dispute workflow, not clinical accuracy.</li>
-            <li>{data.repeats.length ? `Repeated runs exist for ${data.repeats.length} configuration${data.repeats.length === 1 ? "" : "s"} (${data.repeats.map((r) => `${r.version ?? "?"} ${r.split ?? "?"}: ${r.runIds.length} runs`).join("; ")}). The comparison above shows the latest of each.` : "Each case was run once per agent version. There are no repeated runs, so run-to-run variance is not measured."}</li>
+            <li>{data.repeats.length ? `Repeated full-split runs exist for ${data.repeats.length} configuration${data.repeats.length === 1 ? "" : "s"} (${data.repeats.map((r) => `${(r.version ?? "?").toUpperCase()} ${r.split ?? "?"}: tier_a ${r.tierA.map(pct).join(", ")}`).join("; ")}). The comparison above shows the latest of each, so the spread between repeats is the run-to-run noise to keep in mind.` : "Each case was run once per agent version. There are no repeated runs, so run-to-run variance is not measured."}</li>
             <li>The improvement loop sees only the {b.dev ?? 20} dev cases. Held-out cases are run once for the final comparison.</li>
             <li>All inputs are public benchmark data or synthetic records. No real patient data is used, and nothing here is medical advice.</li>
           </ul>

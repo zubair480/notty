@@ -1,0 +1,24 @@
+[
+  {
+    "version": "v3-exp005",
+    "experimentId": "exp-005",
+    "keptAt": "2026-12-13T21:14:19.685Z",
+    "strategy": {
+      "version": "v3-exp005",
+      "retrieval": "gene",
+      "recommendationSource": "model",
+      "twoStep": false,
+      "verifyEvidence": true,
+      "promptAddendum": "",
+      "genomeLookup": "pharmcat_definitions"
+    },
+    "proposedChange": {
+      "field": "genomeLookup",
+      "from": "off",
+      "to": "pharmcat_definitions"
+    },
+    "runId": "exp-005-dev",
+    "devTierABefore": 0.7083333333333333,
+    "devTierAAfter": 0.8416666666666666
+  }
+]

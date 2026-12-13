@@ -196,3 +196,17 @@ describe("trace evidence", () => {
     expect(none.fallbackReason).toMatch(/no traceId/);
   });
 });
+
+describe("genomeLookup field", () => {
+  it("is a valid change when the runner supports it, from an absent (off) value", () => {
+    const v = check({ field: "genomeLookup", to: "pharmcat_definitions" });
+    expect(v.ok && v.change).toEqual({ field: "genomeLookup", from: "off", to: "pharmcat_definitions" });
+    expect(v.ok && v.candidate.genomeLookup).toBe("pharmcat_definitions");
+    expect(errorsOf(check({ field: "genomeLookup", to: "off" }))).toMatch(/already "off"/);
+    expect(errorsOf(check({ field: "genomeLookup", to: "pharmcat" }))).toMatch(/genomeLookup must be one of/);
+  });
+  it("is refused while the field is not offered", () => {
+    const v = validateProposal({ proposal: { ...base, field: "genomeLookup", to: "pharmcat_definitions" }, incumbent: V2_BASELINE, failedCaseIds, rejected: [], lexicon, allowedFields: ["retrieval", "twoStep"] });
+    expect(errorsOf(v)).toMatch(/field must be one of retrieval \| twoStep/);
+  });
+});

@@ -19,6 +19,8 @@ export type Run = {
   steps: Step[];
   summary?: string;
   error?: string;
+  /** Structured outcome for workflows that have one (e.g. the GenomeCare dispute). */
+  result?: Record<string, unknown>;
   startedAt: string;
   endedAt?: string;
 };

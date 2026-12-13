@@ -5,7 +5,7 @@ import { parseApprovalReply, verifyPrimitiveSignature, verifyStandardWebhook } f
 describe("Standard Webhooks (Photon)", () => {
   const key = crypto.randomBytes(24);
   const secret = `whsec_${key.toString("base64")}`;
-  const body = JSON.stringify({ type: "message.received" });
+  const body = JSON.stringify({ id: "msg_1", type: "message.received", apiVersion: "2026-07-01", source: "imessage.photon", data: { object: { content: { type: "text", text: "Hello" } } } });
   const ts = String(Math.floor(Date.now() / 1000));
   const sig = crypto.createHmac("sha256", key).update(`msg_1.${ts}.${body}`).digest("base64");
   const headers = (s: string, t = ts) => new Headers({ "webhook-id": "msg_1", "webhook-timestamp": t, "webhook-signature": `v1,${s}` });
@@ -13,6 +13,8 @@ describe("Standard Webhooks (Photon)", () => {
   it("accepts a valid signature", () => expect(verifyStandardWebhook(secret, headers(sig), body)).toBe(true));
   it("rejects a tampered body", () => expect(verifyStandardWebhook(secret, headers(sig), body + " ")).toBe(false));
   it("rejects an old timestamp", () => expect(verifyStandardWebhook(secret, headers(sig, "1000"), body)).toBe(false));
+  it("rejects a non-numeric timestamp", () => expect(verifyStandardWebhook(secret, headers(sig, "soon"), body)).toBe(false));
+  it("accepts any one of several signatures (secret rotation)", () => expect(verifyStandardWebhook(secret, headers(`AAAA v1,${sig}`), body)).toBe(true));
 });
 
 describe("Primitive signature", () => {
@@ -27,6 +29,7 @@ describe("Primitive signature", () => {
 
 describe("approval replies", () => {
   it("parses yes with an id", () => expect(parseApprovalReply("yes 3fa9c1")).toEqual({ approve: true, id: "3fa9c1" }));
+  it("lowercases the id", () => expect(parseApprovalReply("Yes 3FA9C1")).toEqual({ approve: true, id: "3fa9c1" }));
   it("parses no", () => expect(parseApprovalReply("No")).toEqual({ approve: false, id: undefined }));
   it("ignores other text", () => expect(parseApprovalReply("pay the electric bill")).toBeUndefined());
 });

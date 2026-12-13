@@ -1,0 +1,24 @@
+.sim { min-height: 100vh; background: #f3f6f9; color: #16212e; font-family: Georgia, "Times New Roman", serif; }
+.sim-banner { background: #fff4c2; color: #5c4a00; font: 12px/1.4 system-ui, sans-serif; padding: 6px 12px; text-align: center; }
+.sim header { background: #0b4f6c; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+.sim header.pharmacy { background: #7a1f3d; }
+.sim header strong { font-size: 18px; }
+.sim header a { color: #fff; font: 13px system-ui, sans-serif; }
+.sim .wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+.sim h1 { font-size: 22px; margin: 8px 0 14px; }
+.sim h2 { font-size: 16px; margin: 24px 0 8px; text-transform: none; letter-spacing: 0; color: #16212e; }
+.sim table { width: 100%; border-collapse: collapse; background: #fff; font: 14px/1.4 system-ui, sans-serif; }
+.sim th, .sim td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #dfe6ec; vertical-align: top; }
+.sim th { background: #e9eff4; font-weight: 600; }
+.sim form.box { background: #fff; padding: 18px; border: 1px solid #dfe6ec; max-width: 420px; font: 14px system-ui, sans-serif; }
+.sim label { display: block; font-weight: 600; margin: 12px 0 4px; }
+.sim input, .sim select, .sim textarea { width: 100%; font: inherit; padding: 9px; border: 1px solid #b8c4cf; border-radius: 4px; background: #fff; }
+.sim button, .sim a.btn { display: inline-block; margin-top: 14px; background: #0b4f6c; color: #fff; border: 0; border-radius: 4px; padding: 9px 16px; font: 600 14px system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.sim .pharmacy-page button, .sim .pharmacy-page a.btn { background: #7a1f3d; }
+.sim a.btn.small { margin: 0; padding: 5px 10px; font-size: 12px; }
+.sim .error { color: #b00020; font: 14px system-ui, sans-serif; margin: 10px 0; }
+.sim .ok { background: #e3f6e8; border: 1px solid #9fd4ad; padding: 16px; font: 15px/1.5 system-ui, sans-serif; }
+.sim .muted { color: #5b6b7a; font: 13px system-ui, sans-serif; }
+.sim .tag { font: 600 11px system-ui, sans-serif; padding: 2px 7px; border-radius: 10px; background: #e9eff4; }
+.sim .tag.disputed { background: #ffe2c4; color: #7a3d00; }
+@media (max-width: 560px) { .sim th, .sim td { padding: 7px 6px; font-size: 13px; } }

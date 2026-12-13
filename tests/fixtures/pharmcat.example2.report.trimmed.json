@@ -1,0 +1,329 @@
+{
+  "title": "pharmcat.example2",
+  "timestamp": "2026-12-13T20:55:59.141Z",
+  "pharmcatVersion": "3.3.0",
+  "dataVersion": "2026-07-05-00-25",
+  "genes": {
+    "CYP2C19": {
+      "geneSymbol": "CYP2C19",
+      "chr": "chr10",
+      "phased": false,
+      "callSource": "MATCHER",
+      "sourceDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP2C19",
+            "name": "*2",
+            "function": "No function",
+            "reference": false,
+            "activityValue": "n/a"
+          },
+          "allele2": {
+            "gene": "CYP2C19",
+            "name": "*2",
+            "function": "No function",
+            "reference": false,
+            "activityValue": "n/a"
+          },
+          "gene": "CYP2C19",
+          "phenotypes": [
+            "Poor Metabolizer"
+          ],
+          "activityScore": null,
+          "label": "*2/*2"
+        }
+      ],
+      "recommendationDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP2C19",
+            "name": "*2",
+            "function": "No function",
+            "reference": false,
+            "activityValue": "n/a"
+          },
+          "allele2": {
+            "gene": "CYP2C19",
+            "name": "*2",
+            "function": "No function",
+            "reference": false,
+            "activityValue": "n/a"
+          },
+          "gene": "CYP2C19",
+          "phenotypes": [
+            "Poor Metabolizer"
+          ],
+          "activityScore": null,
+          "label": "*2/*2"
+        }
+      ]
+    },
+    "CYP2C9": {
+      "geneSymbol": "CYP2C9",
+      "chr": "chr10",
+      "phased": false,
+      "callSource": "MATCHER",
+      "sourceDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP2C9",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "1.0"
+          },
+          "allele2": {
+            "gene": "CYP2C9",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "1.0"
+          },
+          "gene": "CYP2C9",
+          "phenotypes": [
+            "Normal Metabolizer"
+          ],
+          "activityScore": "2.0",
+          "label": "*1/*1"
+        }
+      ],
+      "recommendationDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP2C9",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "1.0"
+          },
+          "allele2": {
+            "gene": "CYP2C9",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "1.0"
+          },
+          "gene": "CYP2C9",
+          "phenotypes": [
+            "Normal Metabolizer"
+          ],
+          "activityScore": "2.0",
+          "label": "*1/*1"
+        }
+      ]
+    },
+    "CYP2D6": {
+      "geneSymbol": "CYP2D6",
+      "chr": null,
+      "phased": false,
+      "callSource": "NONE",
+      "sourceDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP2D6",
+            "name": "Unknown",
+            "function": null,
+            "reference": false,
+            "activityValue": null
+          },
+          "allele2": {
+            "gene": "CYP2D6",
+            "name": "Unknown",
+            "function": null,
+            "reference": false,
+            "activityValue": null
+          },
+          "gene": "CYP2D6",
+          "phenotypes": [
+            "No Result"
+          ],
+          "activityScore": "No Result",
+          "label": "Unknown/Unknown"
+        }
+      ],
+      "recommendationDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP2D6",
+            "name": "Unknown",
+            "function": null,
+            "reference": false,
+            "activityValue": null
+          },
+          "allele2": {
+            "gene": "CYP2D6",
+            "name": "Unknown",
+            "function": null,
+            "reference": false,
+            "activityValue": null
+          },
+          "gene": "CYP2D6",
+          "phenotypes": [
+            "No Result"
+          ],
+          "activityScore": "No Result",
+          "label": "Unknown/Unknown"
+        }
+      ]
+    },
+    "CYP4F2": {
+      "geneSymbol": "CYP4F2",
+      "chr": "chr19",
+      "phased": false,
+      "callSource": "MATCHER",
+      "sourceDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP4F2",
+            "name": "*1",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "allele2": {
+            "gene": "CYP4F2",
+            "name": "*1",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "gene": "CYP4F2",
+          "phenotypes": [],
+          "activityScore": null,
+          "label": "*1/*1"
+        }
+      ],
+      "recommendationDiplotypes": [
+        {
+          "allele1": {
+            "gene": "CYP4F2",
+            "name": "*1",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "allele2": {
+            "gene": "CYP4F2",
+            "name": "*1",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "gene": "CYP4F2",
+          "phenotypes": [],
+          "activityScore": null,
+          "label": "*1/*1"
+        }
+      ]
+    },
+    "SLCO1B1": {
+      "geneSymbol": "SLCO1B1",
+      "chr": "chr12",
+      "phased": false,
+      "callSource": "MATCHER",
+      "sourceDiplotypes": [
+        {
+          "allele1": {
+            "gene": "SLCO1B1",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "n/a"
+          },
+          "allele2": {
+            "gene": "SLCO1B1",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "n/a"
+          },
+          "gene": "SLCO1B1",
+          "phenotypes": [
+            "Normal Function"
+          ],
+          "activityScore": null,
+          "label": "*1/*1"
+        }
+      ],
+      "recommendationDiplotypes": [
+        {
+          "allele1": {
+            "gene": "SLCO1B1",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "n/a"
+          },
+          "allele2": {
+            "gene": "SLCO1B1",
+            "name": "*1",
+            "function": "Normal function",
+            "reference": true,
+            "activityValue": "n/a"
+          },
+          "gene": "SLCO1B1",
+          "phenotypes": [
+            "Normal Function"
+          ],
+          "activityScore": null,
+          "label": "*1/*1"
+        }
+      ]
+    },
+    "VKORC1": {
+      "geneSymbol": "VKORC1",
+      "chr": "chr16",
+      "phased": false,
+      "callSource": "MATCHER",
+      "sourceDiplotypes": [
+        {
+          "allele1": {
+            "gene": "VKORC1",
+            "name": "rs9923231 reference (C)",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "allele2": {
+            "gene": "VKORC1",
+            "name": "rs9923231 reference (C)",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "gene": "VKORC1",
+          "phenotypes": [],
+          "activityScore": null,
+          "label": "rs9923231 reference (C)/rs9923231 reference (C)"
+        }
+      ],
+      "recommendationDiplotypes": [
+        {
+          "allele1": {
+            "gene": "VKORC1",
+            "name": "rs9923231 reference (C)",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "allele2": {
+            "gene": "VKORC1",
+            "name": "rs9923231 reference (C)",
+            "function": null,
+            "reference": true,
+            "activityValue": null
+          },
+          "gene": "VKORC1",
+          "phenotypes": [],
+          "activityScore": null,
+          "label": "rs9923231 reference (C)/rs9923231 reference (C)"
+        }
+      ]
+    }
+  },
+  "matcherMetadata": {
+    "genomeBuild": "GRCh38.p14",
+    "inputFilename": "pharmcat.example2.preprocessed.vcf.bgz",
+    "callCyp2d": false
+  }
+}

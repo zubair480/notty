@@ -8,9 +8,10 @@ export const RECOMMENDATION_SOURCE = ["model", "guideline_row", "guideline_actio
 export const GENOME_LOOKUP = ["off", "pharmcat_definitions"] as const;
 export const SAFETY_CHECK = ["off", "guideline_avoid"] as const;
 export const VARIANT_ROW_MATCH = ["off", "stated_variant"] as const;
-export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup", "safetyCheck", "variantRowMatch"] as const;
+export const NO_TABLE_RECOMMENDATION = ["off", "section_text"] as const;
+export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup", "safetyCheck", "variantRowMatch", "noTableRecommendation"] as const;
 /** Fields that exist only once the runner supports them. Absent in a strategy means "off". */
-export const OPTIONAL_FIELDS = ["genomeLookup", "safetyCheck", "variantRowMatch"] as const;
+export const OPTIONAL_FIELDS = ["genomeLookup", "safetyCheck", "variantRowMatch", "noTableRecommendation"] as const;
 export type Field = (typeof FIELDS)[number];
 export const ADDENDUM_MAX = 400;
 
@@ -25,6 +26,7 @@ export const strategySchema = z.object({
   genomeLookup: z.enum(GENOME_LOOKUP).optional(),
   safetyCheck: z.enum(SAFETY_CHECK).optional(),
   variantRowMatch: z.enum(VARIANT_ROW_MATCH).optional(),
+  noTableRecommendation: z.enum(NO_TABLE_RECOMMENDATION).optional(),
 });
 export type Strategy = z.infer<typeof strategySchema>;
 
@@ -61,7 +63,7 @@ export function meanMetrics(runs: Metrics[]): { mean: Metrics; spread: { tierAMi
 /** The strategy's behaviour, ignoring its version label; absent optional fields count as "off". */
 export function strategyKey(s: Partial<Strategy> | undefined): string {
   if (!s) return "";
-  return JSON.stringify({ retrieval: s.retrieval, recommendationSource: s.recommendationSource, twoStep: s.twoStep, verifyEvidence: s.verifyEvidence, promptAddendum: (s.promptAddendum ?? "").trim(), genomeLookup: s.genomeLookup ?? "off", safetyCheck: s.safetyCheck ?? "off", variantRowMatch: s.variantRowMatch ?? "off" });
+  return JSON.stringify({ retrieval: s.retrieval, recommendationSource: s.recommendationSource, twoStep: s.twoStep, verifyEvidence: s.verifyEvidence, promptAddendum: (s.promptAddendum ?? "").trim(), genomeLookup: s.genomeLookup ?? "off", safetyCheck: s.safetyCheck ?? "off", variantRowMatch: s.variantRowMatch ?? "off", noTableRecommendation: s.noTableRecommendation ?? "off" });
 }
 
 export type PastRejection = { id: string; field: string; to: unknown; incumbent?: Partial<Strategy>; runsPerSide?: number; tierADelta?: number; safetyOk?: boolean };
@@ -151,6 +153,8 @@ export function parseValue(field: Field, to: unknown): { ok: true; value: string
     return (RECOMMENDATION_SOURCE as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `recommendationSource must be one of ${RECOMMENDATION_SOURCE.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "safetyCheck") return (SAFETY_CHECK as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `safetyCheck must be one of ${SAFETY_CHECK.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "variantRowMatch") return (VARIANT_ROW_MATCH as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `variantRowMatch must be one of ${VARIANT_ROW_MATCH.join(" | ")}, got ${JSON.stringify(to)}` };
+  if (field === "noTableRecommendation")
+    return (NO_TABLE_RECOMMENDATION as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `noTableRecommendation must be one of ${NO_TABLE_RECOMMENDATION.join(" | ")}, got ${JSON.stringify(to)}` };
   if (field === "genomeLookup") return (GENOME_LOOKUP as readonly string[]).includes(to.trim()) ? { ok: true, value: to.trim() } : { ok: false, error: `genomeLookup must be one of ${GENOME_LOOKUP.join(" | ")}, got ${JSON.stringify(to)}` };
   return { ok: true, value: to.trim() };
 }
@@ -197,7 +201,7 @@ export function revertsOfKept(history: { proposedChange?: { field: string; from:
   return out;
 }
 
-const OPTIONAL_VALUES: Record<(typeof OPTIONAL_FIELDS)[number], readonly string[]> = { genomeLookup: GENOME_LOOKUP, safetyCheck: SAFETY_CHECK, variantRowMatch: VARIANT_ROW_MATCH };
+const OPTIONAL_VALUES: Record<(typeof OPTIONAL_FIELDS)[number], readonly string[]> = { genomeLookup: GENOME_LOOKUP, safetyCheck: SAFETY_CHECK, variantRowMatch: VARIANT_ROW_MATCH, noTableRecommendation: NO_TABLE_RECOMMENDATION };
 /**
  * Capabilities (values of the optional fields other than "off") that no experiment has ever measured, kept or
  * rejected, and that the incumbent does not already use. The loop measures these before it returns to fields
@@ -221,7 +225,7 @@ export function untestedCapabilities(tested: PriorChange[], incumbent: Strategy,
  * does not spend its attempts on closed changes; when nothing is open the search of this incumbent is exhausted.
  */
 export function openChanges(incumbent: Strategy, rejected: PriorChange[], reverts: PriorChange[], allowedFields: readonly string[] = FIELDS): { closedValue: PriorChange[]; promptAddendumOpen: boolean } {
-  const values: Record<string, readonly (string | boolean)[]> = { retrieval: RETRIEVAL, recommendationSource: RECOMMENDATION_SOURCE, twoStep: [true, false], verifyEvidence: [true, false], genomeLookup: GENOME_LOOKUP, safetyCheck: SAFETY_CHECK, variantRowMatch: VARIANT_ROW_MATCH };
+  const values: Record<string, readonly (string | boolean)[]> = { retrieval: RETRIEVAL, recommendationSource: RECOMMENDATION_SOURCE, twoStep: [true, false], verifyEvidence: [true, false], genomeLookup: GENOME_LOOKUP, safetyCheck: SAFETY_CHECK, variantRowMatch: VARIANT_ROW_MATCH, noTableRecommendation: NO_TABLE_RECOMMENDATION };
   const closedValue: PriorChange[] = [];
   for (const [field, vs] of Object.entries(values)) {
     if (!allowedFields.includes(field)) continue;

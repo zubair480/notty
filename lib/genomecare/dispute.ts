@@ -125,6 +125,8 @@ export async function runDispute(opts: DisputeOptions = {}): Promise<Run> {
     updateCurrentTrace({ tags: ["genomecare", "dispute", strategy.version], metadata: { objective: "Find and dispute a duplicate pharmacy charge, with patient authorization", workflow: "genomecare-dispute", strategy } });
     let sessionId = "";
     let result: DisputeResult = { outcome: "failed", detail: "Did not finish." };
+    // The statement as the agent read it, kept so the billing card shows exactly what it saw.
+    let statement: Charge[] = [];
     const t0 = Date.now();
     try {
       const s = await notte().sessions.start({
@@ -162,6 +164,7 @@ export async function runDispute(opts: DisputeOptions = {}): Promise<Run> {
         },
         (rows) => ({ rows: rows.length, chargeIds: rows.map((r) => r.id) }),
       );
+      statement = charges;
 
       let open: string[] = [];
       if (strategy.checkExistingDisputes)
@@ -228,7 +231,7 @@ export async function runDispute(opts: DisputeOptions = {}): Promise<Run> {
     }
     const ms = Date.now() - t0;
     updateCurrentSpan({ metadata: { outcome: result.outcome, verified: result.verified ?? null, chargeId: result.chargeId ?? null, toolCalls, ms, strategyVersion: strategy.version }, output: { outcome: result.outcome } });
-    patch({ status: result.outcome === "failed" ? "failed" : "succeeded", summary: result.detail, error: result.outcome === "failed" ? result.detail : undefined, endedAt: now(), result: { ...result, toolCalls, ms, strategyVersion: strategy.version } });
+    patch({ status: result.outcome === "failed" ? "failed" : "succeeded", summary: result.detail, error: result.outcome === "failed" ? result.detail : undefined, endedAt: now(), result: { ...result, statement, toolCalls, ms, strategyVersion: strategy.version } });
   });
 
   await flushTraces();

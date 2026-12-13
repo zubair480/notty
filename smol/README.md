@@ -86,3 +86,20 @@ Notes:
 
 - `smolvm machine run --name` is ignored in foreground mode, so `bench.sh` uses `machine run -d --name gcbench-<run-id>` plus `machine exec`, then `machine stop` and `machine delete -f`. A stopped named machine stays in `machine ls` until it is deleted.
 - `GC_GUEST_CMD='<shell command>'` runs that command in the VM instead of the runner. It is only for testing the wrapper (mounts, copy-back, teardown) and marks the run `"selfTest": true` in `env.json`.
+
+## Card images rendered in a microVM
+
+`renderCards(cards)` in [`lib/genomecare/visual/render.ts`](../lib/genomecare/visual/render.ts) turns self-contained HTML cards into PNG images (3x device pixels) with Playwright inside one ephemeral microVM per batch. It writes the batch to `.data/visual/render-<random>/`, starts [`render.sh`](render.sh) through `wsl`, reads the PNGs back and deletes the folder. There is no local-browser fallback: without smolvm it throws.
+
+```bash
+./smol/render.sh <cards-dir> <out-dir>   # cards-dir: <id>.html + manifest.json [{id, width, height?}]
+```
+
+- Image: `mcr.microsoft.com/playwright:v1.66.0-noble` (matches `playwright-core` 1.66.0 in `node_modules`; override with `RENDER_IMAGE`). `--cpus 4 --mem 2048 --timeout 90s` (`RENDER_CPUS`, `RENDER_MEM_MB`, `RENDER_TIMEOUT`).
+- The guest has no network (no `--net`, no `--allow-host`). [`render-guest.mjs`](render-guest.mjs) also aborts every page request that is not `file:` or `data:` and lists it under `blocked` in `result.json`; `renderCards` returns the count as `blockedRequests`.
+- Mounts: the cards at `/in` (read-only, copied to a fresh dir under `~/genomecare-work`), `playwright-core` at `/pw` (read-only; copied from `node_modules` to `~/genomecare-work/cache/playwright-core-<version>` once per version), `/out` for the PNGs. The browser is the image's own headless Chromium shell.
+- `<out-dir>` gets `<id>.png`, `result.json` (`{id, ok, widthPx, heightPx, ms, blocked, error?}` per card) and `run.json` (image, smolvm version, machine, seconds with a breakdown, network policy, exit code).
+- Fonts: the image has Liberation Sans/Serif/Mono (metric matches for Arial, Times New Roman, Courier New), FreeSans, Noto Color Emoji and a few CJK fonts. There is no Inter, Segoe UI or Helvetica, and the generic `sans-serif` / `system-ui` resolves to WenQuanYi Zen Hei (readable, but not what you designed with). Embed the card font as base64 `@font-face`, or name `"Liberation Sans"` / `Arial` in the stack.
+- The image digest is reused for a day (`--seed-digest-ttl 86400`, `RENDER_DIGEST_TTL`), so warm runs do not contact the registry.
+
+Measured on this host (transcript in [`evals/visual-render-run.txt`](../evals/visual-render-run.txt)): first pull of the image 97 s, do it once by hand so the 120 s limit in `renderCards` is not hit (`GC_RENDER_TIMEOUT_MS` changes the limit). After that a batch of two cards takes 3.2 to 3.4 s end to end from Node on Windows: about 1.5 s to boot the VM, 0.6 s to load Playwright and start Chromium, 0.75 s per card (cards render four at a time). `GC_RENDER_DEBUG=1` prints the `render.sh` output.

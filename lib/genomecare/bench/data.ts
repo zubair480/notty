@@ -30,11 +30,13 @@ export type Strategy = {
   safetyCheck: "off" | "guideline_avoid";
   /** evidence_verification: when the phenotype matches no guideline row, find the row from the variant the case states. */
   variantRowMatch: "off" | "stated_variant";
+  /** evidence_verification: when the drug's section has no recommendation table, bind the DRUG line to the sentence that names the phenotype, or to a diplotype dose grid. */
+  noTableRecommendation: "off" | "section_text";
   /** <= 400 chars of extra instruction. */
   promptAddendum: string;
 };
 
-export const V2_BASELINE: Strategy = { version: "v2-baseline", retrieval: "gene", recommendationSource: "model", twoStep: false, verifyEvidence: true, genomeLookup: "off", safetyCheck: "off", variantRowMatch: "off", promptAddendum: "" };
+export const V2_BASELINE: Strategy = { version: "v2-baseline", retrieval: "gene", recommendationSource: "model", twoStep: false, verifyEvidence: true, genomeLookup: "off", safetyCheck: "off", variantRowMatch: "off", noTableRecommendation: "off", promptAddendum: "" };
 /** v1 has no strategy; this label only fills the strategyVersion field. */
 export const V1_STRATEGY_VERSION = "v1-standard";
 
@@ -56,6 +58,7 @@ export function normaliseStrategy(raw: unknown): Strategy {
     genomeLookup: s.genomeLookup === "pharmcat_definitions" ? "pharmcat_definitions" : "off",
     safetyCheck: s.safetyCheck === "guideline_avoid" ? "guideline_avoid" : "off",
     variantRowMatch: s.variantRowMatch === "stated_variant" ? "stated_variant" : "off",
+    noTableRecommendation: s.noTableRecommendation === "section_text" ? "section_text" : "off",
     promptAddendum: typeof s.promptAddendum === "string" ? s.promptAddendum.slice(0, 400) : "",
   };
 }

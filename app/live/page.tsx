@@ -197,7 +197,11 @@ export default function LivePage() {
             {!data?.messages.length && <p className="lv-empty">No messages yet. Text the agent from your phone, or type below.</p>}
             {data?.messages.map((m) => (
               <div key={m.id} className={`lv-msg ${m.direction}`}>
-                <div className="lv-bubble">{m.text.startsWith("[Photo]") ? <><span className="lv-phototag">Photo</span>{m.text.slice(7)}</> : m.text}</div>
+                {/^\[Card:[a-z0-9-]+\]/.test(m.text) ? (
+                  <div className="lv-card"><img src={`/api/visual/${m.text.slice(6, m.text.indexOf("]"))}`} alt={m.text.slice(m.text.indexOf("]") + 1).trim() || "Card"} loading="lazy" /></div>
+                ) : (
+                  <div className="lv-bubble">{m.text.startsWith("[Photo]") ? <><span className="lv-phototag">Photo</span>{m.text.slice(7)}</> : m.text}</div>
+                )}
                 <small>{time(m.at)} · {m.channel === "photon" ? (m.mocked ? "not delivered" : "iMessage") : "typed here"}</small>
               </div>
             ))}

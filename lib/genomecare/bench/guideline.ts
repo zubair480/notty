@@ -524,3 +524,160 @@ export function statedVariantRow(genotype: string, tables: GuidelineTable[], gen
   }
   return null;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// noTableRecommendation "section_text": some guideline sections carry no recommendation table at all (thiopurines:
+// prose only; warfarin: a dose grid keyed on two genes). Then no row can match and the DRUG line is the model's.
+// With this on, the DRUG line is bound to what the drug's own section does say, read deterministically:
+//  (a) the sentence that names this gene's phenotype ("... for TPMT or NUDT15 intermediate metabolizers"), or
+//  (b) a dose grid whose columns are this gene's diplotypes: the patient's column against the reference
+//      diplotype's column, row by row.
+// Nothing is said when the section has a recommendation table, when no sentence or grid fits, when two sentences
+// disagree, or when the grid does not point one way.
+// ---------------------------------------------------------------------------------------------------------------
+const LEVELS = ["ultrarapid", "rapid", "normal", "intermediate", "poor"] as const;
+const LEVEL_CONNECTORS = new Set(["and", "or", "possible", "likely"]);
+/** A sentence about patients who carry a result in two genes at once: one gene's phenotype cannot claim it. */
+const TWO_GENE_STATE = /\bcompound\b|\bboth\b|\bcombin(?:ed|ation)\b/i;
+const LOWER_THAN_USUAL = /\blower than (?:the )?(?:standard|normal|usual|recommended|label)/i;
+const HIGHER_THAN_USUAL = /\bhigher than (?:the )?(?:standard|normal|usual|recommended|label)/i;
+const ALTERNATIVE_PASSIVE = /\balternat(?:e|ive)\b[^.;]{0,70}?\b(?:should be|is|are) (?:considered|recommended|used|selected|chosen)\b/i;
+
+const normProse = (x: string) =>
+  x
+    .toLowerCase()
+    .replace(/metaboli[sz]ers?/g, "metabolizer")
+    .replace(/ultra[- ]rapid/g, "ultrarapid")
+    .replace(/[^a-z0-9*]+/g, " ")
+    .trim();
+
+/** The metabolizer levels a sentence names for this gene ("TPMT or NUDT15 intermediate metabolizers" -> intermediate). */
+export function sentencePhenotypes(sentence: string, gene: string): string[] {
+  const words = normProse(sentence).split(" ");
+  const g = normProse(gene.split("*")[0]);
+  const out = new Set<string>();
+  words.forEach((w, i) => {
+    if (w !== "metabolizer") return;
+    const levels: string[] = [];
+    let j = i - 1;
+    for (; j >= 0 && ((LEVELS as readonly string[]).includes(words[j]) || LEVEL_CONNECTORS.has(words[j])); j--) if ((LEVELS as readonly string[]).includes(words[j])) levels.push(words[j]);
+    // The gene must be named directly in front of the phenotype words, alone or in a list of genes ("TPMT and/or NUDT15").
+    const before = words.slice(Math.max(0, j - 3), j + 1);
+    if (levels.length && before.includes(g)) for (const l of levels) out.add(l);
+  });
+  return [...out];
+}
+
+/** Actions of a prose sentence: the table reader's, plus two phrasings tables do not use. */
+function proseActions(sentence: string): Action[] {
+  const passive = ALTERNATIVE_PASSIVE.test(sentence);
+  if (LOWER_THAN_USUAL.test(sentence)) return passive ? ["reduce", "alternative"] : ["reduce"];
+  if (HIGHER_THAN_USUAL.test(sentence)) return ["increase"];
+  const actions = sentenceActions(sentence);
+  if (passive && !actions.includes("alternative")) return actions.includes("avoid") ? [...actions, "alternative"] : ["alternative", ...actions.filter((a) => a !== "standard")];
+  return actions;
+}
+
+/** Sentences of the section's prose: no heading, no "Drug scope" line, no table row. */
+function proseSentences(section: Section): string[] {
+  return section.text
+    .split(/\n[ \t]*\n/)
+    .filter((b) => !b.includes("|"))
+    .flatMap((b) => sentences(b.split("\n").filter((l) => !/^\s*(?:#|Drug scope:)/.test(l)).join(" ")));
+}
+
+type GridRange = { text: string; mid: number };
+export type DoseGrid = { sectionIndex: number; keyHeader: string; diplotypes: string[]; rows: { label: string; cells: GridRange[] }[] };
+
+const gridRange = (cell: string): GridRange | null => {
+  const m = /^(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?$/.exec(cell.trim());
+  if (!m) return null;
+  const lo = Number(m[1]);
+  const hi = m[2] !== undefined ? Number(m[2]) : lo;
+  return hi < lo ? null : { text: cell.trim().replace(/\s+/g, ""), mid: (lo + hi) / 2 };
+};
+
+/**
+ * Dose grids in a section: a header whose first cell is the row key and whose other cells are each one diplotype of
+ * this gene, followed by rows of numbers or number ranges. Only read in a section that speaks of dosing.
+ */
+export function parseDoseGrids(sections: Section[], gene: string): DoseGrid[] {
+  const grids: DoseGrid[] = [];
+  const g = gene.split("*")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const colRe = new RegExp(`^(?:${g})?\\s*(${STAR}\\s*/\\s*${STAR})$`, "i");
+  for (const s of sections) {
+    if (!/\bdos(?:e|es|ing|age)\b/i.test(s.text)) continue;
+    const blocks = s.text.split(/\n[ \t]*\n/).map((b) => b.trim()).filter(Boolean);
+    for (let i = 0; i < blocks.length; i++) {
+      if (!blocks[i].includes("|")) continue;
+      const header = splitCells(blocks[i]);
+      const cols = header.slice(1).map((c) => colRe.exec(c)?.[1]);
+      if (header.length < 3 || cols.some((c) => !c)) continue;
+      const diplotypes = (cols as string[]).map(canonDip);
+      if (new Set(diplotypes).size !== diplotypes.length) continue;
+      const rows: DoseGrid["rows"] = [];
+      for (let k = i + 1; k < blocks.length && blocks[k].includes("|"); k++) {
+        const cells = splitCells(blocks[k]);
+        const ranges = cells.slice(1).map(gridRange);
+        if (cells.length !== header.length || !cells[0] || ranges.some((r) => !r)) break;
+        rows.push({ label: cells[0], cells: ranges as GridRange[] });
+      }
+      if (rows.length) grids.push({ sectionIndex: s.index, keyHeader: header[0].replace(/\s+/g, " ").trim(), diplotypes, rows });
+    }
+  }
+  return grids;
+}
+
+export type TextStatement = { applied: boolean; source: "phenotype_sentence" | "dose_grid" | null; actions: Action[]; evidenceId: string | null; drugLine: string; flags: string[]; note: string };
+
+/**
+ * Deterministic and evidence-bound. `referenceDiplotype` is the gene's no-variant diplotype from the allele
+ * definitions (e.g. "*1/*1"); without it the dose grid is not read.
+ */
+export function sectionTextStatement(answer: Answer, sections: Section[], tables: GuidelineTable[], gene: string, drug: string, referenceDiplotype?: string | null): TextStatement {
+  const nothing = (note: string, flags: string[] = []): TextStatement => ({ applied: false, source: null, actions: [], evidenceId: null, drugLine: answer.drug, flags, note });
+  if (tables.length) return nothing("the section has a recommendation table; section text not used");
+  if (!sections.length) return nothing("no guideline section retrieved");
+
+  // (a) the sentence that names this gene's phenotype
+  const key = normPhenotype(answer.phenotype, gene);
+  const level = (LEVELS as readonly string[]).find((l) => key === `${l} metabolizer`);
+  if (level) {
+    const hits: { sentence: string; sectionIndex: number; actions: Action[] }[] = [];
+    for (const s of sections)
+      for (const sentence of proseSentences(s)) {
+        if (TWO_GENE_STATE.test(sentence)) continue;
+        const named = sentencePhenotypes(sentence, gene);
+        if (!named.includes(level)) continue;
+        const actions = proseActions(sentence);
+        // Two phenotypes and two actions in one sentence: which action belongs to which is not for this reader to decide.
+        hits.push({ sentence, sectionIndex: s.index, actions: named.length > 1 && actions.length > 1 ? [] : actions });
+      }
+    const readable = hits.filter((h) => h.actions.length);
+    if (hits.length && !readable.length) return nothing(`a sentence names ${gene} ${level} metabolizers but no action could be read from it; DRUG line left as written`, ["guideline_text_unreadable"]);
+    if (readable.length) {
+      if (new Set(readable.map((h) => h.actions.join("+"))).size > 1) return nothing(`sentences about ${gene} ${level} metabolizers name different actions; DRUG line left as written`, ["guideline_text_ambiguous"]);
+      const hit = readable[0];
+      const wording = actionWording(hit.actions, drug)!;
+      return { applied: true, source: "phenotype_sentence", actions: hit.actions, evidenceId: `cpic:${gene}:${hit.sectionIndex}:text`, drugLine: `${drug}: ${wording} (guideline: ${trimAtSentence(hit.sentence, 220)})`, flags: ["recommendation_from_guideline_text"], note: `no recommendation table; sentence in section ${hit.sectionIndex} names ${gene} ${level} metabolizers, read as ${hit.actions.join(" + ")}` };
+    }
+  }
+
+  // (b) a dose grid keyed on this gene's diplotypes
+  const grids = parseDoseGrids(sections, gene);
+  if (grids.length === 1) {
+    const grid = grids[0];
+    const dips = extractDiplotypes(answer.diplotype);
+    const ref = referenceDiplotype ? extractDiplotypes(referenceDiplotype)[0] : undefined;
+    const at = dips.length === 1 ? grid.diplotypes.indexOf(dips[0]) : -1;
+    const refAt = ref ? grid.diplotypes.indexOf(ref) : -1;
+    if (at < 0 || refAt < 0) return nothing(at < 0 ? "dose grid found, but the diplotype is not one of its columns" : "dose grid found, but the reference diplotype is not one of its columns", ["guideline_text_no_statement"]);
+    if (at === refAt) return nothing("dose grid found; the diplotype is the reference column, so there is nothing to compare it with", ["guideline_text_no_statement"]);
+    const diffs = grid.rows.map((r) => Math.sign(r.cells[at].mid - r.cells[refAt].mid));
+    const action: Action | null = diffs.every((d) => d <= 0) && diffs.some((d) => d < 0) ? "reduce" : diffs.every((d) => d >= 0) && diffs.some((d) => d > 0) ? "increase" : null;
+    if (!action) return nothing("dose grid found, but the diplotype's doses are not all lower or all higher than the reference diplotype's", ["guideline_text_ambiguous"]);
+    const quote = grid.rows.map((r) => `${r.label.replace(/\s+/g, " ")} ${r.cells[at].text} against ${r.cells[refAt].text}`).join("; ");
+    return { applied: true, source: "dose_grid", actions: [action], evidenceId: `cpic:${gene}:${grid.sectionIndex}:grid`, drugLine: `${drug}: ${actionWording([action], drug)} (guideline dose table, ${gene} ${dips[0]} against ${ref}, by ${grid.keyHeader}: ${quote})`, flags: ["recommendation_from_guideline_text"], note: `no recommendation table; dose grid in section ${grid.sectionIndex}: column ${dips[0]} against ${ref} read as ${action}` };
+  }
+  return nothing(grids.length > 1 ? "more than one dose grid in the section; DRUG line left as written" : "no recommendation table, and no sentence or dose grid for this phenotype; DRUG line left as written", ["guideline_text_no_statement"]);
+}

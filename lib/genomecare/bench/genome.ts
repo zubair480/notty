@@ -228,3 +228,9 @@ export function callGenotype(facts: GenomeFacts, genotype: string, index: Allele
     note: [`${diplotype} (${[a, b].map((n) => g.functions[n]?.[0] ?? "function n/a").join(" + ")}) -> ${ph[0]}`, ...new Set(notes)].join("; "),
   };
 }
+
+/** The gene's no-variant diplotype in the allele definitions (e.g. "*1/*1"), or null when the gene has none. */
+export function referenceDiplotype(gene: string, index: AlleleIndex | null = loadAlleleIndex()): string | null {
+  const d = index?.genes[gene]?.defaultAllele;
+  return d ? `${d}/${d}` : null;
+}

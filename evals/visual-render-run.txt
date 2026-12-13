@@ -1,0 +1,25 @@
+# Card renderer: two test cards through renderCards() (lib/genomecare/visual/render.ts) -> wsl -> smol/render.sh -> one smol microVM
+# 2026-12-13T23:00:35Z · Windows 11 host, WSL2 Ubuntu, smolvm 1.41.1 · image mcr.microsoft.com/playwright:v1.66.0-noble
+# First pull of the image on this host, measured separately: 97 s (smolvm machine run --image ... -- sh -c 'ls /ms-playwright; fc-list').
+# Cards: simple-card (390 CSS px, heading, paragraph, inline SVG bars) and external-img (contains <img src="https://example.com/x.png">).
+# GC_RENDER_DEBUG=1 prints the render.sh output; the verify: lines come from the tsx script that called renderCards.
+
+$ GC_RENDER_DEBUG=1 npx tsx verify.mts   # warm run
+render.sh: smolvm 1.41.1 · image mcr.microsoft.com/playwright:v1.66.0-noble · cpus 4 · mem 2048MiB · network: none (no --net, no --allow-host; guest egress disabled, image pulled by smolvm before the workload)
+render.sh: 2 card(s) · playwright-core 1.66.0
++ smolvm machine run --image mcr.microsoft.com/playwright:v1.66.0-noble --cpus 4 --mem 2048 --timeout 90s -v <work>/in:/in:ro -v <cache>/playwright-core-1.66.0:/pw:ro -v <work>/out:/out -- node /in/render-guest.mjs
+Starting ephemeral machine (vm-3679c035)...
+Pulling image mcr.microsoft.com/playwright:v1.66.0-noble...Pulling image mcr.microsoft.com/playwright:v1.66.0-noble... done.
+render-guest: node v26.15.0 · /ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell · chromium 160.0.8195.19 · import 279 ms · launch 348 ms
+render-guest: simple-card 1170x930px in 762 ms
+render-guest: external-img 1170x435px in 760 ms · blocked 1 external request(s): https://example.com/x.png
+render-guest: 2/2 cards rendered in 1410 ms (guest total)
+render.sh: exit 0 after 2.9s (prepare 0.1s · microVM 2.8s · copy back 0.0s) · machine vm-3679c035 -> /mnt/c/Users/zubai/Personal Agent hackathon/.data/visual/render-ae607cc8a85d/out
+verify: simple-card 1170x930px (IHDR 1170x930) 76998 bytes, 762 ms in page
+verify: external-img 1170x435px (IHDR 1170x435) 33305 bytes, 760 ms in page
+verify: environment {"kind":"smol-microvm","image":"mcr.microsoft.com/playwright:v1.66.0-noble","smolvmVersion":"1.41.1","machine":"vm-3679c035","guestNetwork":"none (no --net, no --allow-host; guest egress disabled, image pulled by smolvm before the workload)"}
+verify: blockedRequests 1 · renderCards seconds 3.2 · wall 3.2s
+verify: leftover temp folders 0
+
+# Earlier runs today: first run after the pull (copies playwright-core to the WSL disk, WSL just woken) 14.3 s wall, render.sh 7.1 s (prepare 1.9 s, microVM 5.2 s, browser launch 1078 ms).
+# Warm runs: 3.4, 3.4, 3.2, 3.3 s wall; render.sh 3.0 to 3.2 s (microVM 2.9 to 3.1 s; in the guest: import 0.25 s, browser launch 0.33 s, two cards 0.75 s each in parallel).

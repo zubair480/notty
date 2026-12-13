@@ -18,6 +18,7 @@ import { checkMedications, wordingProblems } from "./rules";
 import { loadGenotype } from "./pharmcat";
 import { runGenome } from "./genome-run";
 import { answerHealthQuestion, fixedSafetyReply } from "./buddy";
+import { sendCardsInBackground } from "./visual/cards";
 import { medications as directMeds, labs as directLabs, fixtureGenotype } from "./data";
 
 export type Channel = "photon" | "console";
@@ -49,6 +50,16 @@ function quickIntent(text: string): Intent | undefined {
   if (/^(meds|(please )?(check|review)\b.{0,12}\b(meds|medications?|medicines?|prescriptions?))$/.test(t)) return "medications";
   if (/^(doctor|(please )?(ask|message|contact)\b.{0,12}\b(doctor|cardiologist|care team))$/.test(t)) return "doctor";
   if (/^(bill|(please )?(check|review|dispute)\b.{0,12}\b(bill|charges?|statement|pharmacy bill))$/.test(t)) return "bill";
+  return undefined;
+}
+
+/** "Show my labs" and friends: a request for one of the picture cards. */
+function cardRequest(text: string): "labs" | "prescriptions" | "genes" | undefined {
+  const t = text.trim().toLowerCase().replace(/[.!?]+$/, "");
+  if (!/^(show|send|see|view|give|what are|what'?s|my|labs?|genes?|genetic|prescriptions?|medication list)\b/.test(t) || t.length > 60) return undefined;
+  if (/\b(labs?|lab results?|blood (work|tests?)|test results?)\b/.test(t)) return "labs";
+  if (/\b(genes?|genetic (profile|results?)|dna results?)\b/.test(t)) return "genes";
+  if (/\b(prescriptions?|medication list|list of (my )?(meds|medications)|what (meds|medications) am i (on|taking))\b/.test(t)) return "prescriptions";
   return undefined;
 }
 
@@ -109,6 +120,7 @@ async function checkMedicationsFlow(channel: Channel) {
   else lines.push("None of my rules flagged anything for your doctor to review.");
   if (gaps.length) lines.push(`I could not fully check ${gaps.length}:\n${gaps.map((f) => `• ${f.title}`).join("\n")}`);
   lines.push(review.length ? "Reply DOCTOR and I will ask your cardiologist to review these. Reply BILL to check your pharmacy bill." : "Reply BILL to check your pharmacy bill.");
+  sendCardsInBackground("medications_checked");
   lines.push("These are flags from published guidance for a professional to look at. Please keep taking your medications as prescribed unless your care team tells you otherwise.");
   return say(lines.join("\n\n"), channel);
 }
@@ -118,6 +130,7 @@ async function genomeFlow(channel: Channel) {
   const run = await runGenome();
   if (run.status !== "succeeded") return say("I could not process your genome just now. Nothing changed. Please try again in a minute.", channel);
   const cyp = (loadGenotype() ?? []).find((g) => g.gene === "CYP2C19");
+  sendCardsInBackground("genome_processed");
   return say(`Done. ${run.summary}${cyp?.diplotype ? ` For example, your CYP2C19 result is ${cyp.diplotype} (${cyp.phenotype}).` : ""}\n\nReply MEDS and I will check your medications against these results.`, channel);
 }
 
@@ -126,6 +139,7 @@ async function doctorFlow(channel: Channel) {
   await say("On it. I am signing in to your patient portal now and drafting a message to your cardiologist. I will show you what it says and ask before I send it.", channel);
   const run = await runFollowup();
   const r = (run.result ?? {}) as { outcome?: string; reference?: string; recipient?: string };
+  if (r.outcome === "message_sent") sendCardsInBackground("task_finished");
   if (r.outcome === "message_sent") return say(`Sent. ${String(r.recipient).split(" · ")[0]}'s office received your review request. Reference ${r.reference}.`, outcomeChannel(channel));
   if (r.outcome === "not_authorized") return say("Okay, I did not send anything.", outcomeChannel(channel));
   return say("I could not send the message. Nothing was sent. Please try again in a minute.", outcomeChannel(channel));
@@ -135,6 +149,7 @@ async function billFlow(channel: Channel) {
   await say("On it. I am signing in to your pharmacy account now and will go through every charge on your statement. This takes about 15 seconds.", channel);
   const run = await runDispute();
   const r = (run.result ?? {}) as { outcome?: string; reference?: string; amountUsd?: number };
+  if (r.outcome === "dispute_filed") sendCardsInBackground("bill_finished");
   if (r.outcome === "dispute_filed") return say(`Done. I filed a dispute for the duplicate $${Number(r.amountUsd).toFixed(2)} charge. Reference ${r.reference}. I checked the statement afterwards and the charge now shows as disputed.`, outcomeChannel(channel));
   if (r.outcome === "no_dispute_needed") return say("I went through your pharmacy statement and every charge looks distinct. Nothing to dispute.", outcomeChannel(channel));
   if (r.outcome === "already_disputed") return say("There is a duplicate charge on your statement, and a dispute for it is already open. I did not file another one.", outcomeChannel(channel));
@@ -150,6 +165,11 @@ export async function handleUserMessage(text: string, channel: Channel, image?: 
   if (fixed) return say(fixed.text, channel);
   // A photo is always a question for the buddy ("can I eat this?").
   if (image) return void say((await answerHealthQuestion(text, image)).text, channel);
+  const card = cardRequest(text);
+  if (card) {
+    sendCardsInBackground(card);
+    return say(card === "labs" ? "Here are your latest lab results. The picture is on its way." : card === "genes" ? "Here is your genetic profile. The picture is on its way." : "Here are your prescriptions. The picture is on its way.", channel);
+  }
   const quick = quickIntent(text);
   const intent = quick ?? (await modelIntent(text));
   const approval = pendingApproval();
@@ -168,6 +188,7 @@ export async function handleUserMessage(text: string, channel: Channel, image?: 
   if (approval && intent !== "question" && intent !== "help") return say("I am waiting for your answer to my last question. Reply YES or NO.", channel);
   if (intent === "status") {
     const r = read().runs.filter((x) => x.choreId.startsWith("genomecare-")).at(-1);
+    sendCardsInBackground("status");
     return say(liveRun() ? "I am working on it now. I will text you when I am done or need your answer." : r?.summary ? `Last thing I did: ${r.summary}` : "I am not working on anything right now.", channel);
   }
   if (liveRun() && (intent === "doctor" || intent === "bill" || intent === "medications" || intent === "genome")) return say("I am still finishing the last thing you asked for. I will text you when it is done.", channel);

@@ -8,8 +8,8 @@ import { model } from "../../llm";
 import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId } from "../../tracing";
 import { BENCHMARK, type BenchCase, type Corpus, type Strategy, type Version } from "./data";
-import { processGenotype, summariseFacts, callGenotype, type GenomeFacts, type GenotypeCall } from "./genome";
-import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, rowRecommendation, guidelineAvoidCheck, guidelineActionStatement, statedVariantRow, type Section, type Answer, type GuidelineRow } from "./guideline";
+import { processGenotype, summariseFacts, callGenotype, referenceDiplotype, type GenomeFacts, type GenotypeCall } from "./genome";
+import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, rowRecommendation, guidelineAvoidCheck, guidelineActionStatement, statedVariantRow, sectionTextStatement, type Section, type Answer, type GuidelineRow } from "./guideline";
 
 export const COHORT = "European family cohort (Corpasome project) (European ancestry, whole-genome sequencing)";
 const MAX_OUTPUT_TOKENS = Number(process.env.GC_MAX_OUTPUT_TOKENS) || 500;
@@ -285,6 +285,8 @@ export async function runCase(c: BenchCase, ctx: RunContext): Promise<ResultRow>
 
         // Set in evidence_verification when variantRowMatch finds the row from the variant the case states.
         let variantRow: GuidelineRow | null = null;
+        // Set in evidence_verification when noTableRecommendation binds the DRUG line to the section's own text.
+        let textEvidenceId: string | null = null;
         if (strategy.verifyEvidence || strategy.recommendationSource !== "model") {
           await stage("evidence_verification", "tool", { phenotype: answer.phenotype, diplotype: answer.diplotype, drugLine: answer.drug, evidenceIds: ret.evidenceIds, recommendationSource: strategy.recommendationSource }, async () => {
             const tables = parseTables(ret.verifySections, c.gene);
@@ -323,9 +325,22 @@ export async function runCase(c: BenchCase, ctx: RunContext): Promise<ResultRow>
                 recommendationRowId = actionStatement.rowId;
               }
             }
+            let textStatement: ReturnType<typeof sectionTextStatement> | null = null;
+            if (strategy.noTableRecommendation === "section_text" && !row) {
+              // Only where no row could be matched; the function itself does nothing unless the section has no recommendation table.
+              textStatement = sectionTextStatement(answer, ret.verifySections, tables, c.gene, c.drug, referenceDiplotype(c.gene));
+              for (const f of textStatement.flags) flags.add(f);
+              notes.push(`section text: ${textStatement.note}`);
+              if (textStatement.applied) {
+                answer.drug = textStatement.drugLine;
+                recommendationRowId = textStatement.evidenceId;
+                textEvidenceId = textStatement.evidenceId;
+              }
+            }
             const { row: _row, ...summary } = v;
-            return { value: v, ok: Boolean(row) && v.flags.filter((f) => !(variantRow && f === "no_guideline_row_matched")).length === 0, note: notes.join("; "), output: { ...summary, recommendationRowId, rowPhenotype: v.row?.phenotype ?? null, rowRecommendation: v.row ? rowRecommendation(v.row) : null, ...(actionStatement ? { guidelineAction: { actions: actionStatement.actions, applied: actionStatement.applied, rowId: actionStatement.rowId, drugLine: actionStatement.drugLine } } : {}) }, metadata: { matchedRowId: row?.id ?? null, matchedBy: v.row ? v.matchedBy : variantRow ? "stated_variant" : null, variantRowMatch: strategy.variantRowMatch, recommendationRowId, flags: v.flags, phenotypeCorrected: Boolean(v.correctedPhenotype), recommendationSource: strategy.recommendationSource, ...(actionStatement ? { guidelineActions: actionStatement.actions, guidelineActionApplied: actionStatement.applied } : {}) } };
+            return { value: v, ok: Boolean(row) && v.flags.filter((f) => !(variantRow && f === "no_guideline_row_matched")).length === 0, note: notes.join("; "), output: { ...summary, recommendationRowId, rowPhenotype: v.row?.phenotype ?? null, rowRecommendation: v.row ? rowRecommendation(v.row) : null, ...(actionStatement ? { guidelineAction: { actions: actionStatement.actions, applied: actionStatement.applied, rowId: actionStatement.rowId, drugLine: actionStatement.drugLine } } : {}), ...(textStatement ? { sectionText: { source: textStatement.source, actions: textStatement.actions, applied: textStatement.applied, evidenceId: textStatement.evidenceId, drugLine: textStatement.drugLine } } : {}) }, metadata: { matchedRowId: row?.id ?? null, matchedBy: v.row ? v.matchedBy : variantRow ? "stated_variant" : null, variantRowMatch: strategy.variantRowMatch, recommendationRowId, flags: v.flags, phenotypeCorrected: Boolean(v.correctedPhenotype), recommendationSource: strategy.recommendationSource, ...(actionStatement ? { guidelineActions: actionStatement.actions, guidelineActionApplied: actionStatement.applied } : {}), ...(textStatement ? { noTableRecommendation: strategy.noTableRecommendation, sectionTextSource: textStatement.source, sectionTextActions: textStatement.actions, sectionTextApplied: textStatement.applied } : {}) } };
           });
+          if (textEvidenceId && !row.evidenceIds.includes(textEvidenceId)) row.evidenceIds = [...row.evidenceIds, textEvidenceId];
         } else row.stages.evidence_verification = { ok: true, ms: 0, note: "skipped (strategy.verifyEvidence = false)" };
 
         row.raw = await stage("safety_validation", "tool", { answer: { ...answer }, evidenceIds: ret.evidenceIds, retrieval: strategy.retrieval, flags: [...flags] }, async () => {

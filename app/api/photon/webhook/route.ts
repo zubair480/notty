@@ -1,8 +1,9 @@
-// Photon inbound: "pay the electric bill", "yes 3fa9c1", "status".
+// Photon inbound: the patient texting their GenomeCare assistant ("check my meds", "yes", "bill").
 import { config } from "@/lib/config";
 import { verifyStandardWebhook } from "@/lib/adapters/webhooks";
-import { parsePhotonInbound, recordPhotonInbound, sendPhoton, type PhotonEvent } from "@/lib/adapters/photon";
-import { handleInboundText } from "@/lib/inbound";
+import { parsePhotonInbound, recordPhotonInbound, type PhotonEvent } from "@/lib/adapters/photon";
+import { handleUserMessage } from "@/lib/genomecare/assistant";
+import { markSeen } from "@/lib/genomecare/phone";
 
 export const runtime = "nodejs";
 
@@ -30,7 +31,9 @@ export async function POST(req: Request) {
   // Unknown event types and duplicates are acknowledged with 2xx so Photon does not retry them.
   if (!firstTime(req.headers.get("webhook-id") ?? evt.id)) return Response.json({ ok: true, duplicate: true });
   const inbound = parsePhotonInbound(evt);
+  // The app also reads new messages from Photon directly; whichever sees a message first answers it.
+  if (inbound && !markSeen(inbound.messageId)) return Response.json({ ok: true, duplicate: true });
   const text = recordPhotonInbound(evt);
-  if (text) await sendPhoton(await handleInboundText(text, "photon"), { replyTo: inbound?.messageId, spaceId: inbound?.spaceId, senderId: inbound?.senderId });
+  if (text) await handleUserMessage(text, "photon");
   return Response.json({ ok: true });
 }

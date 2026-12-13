@@ -5,7 +5,7 @@ import { read, update, id, now, type Approval } from "../store";
 import { checkSpend } from "./policy";
 import { notify } from "../adapters/notify";
 
-export type ApprovalInput = { runId: string; action: string; payee: string; amountUsd: number; reason: string };
+export type ApprovalInput = { runId: string; action: string; payee: string; amountUsd: number; reason: string; /** Plain-language question to send instead of the default wording. */ message?: string };
 
 export function spentTodayUsd(): number {
   const today = new Date().toISOString().slice(0, 10);
@@ -36,7 +36,8 @@ export function consumeApproval(runId: string): Approval | undefined {
 
 export async function requestApproval(input: ApprovalInput, opts: { waitMs?: number; pollMs?: number } = {}): Promise<Approval> {
   const limit = checkSpend(input, spentTodayUsd(), config.trust);
-  const approval: Approval = { id: id("apr"), ...input, status: "pending", createdAt: now() };
+  const { message: _message, ...stored } = input;
+  const approval: Approval = { id: id("apr"), ...stored, status: "pending", createdAt: now() };
   if (!limit.ok) {
     approval.status = "denied";
     approval.decidedBy = `policy: ${limit.reason}`;
@@ -47,8 +48,9 @@ export async function requestApproval(input: ApprovalInput, opts: { waitMs?: num
 
   const short = approval.id.slice(-6);
   await notify(
-    `Approve ${input.action}: $${input.amountUsd.toFixed(2)} to ${input.payee}?\n${input.reason}\n` +
-      `Reply "yes ${short}" or "no ${short}", or open ${config.appUrl}`,
+    input.message ??
+      `Approve ${input.action}: $${input.amountUsd.toFixed(2)} to ${input.payee}?\n${input.reason}\n` +
+        `Reply "yes ${short}" or "no ${short}", or open ${config.appUrl}`,
   );
 
   const deadline = Date.now() + (opts.waitMs ?? config.trust.approvalTimeoutSec * 1000);

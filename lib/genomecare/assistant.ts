@@ -1,0 +1,150 @@
+// The phone is the product. This is the agent you text: it answers in plain words, asks before it acts,
+// and reports back. Everything it says about medications comes from the deterministic findings; the
+// language model is used only to work out what a free-form message is asking for.
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import { model } from "../llm";
+import { read, update, id, now, type Run } from "../store";
+import { decide } from "../trust/approvals";
+import { sendPhoton } from "../adapters/photon";
+import { runDispute } from "./dispute";
+import { runFollowup, buildReviewRequest } from "./followup";
+import { retrieveRecords, loadRetrievedRecords } from "./records";
+import { checkMedications, wordingProblems } from "./rules";
+import { loadGenotype } from "./pharmcat";
+import { medications as directMeds, labs as directLabs, fixtureGenotype } from "./data";
+
+export type Channel = "photon" | "console";
+const INTENTS = ["greet", "medications", "doctor", "bill", "yes", "no", "status", "help"] as const;
+type Intent = (typeof INTENTS)[number];
+
+/** Say something to the user. Phone replies go out by iMessage; console replies stay on the live screen. */
+async function say(text: string, channel: Channel) {
+  const bad = wordingProblems(text);
+  if (bad.length) throw new Error(`Assistant message breaks the wording rules: ${bad.join(", ")}`);
+  if (channel === "photon") return sendPhoton(text);
+  update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "out", text, at: now() }));
+}
+
+const HELP = "Here is what I can do:\n\n• MEDS: check your medications against your genome and records\n• DOCTOR: ask your cardiologist to review anything I flag\n• BILL: check your pharmacy bill for mistakes\n• STATUS: what I am working on\n\nI always ask before I send or file anything.";
+
+function quickIntent(text: string): Intent | undefined {
+  const t = text.trim().toLowerCase();
+  if (/^(yes|y|yep|yeah|ok|okay|sure|approve|send it|go ahead|do it)\b/.test(t)) return "yes";
+  if (/^(no|n|nope|don'?t|stop|cancel|deny)\b/.test(t)) return "no";
+  if (/^(hi|hey|hello|start|yo)\b/.test(t)) return "greet";
+  if (/^(help|menu|options|\?)$/.test(t)) return "help";
+  if (/\b(status|progress|update)\b/.test(t)) return "status";
+  if (/\b(doctor|cardiologist|dr\.?|care team|physician)\b/.test(t)) return "doctor";
+  if (/\b(bill|charge|charged|pharmacy|dispute|refund|invoice|statement)\b/.test(t)) return "bill";
+  if (/\b(med|meds|medication|medications|medicine|pill|pills|prescription|prescriptions|drug|genome|gene|dna)\b/.test(t)) return "medications";
+  return undefined;
+}
+
+/** Free-form messages: ask the model which of our fixed intents this is. It never writes the reply. */
+async function modelIntent(text: string): Promise<Intent> {
+  try {
+    const { output } = await generateText({
+      model: model(),
+      output: Output.object({ schema: z.object({ intent: z.enum(INTENTS) }) }),
+      prompt: `A patient texted their health assistant. Classify the message into exactly one intent.\n- medications: wants their medications checked or explained\n- doctor: wants their doctor or care team contacted\n- bill: about a pharmacy bill, charge or dispute\n- status: asks what is happening\n- yes / no: answers a pending question\n- greet: a greeting\n- help: anything else\n\nMessage: ${JSON.stringify(text.slice(0, 400))}`,
+    });
+    return output.intent;
+  } catch {
+    return "help";
+  }
+}
+
+const liveRun = () => read().runs.find((r) => r.choreId.startsWith("genomecare-") && (r.status === "running" || r.status === "waiting_approval"));
+const pendingApproval = () => read().approvals.find((a) => a.status === "pending");
+
+function currentFindings() {
+  const rec = loadRetrievedRecords();
+  const meds = rec?.medications.length ? rec.medications : directMeds;
+  const labs = rec?.medications.length ? rec.labs : directLabs;
+  return { meds, findings: checkMedications(meds, loadGenotype() ?? fixtureGenotype, labs), connected: Boolean(rec) };
+}
+
+/** Sign in to the patient portal and read the records, recorded as a run so the live screen can show it. */
+async function connectRecords(): Promise<boolean> {
+  const run: Run = { id: id("run"), userId: "me", choreId: "genomecare-records", status: "running", steps: [], startedAt: now() };
+  update((db) => void db.runs.push(run));
+  const patch = (p: Partial<Run>) => update((db) => void Object.assign(db.runs.find((r) => r.id === run.id)!, p));
+  try {
+    const rec = await retrieveRecords({ onStart: (viewerUrl) => patch({ viewerUrl }) });
+    patch({
+      status: "succeeded", traceId: rec.traceId, endedAt: now(),
+      steps: rec.steps.map((s) => ({ at: now(), tool: `browser.${s.step}`, input: {}, output: s.note ?? (s.ok ? "ok" : "failed") })),
+      summary: `Retrieved ${rec.medications.length} medications and ${rec.labs.length} lab results from the patient portal.`,
+      result: { outcome: "records_retrieved", ms: rec.ms, toolCalls: rec.steps.length },
+    });
+    return true;
+  } catch (e) {
+    patch({ status: "failed", endedAt: now(), error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
+    return false;
+  }
+}
+
+async function checkMedicationsFlow(channel: Channel) {
+  if (!loadRetrievedRecords()) {
+    await say("Let me sign in to your patient portal and read your records. One moment.", channel);
+    if (!(await connectRecords())) return say("I could not reach your patient portal just now. Please try again in a minute.", channel);
+  }
+  const { meds, findings } = currentFindings();
+  const review = findings.filter((f) => f.kind === "review");
+  const gaps = findings.filter((f) => f.kind === "missing_genetic" || f.kind === "missing_lab");
+  const lines = [`I checked your ${meds.length} medications against your genome and your records.`];
+  if (review.length) lines.push(`${review.length} ${review.length === 1 ? "needs" : "need"} your doctor's review:\n${review.map((f) => `• ${f.title}`).join("\n")}`);
+  else lines.push("None of my rules flagged anything for your doctor to review.");
+  if (gaps.length) lines.push(`I could not fully check ${gaps.length}:\n${gaps.map((f) => `• ${f.title}`).join("\n")}`);
+  lines.push(review.length ? "Reply DOCTOR and I will ask your cardiologist to review these. Reply BILL to check your pharmacy bill." : "Reply BILL to check your pharmacy bill.");
+  lines.push("These are flags from published guidance for a professional to look at. Please keep taking your medications as prescribed unless your care team tells you otherwise.");
+  return say(lines.join("\n\n"), channel);
+}
+
+async function doctorFlow(channel: Channel) {
+  if (!buildReviewRequest()) return say("Nothing is flagged for your doctor right now, so there is nothing to send.", channel);
+  await say("I will draft a message to your cardiologist in your patient portal now. I will ask you before I send it.", channel);
+  const run = await runFollowup();
+  const r = (run.result ?? {}) as { outcome?: string; reference?: string; recipient?: string };
+  if (r.outcome === "message_sent") return say(`Sent. ${String(r.recipient).split(" · ")[0]}'s office received your review request. Reference ${r.reference}. I will let you know when they reply.`, channel);
+  if (r.outcome === "not_authorized") return say("Okay, I did not send anything.", channel);
+  return say("I could not send the message. Nothing was sent. Please try again in a minute.", channel);
+}
+
+async function billFlow(channel: Channel) {
+  await say("I will sign in to your pharmacy account and go through your statement now.", channel);
+  const run = await runDispute();
+  const r = (run.result ?? {}) as { outcome?: string; reference?: string; amountUsd?: number };
+  if (r.outcome === "dispute_filed") return say(`Done. I filed a dispute for the duplicate $${Number(r.amountUsd).toFixed(2)} charge. Reference ${r.reference}. I checked the statement afterwards and the charge now shows as disputed.`, channel);
+  if (r.outcome === "no_dispute_needed") return say("I went through your pharmacy statement and every charge looks distinct. Nothing to dispute.", channel);
+  if (r.outcome === "already_disputed") return say("There is a duplicate charge on your statement, and a dispute for it is already open. I did not file another one.", channel);
+  if (r.outcome === "not_authorized") return say("Okay, I did not file anything.", channel);
+  return say("I could not finish checking your pharmacy bill. Nothing was filed. Please try again in a minute.", channel);
+}
+
+/** Handle one message from the user. Long work continues in the background; replies arrive as it progresses. */
+export async function handleUserMessage(text: string, channel: Channel): Promise<void> {
+  if (channel === "console") update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "in", text, at: now() }));
+  const intent = quickIntent(text) ?? (await modelIntent(text));
+  const approval = pendingApproval();
+
+  if (intent === "yes" || intent === "no") {
+    if (!approval) return say("Nothing is waiting for your answer right now.", channel);
+    decide(approval.id, intent === "yes", channel === "photon" ? "phone" : "console");
+    return say(intent === "yes" ? "Okay, going ahead now." : "Okay, I will not do that.", channel);
+  }
+  if (approval) return say("I am waiting for your answer to my last question. Reply YES or NO.", channel);
+  if (intent === "status") {
+    const r = read().runs.filter((x) => x.choreId.startsWith("genomecare-")).at(-1);
+    return say(liveRun() ? "I am working on it now. I will text you when I am done or need your answer." : r?.summary ? `Last thing I did: ${r.summary}` : "I am not working on anything right now.", channel);
+  }
+  if (liveRun() && (intent === "doctor" || intent === "bill" || intent === "medications")) return say("I am still finishing the last thing you asked for. I will text you when it is done.", channel);
+
+  const background = (p: Promise<unknown>) => void p.catch((e) => console.error("[assistant]", e instanceof Error ? e.message : e));
+  if (intent === "medications") return background(checkMedicationsFlow(channel));
+  if (intent === "doctor") return background(doctorFlow(channel));
+  if (intent === "bill") return background(billFlow(channel));
+  if (intent === "greet") return say(`Hi, I am your GenomeCare assistant.\n\n${HELP}`, channel);
+  return say(HELP, channel);
+}

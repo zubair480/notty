@@ -1,0 +1,212 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import "./live.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--lv-sans" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--lv-mono" });
+
+type Msg = { id: string; channel: "photon" | "console"; direction: "in" | "out"; text: string; at: string; mocked: boolean };
+type Step = { at: string; tool: string; input: unknown; output: unknown };
+type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number } };
+type Live = {
+  messages: Msg[];
+  run: Run | null;
+  approval: { id: string; action: string; payee: string; amountUsd: number; reason: string } | null;
+  history: { id: string; choreId: string; status: string; summary: string; traceId: string | null; traceUrl: string | null; startedAt: string; steps: number }[];
+  setup: { recordsConnected: boolean; genomeProcessed: boolean };
+  phone: { live: boolean; reading: boolean; error: string | null };
+};
+
+const JOB: Record<string, { title: string; site: string }> = {
+  "genomecare-records": { title: "Reading your records", site: "portal.harborview.example" },
+  "genomecare-followup": { title: "Messaging your cardiologist", site: "portal.harborview.example/messages" },
+  "genomecare-dispute": { title: "Checking your pharmacy bill", site: "tidewater-pharmacy.example/billing" },
+};
+const LABEL: Record<string, string> = {
+  open_login: "Opened the pharmacy sign-in page", open_portal: "Opened the patient portal", fill_username: "Entered the username", fill_password: "Entered the password",
+  sign_in: "Signed in", read_statement: "Read the billing statement", read_open_disputes: "Checked for disputes already open", find_duplicates: "Compared the charges for duplicates",
+  patient_authorization: "Asked you for permission", open_dispute_form: "Opened the dispute form", select_reason: "Chose the reason", fill_details: "Wrote the dispute details",
+  submit_dispute: "Submitted the dispute", read_confirmation: "Read the confirmation", reopen_statement: "Reopened the statement", verify_on_statement: "Confirmed it on the statement",
+  read_records: "Read medications and lab results", open_message_form: "Opened a new message", select_recipient: "Chose the recipient", fill_subject: "Wrote the subject",
+  fill_message: "Wrote the message", send_message: "Sent the message",
+};
+const kindOf = (tool: string) => tool.split(".")[0];
+const nameOf = (tool: string) => tool.split(".").slice(1).join(".");
+const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+function detail(s: Step): string {
+  const o = s.output as Record<string, unknown> | string | null;
+  if (!o || o === "ok") return "";
+  if (typeof o === "string") return o;
+  if ("error" in o) return String(o.error);
+  if ("authorized" in o) return o.authorized ? "You said yes" : "You said no";
+  if ("rows" in o) return `${o.rows} charges on the statement`;
+  if ("evidenceIds" in o) return (o.evidenceIds as string[]).length ? `Match: ${(o.evidenceIds as string[]).join(" and ")}` : "No duplicates";
+  if ("openDisputes" in o) return (o.openDisputes as string[]).length ? `Already open: ${(o.openDisputes as string[]).join(", ")}` : "None open";
+  if ("reference" in o && o.reference) return `Reference ${o.reference}`;
+  if ("disputedOnStatement" in o) return o.disputedOnStatement ? "Charge shows as disputed" : "Not shown as disputed";
+  return "";
+}
+
+const ICON: Record<string, string> = {
+  permission: "M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z",
+  validation: "M5 12.5l4.2 4.2L19 7",
+  tool: "M4 7h16M4 12h10M4 17h13",
+  browser: "M3.5 6.5h17v11h-17zM3.5 9.5h17",
+};
+function Icon({ kind }: { kind: string }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICON[kind] ?? ICON.browser} />
+    </svg>
+  );
+}
+
+export default function LivePage() {
+  const [data, setData] = useState<Live>();
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const thread = useRef<HTMLDivElement>(null);
+  const trace = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let stop = false;
+    const tick = () => fetch("/api/live").then((r) => (r.ok ? r.json() : undefined)).then((d) => !stop && d && setData(d)).catch(() => {});
+    tick();
+    const t = setInterval(tick, 1500);
+    return () => { stop = true; clearInterval(t); };
+  }, []);
+  useEffect(() => void thread.current?.scrollTo({ top: thread.current.scrollHeight, behavior: "smooth" }), [data?.messages.length]);
+  useEffect(() => void trace.current?.scrollTo({ top: trace.current.scrollHeight, behavior: "smooth" }), [data?.run?.steps.length, data?.run?.id]);
+
+  async function send(t: string) {
+    if (!t.trim() || sending) return;
+    setSending(true);
+    setText("");
+    await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) }).catch(() => {});
+    setSending(false);
+  }
+
+  const run = data?.run ?? null;
+  const live = run && (run.status === "running" || run.status === "waiting_approval");
+  const job = run ? JOB[run.choreId] : undefined;
+  const last = run?.steps.at(-1);
+
+  return (
+    <div className={`lv ${inter.variable} ${mono.variable}`}>
+      <header className="lv-top">
+        <a className="lv-brand" href="/"><span className="lv-logo" aria-hidden="true" />GenomeCare<em>Live console</em></a>
+        <nav className="lv-nav">
+          <span className={`lv-chip ${data?.phone.live ? "ok" : ""}`}><i />{data?.phone.live ? "iMessage connected" : "iMessage not connected"}</span>
+          <a href="/">Setup</a>
+          <a href="/eval">Evaluation</a>
+        </nav>
+      </header>
+
+      <main className="lv-grid">
+        {/* 1. The conversation: the product the patient actually uses. */}
+        <section className="lv-panel">
+          <div className="lv-head"><h2>Conversation</h2><span>What the patient sees on their phone</span></div>
+          <div className="lv-thread" ref={thread}>
+            {!data?.messages.length && <p className="lv-empty">No messages yet. Text the agent from your phone, or type below.</p>}
+            {data?.messages.map((m) => (
+              <div key={m.id} className={`lv-msg ${m.direction}`}>
+                <div className="lv-bubble">{m.text}</div>
+                <small>{time(m.at)} · {m.channel === "photon" ? (m.mocked ? "not delivered" : "iMessage") : "typed here"}</small>
+              </div>
+            ))}
+            {live && run.status === "running" && <div className="lv-msg out"><div className="lv-bubble typing"><i /><i /><i /></div></div>}
+          </div>
+          {data?.approval && (
+            <div className="lv-ask">
+              <p>The agent is waiting for an answer.</p>
+              <div><button className="lv-btn" onClick={() => send("No")}>Reply No</button><button className="lv-btn pri" onClick={() => send("Yes")}>Reply Yes</button></div>
+            </div>
+          )}
+          <div className="lv-compose">
+            <div className="lv-quick">
+              {["Check my meds", "Ask my doctor", "Check my bill"].map((q) => <button key={q} onClick={() => send(q)} disabled={sending}>{q}</button>)}
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message the agent" aria-label="Message the agent" />
+              <button className="lv-send" type="submit" disabled={!text.trim() || sending} aria-label="Send">↑</button>
+            </form>
+          </div>
+        </section>
+
+        {/* 2. The real browser the agent is driving. */}
+        <section className="lv-panel lv-stage">
+          <div className="lv-head"><h2>Agent browser</h2><span>{live ? job?.title : "Idle"}</span></div>
+          <div className="lv-browser">
+            <div className="lv-chrome"><i /><i /><i /><div className="lv-url">{live ? job?.site : "about:blank"}</div>{live && <b>Live</b>}</div>
+            <div className="lv-view">
+              {live && run.viewerUrl ? (
+                <iframe src={run.viewerUrl} title="Live view of the browser the agent is controlling" />
+              ) : (
+                <div className="lv-idle">
+                  {run ? (
+                    <>
+                      <span className={`lv-result ${run.status}`}>{run.status === "succeeded" ? "Finished" : run.status === "failed" ? "Did not finish" : "Working"}</span>
+                      <h3>{JOB[run.choreId]?.title ?? "Last task"}</h3>
+                      <p>{run.summary ?? run.error ?? ""}</p>
+                    </>
+                  ) : (
+                    <>
+                      <h3>Nothing running</h3>
+                      <p>When the patient texts a request, the browser the agent controls appears here.</p>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          <p className="lv-now">{live ? (run.status === "waiting_approval" ? "Paused. Waiting for the patient to reply." : last ? `${LABEL[nameOf(last.tool)] ?? nameOf(last.tool)}.` : "Starting a cloud browser.") : "Synthetic patient, simulated sites and payments."}</p>
+        </section>
+
+        {/* 3. The trace: every action, as it happens. */}
+        <section className="lv-panel">
+          <div className="lv-head">
+            <h2>Trace</h2>
+            <span>{run ? `${run.steps.length} action${run.steps.length === 1 ? "" : "s"}` : "No run yet"}</span>
+          </div>
+          <div className="lv-trace" ref={trace}>
+            {run && (
+              <div className="lv-runhead">
+                <div><strong>{job?.title ?? run.choreId}</strong><span className={`lv-pill ${run.status}`}>{run.status === "waiting_approval" ? "waiting for you" : run.status}</span></div>
+                {run.traceId && (run.result?.traceUrl ? <a href={run.result.traceUrl} target="_blank" rel="noreferrer">Open in traceroot ↗</a> : <code>{run.traceId.slice(0, 16)}…</code>)}
+              </div>
+            )}
+            <ol className="lv-steps">
+              {run?.steps.map((s, i) => {
+                const d = detail(s);
+                const failed = typeof s.output === "object" && s.output !== null && "error" in (s.output as object);
+                return (
+                  <li key={i} className={`${kindOf(s.tool)}${failed ? " failed" : ""}`}>
+                    <span className="lv-node"><Icon kind={kindOf(s.tool)} /></span>
+                    <div><p>{LABEL[nameOf(s.tool)] ?? nameOf(s.tool)}</p>{d && <small>{d}</small>}</div>
+                    <time>{time(s.at)}</time>
+                  </li>
+                );
+              })}
+              {live && <li className="pending"><span className="lv-node"><i className="lv-spin" /></span><div><p>{run.status === "waiting_approval" ? "Waiting for the patient" : "Working"}</p></div></li>}
+            </ol>
+            {!run && <p className="lv-empty">Each thing the agent does shows up here as it happens.</p>}
+            {(data?.history.length ?? 0) > 1 && (
+              <div className="lv-history">
+                <h3>Earlier</h3>
+                {data!.history.slice(1, 6).map((h) => (
+                  <div key={h.id}>
+                    <span className={`lv-dot ${h.status}`} />
+                    <p>{JOB[h.choreId]?.title ?? h.choreId}<small>{time(h.startedAt)} · {h.steps} actions</small></p>
+                    {h.traceUrl && <a href={h.traceUrl} target="_blank" rel="noreferrer">Trace ↗</a>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

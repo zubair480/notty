@@ -130,7 +130,8 @@ async function billFlow(channel: Channel) {
 /** Handle one message from the user. Long work continues in the background; replies arrive as it progresses. */
 export async function handleUserMessage(text: string, channel: Channel): Promise<void> {
   if (channel === "console") update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "in", text, at: now() }));
-  const intent = quickIntent(text) ?? (await modelIntent(text));
+  const quick = quickIntent(text);
+  const intent = quick ?? (await modelIntent(text));
   const approval = pendingApproval();
 
   if (intent === "yes" || intent === "no") {
@@ -152,5 +153,7 @@ export async function handleUserMessage(text: string, channel: Channel): Promise
   if (intent === "doctor") return background(doctorFlow(channel));
   if (intent === "bill") return background(billFlow(channel));
   if (intent === "greet") return say(`Hi, I am your GenomeCare assistant.\n\n${HELP}`, channel);
+  // Small talk or anything unrecognised: answer briefly, and only show the full menu when it was asked for.
+  if (!quick) return say("I am here whenever you need me. You can ask me to check your medications, ask your doctor about anything I flagged, or check your pharmacy bill.", channel);
   return say(HELP, channel);
 }

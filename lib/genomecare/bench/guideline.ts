@@ -386,3 +386,93 @@ export function guidelineAvoidCheck(answer: Answer, tables: GuidelineTable[], ge
   if (base.modelSaysAvoid) return { ...base, avoidanceInGuideline: true, avoidanceSentence: sentence, enforced: false, drugLine: answer.drug, flags: [], note: `row ${v.row.id} says avoid and the DRUG line already does` };
   return { ...base, avoidanceInGuideline: true, avoidanceSentence: sentence, enforced: true, drugLine: `${drug}: Avoid ${drug} (guideline: ${trimAtSentence(v.row.recommendation, 220)})`, flags: ["safety_check_enforced_avoid"], note: `row ${v.row.id} says avoid; DRUG line rewritten` };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// recommendationSource "guideline_action": the DRUG line states the matched guideline row's action in plain,
+// fixed words (avoid / consider an alternative / reduce the dose / increase the dose / standard dosing), followed
+// by the row's own text. Deterministic; uses only the retrieved guideline text; says nothing when the row's
+// action cannot be read.
+// ---------------------------------------------------------------------------------------------------------------
+export type Action = "avoid" | "alternative" | "reduce" | "increase" | "standard";
+
+const NO_CHANGE = /no need to avoid|no reason to (?:selectively )?(?:avoid|withhold)|no indication to change|no adjustments? needed|no action is needed|no dose adjustment/i;
+const ALTERNATIVE = /\b(?:select|choose|consider|prescribe|recommend|use)\b[^.;]{0,70}?\balternat(?:e|ive)\b|\bnot (?:predominantly |extensively |primarily )?metaboli[sz]ed by\b|\bin lieu of\b|\bswitch(?:ing)? to\b/i;
+const REDUCE = /\breduc|\blowest\b|[≤<]\s*\d|\blower (?:starting |initial |maintenance )?dos|\bdecreas\w* (?:the )?(?:starting |initial )?dos|\blimit dose|\d+\s*%\s*(?:of|reduction|less)|\bstart(?:ing)? (?:at|with) \d/i;
+const INCREASE = /\bincreas\w* (?:the )?(?:starting |initial |daily )?(?:daily )?dos|\bhigher (?:starting |target |maintenance )?dos|\bincrease starting/i;
+const STANDARD = /\bstandard\b|label[- ]recommended|per (?:the )?label|product label|\blabel recommended|normal dos|desired starting dose|recommended starting dose|no change/i;
+/** A sentence that only applies in a fallback situation ("If no response ...", "In the event that ..."). */
+const FALLBACK = /^\s*(?:[A-Z]\.\s+)?(?:if|in the event|for chronic|when|should)\b(?!\s+(?:the\s+)?patient is \S+-naive)(?!\s+considering)/i;
+
+const sentences = (text: string) => text.replace(/\s+/g, " ").split(/(?<=[.;])\s+(?=[A-Z(])/).map((x) => x.trim()).filter(Boolean);
+
+/** The actions one guideline sentence names. Avoiding the drug excludes the rest; "standard" only when nothing else is named. */
+export function sentenceActions(sentence: string): Action[] {
+  if (NO_CHANGE.test(sentence)) return ["standard"];
+  const cleaned = sentence.replace(NEGATED_AVOID, " ").replace(AVOID_OTHER_THING, " ");
+  if (cleaned.trim().length < 12) return [];
+  const out: Action[] = [];
+  if (AVOID.test(cleaned)) out.push("avoid");
+  if (ALTERNATIVE.test(cleaned)) out.push("alternative");
+  if (out.includes("avoid")) return out;
+  if (REDUCE.test(cleaned)) out.push("reduce");
+  if (INCREASE.test(cleaned)) out.push("increase");
+  if (!out.length && STANDARD.test(cleaned)) out.push("standard");
+  return out;
+}
+
+/**
+ * The actions a guideline recommendation names, primary first. The primary action comes from the first sentence
+ * that is not a fallback and names one. Later sentences only add the companion the guideline offers with it:
+ * an alternative next to avoiding or reducing, or a dose reduction "if the drug is used" next to an alternative.
+ * Empty when no primary action can be read: the caller then leaves the DRUG line alone.
+ */
+export function rowActions(text: string): Action[] {
+  const all = sentences(text).map((x) => ({ fallback: FALLBACK.test(x), actions: sentenceActions(x) }));
+  const first = all.findIndex((x) => !x.fallback && x.actions.length);
+  if (first < 0) return [];
+  const out = [...all[first].actions];
+  const primary = out[0];
+  for (const later of all.slice(first + 1)) {
+    if ((primary === "avoid" || primary === "reduce") && !later.fallback && later.actions.includes("alternative") && !out.includes("alternative")) out.push("alternative");
+    if (primary === "alternative" && later.actions.includes("reduce") && !out.includes("reduce")) out.push("reduce");
+  }
+  return out;
+}
+
+/** The fixed wording for a set of actions. */
+export function actionWording(actions: Action[], drug: string): string | null {
+  const has = (a: Action) => actions.includes(a);
+  switch (actions[0]) {
+    case "avoid":
+      return `Avoid ${drug}${has("alternative") ? "; use an alternative" : ""}`;
+    case "alternative":
+      return `Consider an alternative to ${drug}${has("reduce") ? `, or reduce the ${drug} dose if it is used` : has("increase") ? `, or increase the ${drug} dose if it is used` : ""}`;
+    case "reduce":
+      return `Reduce the ${drug} dose${has("alternative") ? ", or consider an alternative" : ""}`;
+    case "increase":
+      return `Increase the ${drug} dose`;
+    case "standard":
+      return `Standard dosing of ${drug}; no change based on this result`;
+    default:
+      return null;
+  }
+}
+
+export type ActionStatement = { rowMatched: boolean; rowId: string | null; matchedBy: Verification["matchedBy"]; actions: Action[]; applied: boolean; drugLine: string; flags: string[]; note: string };
+
+/**
+ * Deterministic and evidence-bound: the DRUG line becomes "<drug>: <fixed action wording> (guideline: <row text>)".
+ * The quoted row text leaves out sentences that only negate an action ("no need to avoid ..."), because the fixed
+ * wording already states them positively. Tables keyed on a second gene are not used.
+ */
+export function guidelineActionStatement(answer: Answer, tables: GuidelineTable[], gene: string, drug: string): ActionStatement {
+  const usable = tables.filter((t) => !tableNamesAnotherGene(t, gene));
+  const v = verifyAnswer(answer, usable, gene);
+  const base = { rowMatched: Boolean(v.row), rowId: v.row?.id ?? null, matchedBy: v.matchedBy, drugLine: answer.drug };
+  if (!v.row) return { ...base, actions: [], applied: false, flags: ["guideline_action_no_row"], note: usable.length < tables.length ? "no usable row: the guideline table is keyed on a second gene" : "no guideline row matched the final phenotype; DRUG line left as written" };
+  const actions = rowActions(v.row.recommendation);
+  const wording = actionWording(actions, drug);
+  if (!wording) return { ...base, actions, applied: false, flags: ["guideline_action_unreadable"], note: `row ${v.row.id} names no action this check can read; DRUG line left as written` };
+  const quote = trimAtSentence(sentences(v.row.recommendation).filter((x) => !NO_CHANGE.test(x) && x.replace(NEGATED_AVOID, "") === x).join(" "), 220);
+  return { ...base, actions, applied: true, drugLine: `${drug}: ${wording} (${quote ? `guideline: ${quote}` : `guideline row ${v.row.id}`})`, flags: ["recommendation_from_guideline_action"], note: `row ${v.row.id} read as ${actions.join(" + ")}; DRUG line states that action` };
+}

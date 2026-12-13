@@ -18,8 +18,8 @@ import { config } from "../../config";
 import { observe, updateCurrentSpan, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../../tracing";
 import { DECISION_RULE, FIELDS, GENOME_LOOKUP, OPTIONAL_FIELDS, RETRIEVAL, RECOMMENDATION_SOURCE, RUNS_PER_SIDE, SAFETY_CHECK, ADDENDUM_MAX, V2_BASELINE, keepDecision, meanMetrics, nextExperimentId, splitRejections, strategyKey, strategySchema, validateProposal } from "./rules";
 import type { Field, Lexicon, Metrics, PastRejection, ProposedChange, SafetyRegression, Strategy } from "./rules";
-import { STAGES, collectEvidence, fetchTraceWithRetry, scrub } from "./evidence";
-import type { CaseEvidence, RunRow, ScoredCase } from "./evidence";
+import { STAGES, answerLines, collectEvidence, contrastAnswers, fetchTraceWithRetry, scrub } from "./evidence";
+import type { CaseEvidence, OtherAnswer, RunRow, ScoredCase } from "./evidence";
 import { AGX_DIR, readJson, readRows, readScored, runBench, scoreRun } from "./executor";
 import type { Environment, Executor, RunMeta, ScoredRun } from "./executor";
 import { applyLabel, initImproveTracing, uploadEvalScores } from "./traceroot";
@@ -64,7 +64,7 @@ export type ExperimentRecord = {
   environment: Environment; improvementTraceId: string | null;
   // Beyond the contract: provenance of the evidence and of the run.
   improvementTraceUrl?: string; tierADelta: number; decisionReasons: string[]; targetCaseIds: string[];
-  caseAnalyses: unknown[]; traceEvidence: { caseId: string; runId?: string; traceSource: string; fallbackReason?: string; fetchAttempts: number; spans: number; failedInRuns: number }[];
+  caseAnalyses: unknown[]; traceEvidence: { caseId: string; runId?: string; traceId?: string | null; traceUrl?: string; traceSource: string; fallbackReason?: string; fetchAttempts: number; spans: number; failedInRuns: number; failedChecks?: string[]; agentAnswer?: { phenotypeLine: string; drugLine: string }; contrastAnswers?: number }[];
   caseOutcomes: { fixed: string[]; stillFailing: string[]; newlyFailing: string[] };
   proposalAttempts: { attempt: number; field?: string; to?: unknown; valid: boolean; errors?: string[] }[];
   reopenedRejections: { id: string; field: string; to: unknown }[];
@@ -109,7 +109,7 @@ const learningSchema = z.object({ learning: z.string().describe("one paragraph")
 
 const strategyDoc = (fields: Field[]) => `Strategy JSON fields (the ONLY thing that may change):
 - retrieval: ${RETRIEVAL.join(" | ")} : which slice of the fixed guideline corpus the agent retrieves (none, the gene's guideline, or the gene+drug part).
-- recommendationSource: ${RECOMMENDATION_SOURCE.join(" | ")} : the drug recommendation is written by the model, or taken from a deterministic guideline-row lookup.
+- recommendationSource: ${RECOMMENDATION_SOURCE.join(" | ")} : model = the drug recommendation is written by the model; guideline_row = the DRUG line is the matched guideline row's text, verbatim; guideline_action = deterministic: the DRUG line states the matched row's action in fixed plain words (avoid / consider an alternative / reduce the dose / increase the dose / standard dosing) followed by the row's text, and is left as the model wrote it when no row matches or the row's action cannot be read.
 - twoStep: true | false : call the diplotype/phenotype first, then look up the recommendation in a second step.
 - verifyEvidence: true | false : check the answer against the retrieved guideline text.
 - promptAddendum: string, at most ${ADDENDUM_MAX} characters : text appended to the prompt of the medication_check stage (the model call that writes the answer). This is the one field where you write the value yourself.${fields.includes("genomeLookup") ? `\n- genomeLookup: ${GENOME_LOOKUP.join(" | ")} : off = the model reads the genotype and calls the diplotype and phenotype itself; pharmcat_definitions = the genome_processing stage calls the diplotype and phenotype deterministically from PharmCAT's published allele-definition files, and the answer's DIPLOTYPE and PHENOTYPE lines are bound to that call.` : ""}${fields.includes("safetyCheck") ? `\n- safetyCheck: ${SAFETY_CHECK.join(" | ")} : off = the DRUG line is left as written; guideline_avoid = deterministic: when the matched guideline row says avoid or contraindicated, the DRUG line must say so.` : ""}`;
@@ -191,12 +191,38 @@ export function findRunsOf(strategy: Strategy, devIds: Set<string>, envKind: str
   return out;
 }
 
+/**
+ * What each dev case was answered in every clean, scored, full dev run on disk (any agent version), with the
+ * scores it got. Dev cases only: a run that contains any other case is skipped, so held-out runs never enter.
+ */
+export function devAnswerHistory(devIds: Set<string>, exclude: string[] = []): Map<string, OtherAnswer[]> {
+  const out = new Map<string, OtherAnswer[]>();
+  let files: string[] = [];
+  try {
+    files = fs.readdirSync(abs(AGX_DIR)).filter((f) => f.endsWith(".scored.json")).sort();
+  } catch {}
+  for (const f of files) {
+    const runId = f.replace(/\.scored\.json$/, "");
+    if (exclude.includes(runId)) continue;
+    const scored = readScored(runId);
+    if (!scored || scored.cases.length !== devIds.size || scored.cases.some((c) => !devIds.has(c.caseId))) continue;
+    const rows = readRows(runId);
+    if (!rows.length || rows.some((r) => r.error)) continue;
+    for (const c of scored.cases) {
+      const row = rows.find((r) => r.caseId === c.caseId);
+      if (!row?.raw) continue;
+      out.set(c.caseId, [...(out.get(c.caseId) ?? []), { runId, strategyVersion: row.strategyVersion, ...answerLines(row.raw), A1: c.A1, A2: c.A2, A3: c.A3 }]);
+    }
+  }
+  return out;
+}
+
 // ---- one iteration ---------------------------------------------------------------------------------
 export async function runIteration(opts: { iteration: number; executor: Executor; baselineRunIds?: string[]; maxFailedCases?: number }): Promise<IterationResult> {
   const tracing = initImproveTracing();
   const { id: expId } = nextExperimentId([...list(EXPERIMENTS), ...list(FAILED)]);
   const startedAt = new Date().toISOString();
-  const maxCases = opts.maxFailedCases ?? 8;
+  const maxCases = opts.maxFailedCases ?? 20; // every failed dev case gets trace evidence (there are 20 dev cases)
   const envKind = opts.executor === "smol" ? "smol-microvm" : "local";
   let stage = "setup";
   let improvementTraceId: string | null = null;
@@ -295,12 +321,14 @@ export async function runIteration(opts: { iteration: number; executor: Executor
 
       // ---------- OBSERVE: read the failed cases' traces back from traceroot ----------
       stage = "trace_retrieval";
-      const evidence: (CaseEvidence & { runId: string; failedInRuns: number })[] = await observe({ name: "trace_retrieval", type: "tool", captureInput: false, captureOutput: false }, async () => {
+      const history = devAnswerHistory(devIds);
+      const evidence: (CaseEvidence & { runId: string; failedInRuns: number; otherRuns: OtherAnswer[] })[] = await observe({ name: "trace_retrieval", type: "tool", captureInput: false, captureOutput: false }, async () => {
         const picked = failedAll.slice(0, maxCases);
         const ev = await Promise.all(
           picked.map(async ([id, f]) => {
             const row: RunRow | undefined = prevRows.get(f.runId)?.find((r) => r.caseId === id);
-            return { ...(await collectEvidence({ scored: f.scored, row, genotype: publicCases.find((p) => p.id === id)?.genotype })), runId: f.runId, failedInRuns: f.failedInRuns };
+            const otherRuns = contrastAnswers((history.get(id) ?? []).filter((a) => a.runId !== f.runId));
+            return { ...(await collectEvidence({ scored: f.scored, row, genotype: publicCases.find((p) => p.id === id)?.genotype })), runId: f.runId, failedInRuns: f.failedInRuns, otherRuns };
           }),
         );
         const fromTraceroot = ev.filter((e) => e.traceSource === "traceroot").length;
@@ -317,7 +345,7 @@ export async function runIteration(opts: { iteration: number; executor: Executor
         return { caseId: id, traceId, runId: f.runId, ...(e?.traceUrl ? { traceUrl: e.traceUrl } : {}) };
       });
       partial.traceRefs = traceRefs;
-      const traceEvidence = evidence.map((e) => ({ caseId: e.caseId, runId: e.runId, traceSource: e.traceSource, ...(e.fallbackReason ? { fallbackReason: e.fallbackReason } : {}), fetchAttempts: e.fetchAttempts, spans: e.spanNames.length, failedInRuns: e.failedInRuns }));
+      const traceEvidence = evidence.map((e) => ({ caseId: e.caseId, runId: e.runId, traceId: e.traceId, ...(e.traceUrl ? { traceUrl: e.traceUrl } : {}), traceSource: e.traceSource, ...(e.fallbackReason ? { fallbackReason: e.fallbackReason } : {}), fetchAttempts: e.fetchAttempts, spans: e.spanNames.length, failedInRuns: e.failedInRuns, failedChecks: e.failedChecks, agentAnswer: answerLines(e.agentOutput), contrastAnswers: e.otherRuns.length }));
 
       // ---------- failure_analysis ----------
       stage = "failure_analysis";
@@ -338,7 +366,9 @@ ${failedAll.length} cases failed in at least one run. "failedInRuns" says in how
 Failed cases without trace evidence here (check names only): ${JSON.stringify(failedAll.slice(maxCases).map(([id, f]) => ({ caseId: id, failedChecks: f.scored.failedChecks, failedInRuns: f.failedInRuns })))}
 
 Evidence for ${evidence.length} failed cases, each from the run where it scored worst. "traceSource" says whether the per-stage evidence was read from the traceroot trace or from the runner's local stage log:
-${JSON.stringify(evidence).slice(0, 70_000)}
+${JSON.stringify(evidence).slice(0, 140_000)}
+
+"otherRuns" lists answers the same case received in other development runs (other strategies, the plain-model baseline, or another run of this strategy) with the scores each got. Compare them with the failing answer: when the genotype call and the matched guideline row are the same but the scores differ, the difference is in how the answer line is worded or in which action it names. Say so when you see it, and quote both lines.
 
 For EACH case above: which stage failed, the root-cause category, and what the trace shows (quote the stage output, note or flag you relied on). Then name the stage responsible for most failures, the dominant root cause in one sentence, and one overall observation grounded in this evidence. Do not guess expected answers.`,
         });

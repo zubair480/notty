@@ -167,3 +167,30 @@ export async function collectEvidence(input: { scored: ScoredCase; row?: RunRow;
   const reduced = reduceTrace(got.trace, secrets);
   return { ...base, ...reduced, traceSource: "traceroot", fetchAttempts: got.attempts, tokensIn: reduced.tokensIn || base.tokensIn, tokensOut: reduced.tokensOut || base.tokensOut };
 }
+
+// ---- contrast: what the same case was answered in other dev runs ---------------------------------
+/** One answer a dev case received in some scored dev run. Scores only: never the expected answer. */
+export type OtherAnswer = { runId: string; strategyVersion?: string; phenotypeLine: string; drugLine: string; A1: number; A2: number; A3: number };
+
+const lineOf = (raw: string, label: string) => (new RegExp(`^${label}:[ \\t]*(.*)$`, "m").exec(raw)?.[1] ?? "").trim().slice(0, 260);
+export const answerLines = (raw: string) => ({ phenotypeLine: lineOf(raw, "PHENOTYPE"), drugLine: lineOf(raw, "DRUG") });
+
+/**
+ * Distinct answers, at most `max`, chosen so that differently scored ones come first: the analyst can then
+ * see which wording or call scored and which did not. Pure.
+ */
+export function contrastAnswers(all: OtherAnswer[], max = 5): OtherAnswer[] {
+  const seen = new Set<string>();
+  const groups = new Map<string, OtherAnswer[]>();
+  for (const a of all) {
+    const key = `${a.phenotypeLine}|${a.drugLine}`.toLowerCase().replace(/[^a-z0-9|]+/g, " ").trim();
+    if (!a.drugLine || seen.has(key)) continue;
+    seen.add(key);
+    const g = `${a.A1}/${a.A2}/${a.A3}`;
+    groups.set(g, [...(groups.get(g) ?? []), a]);
+  }
+  const ordered = [...groups.values()].sort((x, y) => y[0].A1 + y[0].A2 + y[0].A3 - (x[0].A1 + x[0].A2 + x[0].A3));
+  const out: OtherAnswer[] = [];
+  for (let i = 0; out.length < max && ordered.some((g) => g[i]); i++) for (const g of ordered) if (g[i] && out.length < max) out.push(g[i]);
+  return out;
+}

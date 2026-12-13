@@ -20,5 +20,31 @@
     "runId": "exp-005-dev",
     "devTierABefore": 0.7083333333333333,
     "devTierAAfter": 0.8416666666666666
+  },
+  {
+    "version": "v3-exp009",
+    "experimentId": "exp-009",
+    "keptAt": "2026-12-13T22:30:27.414Z",
+    "strategy": {
+      "version": "v3-exp009",
+      "retrieval": "gene",
+      "recommendationSource": "guideline_action",
+      "twoStep": false,
+      "verifyEvidence": true,
+      "promptAddendum": "",
+      "genomeLookup": "pharmcat_definitions",
+      "safetyCheck": "off"
+    },
+    "proposedChange": {
+      "field": "recommendationSource",
+      "from": "model",
+      "to": "guideline_action"
+    },
+    "runIds": [
+      "exp-009-dev-a",
+      "exp-009-dev-b"
+    ],
+    "devTierABefore": 0.8374999999999999,
+    "devTierAAfter": 0.9208333333333334
   }
 ]

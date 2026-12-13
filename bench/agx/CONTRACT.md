@@ -51,7 +51,7 @@ plus `<out>.meta.json`: `{ runId, version, strategy, model, split, n, startedAt,
 ```
 { "version": "v2-baseline",
   "retrieval": "none" | "gene" | "gene_drug",
-  "recommendationSource": "model" | "guideline_row",
+  "recommendationSource": "model" | "guideline_row" | "guideline_action",  // guideline_row: the matched row's text verbatim. guideline_action: the matched row's action in fixed words (avoid / consider an alternative / reduce the dose / increase the dose / standard dosing) followed by the row's text; flags recommendation_from_guideline_action, guideline_action_no_row, guideline_action_unreadable; the model's line is kept when no row matches or no action can be read
   "twoStep": false,            // call the diplotype/phenotype first, then look up the recommendation
   "verifyEvidence": true,      // check the answer against the retrieved guideline text
   "genomeLookup": "off" | "pharmcat_definitions",  // deterministic rsID -> diplotype -> phenotype from PharmCAT allele definitions (bench/agx/public/pharmcat-definitions); default "off"

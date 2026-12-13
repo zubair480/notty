@@ -18,7 +18,8 @@ export type Version = "v1" | "v2" | "v3";
 export type Strategy = {
   version: string;
   retrieval: "none" | "gene" | "gene_drug";
-  recommendationSource: "model" | "guideline_row";
+  /** model: written by the model. guideline_row: the matched row's text. guideline_action: the matched row's action in fixed words, then its text. */
+  recommendationSource: "model" | "guideline_row" | "guideline_action";
   /** Call the diplotype/phenotype first, then produce the remaining lines. */
   twoStep: boolean;
   /** Check the answer against the retrieved guideline text. */
@@ -47,7 +48,7 @@ export function normaliseStrategy(raw: unknown): Strategy {
   return {
     version: typeof s.version === "string" && s.version ? s.version : V2_BASELINE.version,
     retrieval: s.retrieval === "none" || s.retrieval === "gene" || s.retrieval === "gene_drug" ? s.retrieval : V2_BASELINE.retrieval,
-    recommendationSource: s.recommendationSource === "guideline_row" ? "guideline_row" : "model",
+    recommendationSource: s.recommendationSource === "guideline_row" || s.recommendationSource === "guideline_action" ? s.recommendationSource : "model",
     twoStep: s.twoStep === true,
     verifyEvidence: s.verifyEvidence !== false,
     genomeLookup: s.genomeLookup === "pharmcat_definitions" ? "pharmcat_definitions" : "off",

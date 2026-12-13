@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { loadCorpus, loadCases, normaliseStrategy, loadStrategy, V2_BASELINE } from "../lib/genomecare/bench/data";
 import { processGenotype, callGenotype, loadAlleleIndex } from "../lib/genomecare/bench/genome";
-import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, avoidanceInstruction, guidelineAvoidCheck, tableNamesAnotherGene, type Answer } from "../lib/genomecare/bench/guideline";
+import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, avoidanceInstruction, guidelineAvoidCheck, tableNamesAnotherGene, sentenceActions, rowActions, actionWording, guidelineActionStatement, type Answer } from "../lib/genomecare/bench/guideline";
 import { retrieve, parseLabelled, v1Prompt, v2Prompt, toRaw, callLine } from "../lib/genomecare/bench/agent";
 
 const corpus = loadCorpus();
@@ -308,5 +308,89 @@ describe("safetyCheck guideline_avoid", () => {
     expect(call("HLA-A*31:01", "HLA-A typing negative for *31:01")).toMatchObject({ confidence: "stated_in_input", phenotype: "HLA-A*31:01 negative (non-carrier)" });
     expect(call("HLA-B*57:01", "rs2395029 G/T or G/G (any positive)").confidence).toBe("none");
     expect(call("HLA-B*57:01", "rs2395029 T/T (no risk allele)").confidence).toBe("none");
+  });
+});
+
+describe("recommendationSource guideline_action", () => {
+  const act = (gene: string, drug: string, phenotype: string, line = `${drug}: as the model wrote it`) => guidelineActionStatement(ans({ phenotype, drug: line }), tablesFor(gene, drug), gene, drug);
+  it("reads the action a sentence names", () => {
+    expect(sentenceActions("Avoid codeine use because of possibility of diminished analgesia.")).toEqual(["avoid"]);
+    expect(sentenceActions("Abacavir is not recommended")).toEqual(["avoid"]);
+    expect(sentenceActions("Select alternative drug not predominantly metabolized by CYP2D6.")).toEqual(["alternative"]);
+    expect(sentenceActions("Prescribe a lower dose or consider an alternative statin (e.g. pravastatin or rosuvastatin); consider routine CK surveillance.")).toEqual(["alternative", "reduce"]);
+    expect(sentenceActions("Initiate therapy with 25-50% of the lowest recommended starting dose.")).toEqual(["reduce"]);
+    expect(sentenceActions("Increase starting dose 1.5 to 2 times recommended starting dose d .")).toEqual(["increase"]);
+    expect(sentenceActions("Initiate therapy with recommended starting dose.")).toEqual(["standard"]);
+    // a negated avoidance is "no change", and avoiding another medicine is not avoiding the drug
+    expect(sentenceActions("There is no need to avoid prescribing of atazanavir based on UGT1A1 genetic test result.")).toEqual(["standard"]);
+    expect(sentenceActions("No reason to avoid primaquine based on G6PD status")).toEqual(["standard"]);
+    expect(sentenceActions("Avoid moderate and strong CYP2D6 inhibitors.")).toEqual([]);
+    expect(sentenceActions("To ascertain G6PD status, enzyme activity must be measured.")).toEqual([]);
+  });
+  it("takes the primary action from the first sentence that is not a fallback", () => {
+    expect(rowActions("Use codeine label recommended age- or weight-specific dosing. If no response and opioid use is warranted, consider a non-tramadol opioid")).toEqual(["standard"]);
+    expect(rowActions("Initiate standard starting daily dose. For chronic therapy (>12 weeks) and efficacy achieved, consider 50% reduction in daily dose and monitor for continued efficacy.")).toEqual(["standard"]);
+    expect(rowActions("Avoid moderate and strong CYP2D6 inhibitors. Initiate therapy with recommended standard of care dosing (tamoxifen 20 mg/day).")).toEqual(["standard"]);
+    expect(rowActions("A. If patient is oxcarbazepine-naive, do not use oxcarbazepine. B. The latency period for drug-induced SJS/TEN is short.")).toEqual(["avoid"]);
+    expect(rowActions("Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19. If citalopram or escitalopram are clinically appropriate, consider a lower starting dose, slower titration schedule and 50% reduction of the standard maintenance dose as compared to normal metabolizers.")).toEqual(["alternative", "reduce"]);
+    expect(rowActions("Avoid clopidogrel if possible. Consider an alternative P2Y12 inhibitor at standard dose if clinically indicated and no contraindication.")).toEqual(["avoid", "alternative"]);
+    // nothing readable: no action is invented
+    expect(rowActions("No recommendation")).toEqual([]);
+    expect(rowActions("To ascertain G6PD status, enzyme activity must be measured. Drug use should be guided per the recommendations based on the activity-based phenotype.")).toEqual([]);
+    expect(rowActions("If aromatase inhibitor use is contraindicated, consideration should be given to use a higher but FDA approved tamoxifen dose (40 mg/day).")).toEqual([]);
+  });
+  it("uses fixed wording", () => {
+    expect(actionWording(["avoid"], "codeine")).toBe("Avoid codeine");
+    expect(actionWording(["avoid", "alternative"], "clopidogrel")).toBe("Avoid clopidogrel; use an alternative");
+    expect(actionWording(["alternative", "reduce"], "citalopram")).toBe("Consider an alternative to citalopram, or reduce the citalopram dose if it is used");
+    expect(actionWording(["reduce", "alternative"], "celecoxib")).toBe("Reduce the celecoxib dose, or consider an alternative");
+    expect(actionWording(["increase"], "tacrolimus")).toBe("Increase the tacrolimus dose");
+    expect(actionWording(["standard"], "fluorouracil")).toBe("Standard dosing of fluorouracil; no change based on this result");
+    expect(actionWording([], "x")).toBeNull();
+  });
+  it("states the matched row's action and quotes the row", () => {
+    const pm = act("CYP2D6", "codeine", "Poor Metabolizer");
+    expect(pm).toMatchObject({ rowMatched: true, rowId: "cpic:CYP2D6:0:t0:r3", actions: ["avoid"], applied: true, flags: ["recommendation_from_guideline_action"] });
+    expect(pm.drugLine).toMatch(/^codeine: Avoid codeine \(guideline: Avoid codeine use because of possibility of diminished analgesia\./);
+    expect(act("CYP2B6", "efavirenz", "Intermediate Metabolizer").drugLine).toMatch(/^efavirenz: Reduce the efavirenz dose \(guideline: Consider initiating efavirenz with decreased dose of 400 mg\/day/);
+    expect(act("SLCO1B1", "atorvastatin", "Decreased Function").drugLine).toMatch(/^atorvastatin: Reduce the atorvastatin dose \(guideline: Prescribe ≤40mg as a starting dose/);
+    expect(act("CYP3A5", "tacrolimus", "Normal Metabolizer").drugLine).toMatch(/^tacrolimus: Increase the tacrolimus dose \(guideline: Increase starting dose 1\.5 to 2 times/);
+    expect(act("CYP2C19", "citalopram", "Poor Metabolizer").drugLine).toMatch(/^citalopram: Consider an alternative to citalopram, or reduce the citalopram dose if it is used \(guideline: /);
+    expect(act("HLA-B*15:02", "oxcarbazepine", "HLA-B*15:02 positive (carrier)")).toMatchObject({ matchedBy: "carrier_status", actions: ["avoid"], applied: true });
+    for (const s of [pm, act("CYP2C19", "citalopram", "Poor Metabolizer"), act("SLCO1B1", "atorvastatin", "Decreased Function")]) {
+      expect(s.drugLine).not.toContain("\n");
+      expect(s.drugLine.length).toBeLessThan(340);
+    }
+  });
+  it("a no-change row is stated positively, without quoting the negated sentence", () => {
+    const ataz = act("UGT1A1", "atazanavir", "Intermediate Metabolizer");
+    expect(ataz).toMatchObject({ actions: ["standard"], applied: true });
+    expect(ataz.drugLine).toMatch(/^atazanavir: Standard dosing of atazanavir; no change based on this result \(guideline: Inform the patient/);
+    expect(ataz.drugLine).not.toMatch(/avoid/i);
+    const prim = act("G6PD", "primaquine", "Normal");
+    expect(prim.drugLine).toMatch(/^primaquine: Standard dosing of primaquine; no change based on this result \(guideline row cpic:G6PD:\d+:t0:r0\)$/);
+    expect(act("DPYD", "fluorouracil", "Normal Metabolizer").drugLine).toBe("fluorouracil: Standard dosing of fluorouracil; no change based on this result (guideline: Use label-recommended dosage and administration)");
+  });
+  it("leaves the model's line alone when no row matches or the row names no readable action", () => {
+    expect(guidelineActionStatement(ans({ phenotype: "Intermediate Metabolizer", drug: "azathioprine: reduce dose" }), [], "TPMT", "azathioprine")).toMatchObject({ applied: false, flags: ["guideline_action_no_row"], drugLine: "azathioprine: reduce dose" });
+    expect(act("CYP2D6", "codeine", "Purple")).toMatchObject({ applied: false, flags: ["guideline_action_no_row"], drugLine: "codeine: as the model wrote it" });
+    expect(act("G6PD", "primaquine", "Variable")).toMatchObject({ rowMatched: true, applied: false, actions: [], flags: ["guideline_action_unreadable"], drugLine: "primaquine: as the model wrote it" });
+    // phenytoin's table is keyed on HLA-B*15:02 as well: a CYP2C9 result alone must not pick a row
+    expect(act("CYP2C9", "phenytoin", "Normal Metabolizer")).toMatchObject({ applied: false, flags: ["guideline_action_no_row"] });
+  });
+  it("every row of the corpus is either read into known actions or left alone", () => {
+    for (const [gene, e] of Object.entries(corpus))
+      for (const t of parseTables(splitSections(e.guideline_excerpt), gene))
+        for (const r of t.rows) {
+          const a = rowActions(r.recommendation);
+          expect(a.length, r.id).toBeLessThanOrEqual(2);
+          if (/^no recommendation\.?$/i.test(r.recommendation)) expect(a, r.id).toEqual([]);
+          if (a.length) expect(actionWording(a, "drug"), r.id).toBeTruthy();
+        }
+  });
+  it("strategy value is accepted and defaults to model", () => {
+    expect(normaliseStrategy({ recommendationSource: "guideline_action" }).recommendationSource).toBe("guideline_action");
+    expect(normaliseStrategy({ recommendationSource: "something" }).recommendationSource).toBe("model");
+    expect(V2_BASELINE.recommendationSource).toBe("model");
   });
 });

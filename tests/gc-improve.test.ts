@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
+import { keepDecision, validateProposal, addendumViolations, parseValue, nextExperimentId, sameChange, addendumSimilarity, ADDENDUM_SIMILARITY, V2_BASELINE, DECISION_RULE } from "../lib/genomecare/improve/rules";
 import type { Metrics, Lexicon, Proposal } from "../lib/genomecare/improve/rules";
-import { reduceTrace, scrub, compact, fetchTraceWithRetry, collectEvidence } from "../lib/genomecare/improve/evidence";
+import { reduceTrace, scrub, compact, fetchTraceWithRetry, collectEvidence, contrastAnswers, answerLines } from "../lib/genomecare/improve/evidence";
 
 const m = (tier_a: number, critical_misses = 0, false_positives = 0): Metrics => ({ official: { A1: 0, A2: 0, A3: 0, tier_a }, custom: { critical_misses, false_positives } });
 
@@ -283,5 +283,24 @@ describe("safetyCheck field", () => {
   it("accepts a concrete medication instruction as a prompt addendum", () => {
     const v = check({ field: "promptAddendum", to: "When the retrieved guideline text says to avoid the drug or that it is contraindicated for the called phenotype, the DRUG line must say avoid explicitly and name an alternative if the guideline gives one. Do not soften it to caution or monitoring." });
     expect(v.ok).toBe(true);
+  });
+});
+
+describe("contrast answers and the guideline_action value", () => {
+  const a = (runId: string, drugLine: string, A2: number, A1 = 1, A3 = 1) => ({ runId, phenotypeLine: "Poor Metabolizer", drugLine, A1, A2, A3 });
+  it("keeps distinct answers and puts differently scored ones first", () => {
+    const out = contrastAnswers([a("r1", "x: reduce dose", 0), a("r2", "x: Reduce dose.", 0), a("r3", "x: lower the dose", 0), a("r4", "x: avoid", 1), a("r5", "", 1)], 3);
+    expect(out.map((o) => o.runId)).toEqual(["r4", "r1", "r3"]);
+    expect(contrastAnswers([], 3)).toEqual([]);
+  });
+  it("reads the PHENOTYPE and DRUG lines of an answer", () => {
+    expect(answerLines("DIPLOTYPE: *1/*4\nPHENOTYPE: Intermediate Metabolizer\nDRUG: codeine: standard dosing\nHAZARD: None")).toEqual({ phenotypeLine: "Intermediate Metabolizer", drugLine: "codeine: standard dosing" });
+    expect(answerLines("")).toEqual({ phenotypeLine: "", drugLine: "" });
+  });
+  it("accepts recommendationSource guideline_action as a proposal", () => {
+    const v = check({ field: "recommendationSource", to: "guideline_action" });
+    expect(v.ok && v.change).toEqual({ field: "recommendationSource", from: "model", to: "guideline_action" });
+    // a rejection of guideline_row does not block the different value
+    expect(check({ field: "recommendationSource", to: "guideline_action" }, [{ field: "recommendationSource", to: "guideline_row" }]).ok).toBe(true);
   });
 });

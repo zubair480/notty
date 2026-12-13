@@ -1,0 +1,10 @@
+{
+  "version": "v3-exp008",
+  "retrieval": "gene",
+  "recommendationSource": "model",
+  "twoStep": false,
+  "verifyEvidence": true,
+  "promptAddendum": "When writing the DRUG recommendation, state the guideline action exactly and do not soften it: if the row says avoid/contraindicated, say avoid/do not use; if it says reduce dose, state a dose reduction; if it says standard/no change, say standard dosing/no change. Do not add hedging or weaker wording.",
+  "genomeLookup": "pharmcat_definitions",
+  "safetyCheck": "off"
+}

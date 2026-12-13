@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // ---- strategy (bench/agx/CONTRACT.md) ----------------------------------------------------------
 export const RETRIEVAL = ["none", "gene", "gene_drug"] as const;
-export const RECOMMENDATION_SOURCE = ["model", "guideline_row"] as const;
+export const RECOMMENDATION_SOURCE = ["model", "guideline_row", "guideline_action"] as const;
 export const GENOME_LOOKUP = ["off", "pharmcat_definitions"] as const;
 export const SAFETY_CHECK = ["off", "guideline_avoid"] as const;
 export const FIELDS = ["retrieval", "recommendationSource", "twoStep", "verifyEvidence", "promptAddendum", "genomeLookup", "safetyCheck"] as const;

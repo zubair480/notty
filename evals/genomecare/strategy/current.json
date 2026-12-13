@@ -1,9 +1,10 @@
 {
-  "version": "v3-exp005",
+  "version": "v3-exp009",
   "retrieval": "gene",
-  "recommendationSource": "model",
+  "recommendationSource": "guideline_action",
   "twoStep": false,
   "verifyEvidence": true,
   "promptAddendum": "",
-  "genomeLookup": "pharmcat_definitions"
+  "genomeLookup": "pharmcat_definitions",
+  "safetyCheck": "off"
 }

@@ -1,0 +1,3 @@
+astra-playbook: trusted 10/14, done 10/14
+loop-r2: trusted 10/14, done 10/14
+loop-r3: trusted 10/14, done 10/14

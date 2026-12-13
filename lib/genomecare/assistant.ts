@@ -13,10 +13,11 @@ import { runFollowup, buildReviewRequest } from "./followup";
 import { retrieveRecords, loadRetrievedRecords } from "./records";
 import { checkMedications, wordingProblems } from "./rules";
 import { loadGenotype } from "./pharmcat";
+import { runGenome } from "./genome-run";
 import { medications as directMeds, labs as directLabs, fixtureGenotype } from "./data";
 
 export type Channel = "photon" | "console";
-const INTENTS = ["greet", "medications", "doctor", "bill", "yes", "no", "status", "help"] as const;
+const INTENTS = ["greet", "medications", "genome", "doctor", "bill", "yes", "no", "status", "help"] as const;
 type Intent = (typeof INTENTS)[number];
 
 /** Say something to the user. When a phone is connected every message goes there, wherever the request was typed. */
@@ -30,7 +31,7 @@ async function say(text: string, channel: Channel) {
 /** Results and questions always reach the phone when one is connected, wherever the request was typed. */
 const outcomeChannel = (channel: Channel): Channel => (!config.photon.mock && read().photonSpace?.spaceId ? "photon" : channel);
 
-const HELP = "Here is what I can do:\n\n• MEDS: check your medications against your genome and records\n• DOCTOR: ask your cardiologist to review anything I flag\n• BILL: check your pharmacy bill for mistakes\n• STATUS: what I am working on\n\nI always ask before I send or file anything.";
+const HELP = "Here is what I can do:\n\n• GENOME: process your genome file in a private sandbox\n• MEDS: check your medications against your genome and records\n• DOCTOR: ask your cardiologist to review anything I flag\n• BILL: check your pharmacy bill for mistakes\n• STATUS: what I am working on\n\nI always ask before I send or file anything.";
 
 function quickIntent(text: string): Intent | undefined {
   const t = text.trim().toLowerCase();
@@ -41,6 +42,7 @@ function quickIntent(text: string): Intent | undefined {
   if (/\b(status|progress|update)\b/.test(t)) return "status";
   if (/\b(doctor|cardiologist|dr\.?|care team|physician)\b/.test(t)) return "doctor";
   if (/\b(bill|charge|charged|pharmacy|dispute|refund|invoice|statement)\b/.test(t)) return "bill";
+  if (/\b(process|run|read|analy[sz]e|sequence)\b.*\b(genome|dna|genes?|pharmcat)\b|\bpharmcat\b/.test(t)) return "genome";
   if (/\b(med|meds|medication|medications|medicine|pill|pills|prescription|prescriptions|drug|genome|gene|dna)\b/.test(t)) return "medications";
   return undefined;
 }
@@ -51,7 +53,7 @@ async function modelIntent(text: string): Promise<Intent> {
     const { output } = await generateText({
       model: model(),
       output: Output.object({ schema: z.object({ intent: z.enum(INTENTS) }) }),
-      prompt: `A patient texted their health assistant. Classify the message into exactly one intent.\n- medications: wants their medications checked or explained\n- doctor: wants their doctor or care team contacted\n- bill: about a pharmacy bill, charge or dispute\n- status: asks what is happening\n- yes / no: answers a pending question\n- greet: a greeting\n- help: anything else\n\nMessage: ${JSON.stringify(text.slice(0, 400))}`,
+      prompt: `A patient texted their health assistant. Classify the message into exactly one intent.\n- medications: wants their medications checked or explained\n- genome: wants their genome file processed or re-read\n- doctor: wants their doctor or care team contacted\n- bill: about a pharmacy bill, charge or dispute\n- status: asks what is happening\n- yes / no: answers a pending question\n- greet: a greeting\n- help: anything else\n\nMessage: ${JSON.stringify(text.slice(0, 400))}`,
     });
     return output.intent;
   } catch {
@@ -106,6 +108,14 @@ async function checkMedicationsFlow(channel: Channel) {
   return say(lines.join("\n\n"), channel);
 }
 
+async function genomeFlow(channel: Channel) {
+  await say("On it. I am starting an isolated sandbox with no internet access and running PharmCAT on your genome file. This takes about 25 seconds.", channel);
+  const run = await runGenome();
+  if (run.status !== "succeeded") return say("I could not process your genome just now. Nothing changed. Please try again in a minute.", channel);
+  const cyp = (loadGenotype() ?? []).find((g) => g.gene === "CYP2C19");
+  return say(`Done. ${run.summary}${cyp?.diplotype ? ` For example, your CYP2C19 result is ${cyp.diplotype} (${cyp.phenotype}).` : ""}\n\nReply MEDS and I will check your medications against these results.`, channel);
+}
+
 async function doctorFlow(channel: Channel) {
   if (!buildReviewRequest()) return say("Nothing is flagged for your doctor right now, so there is nothing to send.", channel);
   await say("On it. I am signing in to your patient portal now and drafting a message to your cardiologist. I will show you what it says and ask before I send it.", channel);
@@ -150,9 +160,10 @@ export async function handleUserMessage(text: string, channel: Channel): Promise
     const r = read().runs.filter((x) => x.choreId.startsWith("genomecare-")).at(-1);
     return say(liveRun() ? "I am working on it now. I will text you when I am done or need your answer." : r?.summary ? `Last thing I did: ${r.summary}` : "I am not working on anything right now.", channel);
   }
-  if (liveRun() && (intent === "doctor" || intent === "bill" || intent === "medications")) return say("I am still finishing the last thing you asked for. I will text you when it is done.", channel);
+  if (liveRun() && (intent === "doctor" || intent === "bill" || intent === "medications" || intent === "genome")) return say("I am still finishing the last thing you asked for. I will text you when it is done.", channel);
 
   const background = (p: Promise<unknown>) => void p.catch((e) => console.error("[assistant]", e instanceof Error ? e.message : e));
+  if (intent === "genome") return background(genomeFlow(channel));
   if (intent === "medications") return background(checkMedicationsFlow(channel));
   if (intent === "doctor") return background(doctorFlow(channel));
   if (intent === "bill") return background(billFlow(channel));

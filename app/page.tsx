@@ -53,6 +53,19 @@ export default function Setup() {
     setConnecting(false);
     load();
   }
+  const [genomeBusy, setGenomeBusy] = useState(false);
+  async function processGenome() {
+    setGenomeBusy(true);
+    await fetch("/api/genomecare/genome", { method: "POST" }).catch(() => {});
+    // The run takes about 25 seconds; watch for it to finish, then show the fresh result.
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const l = await fetch("/api/live").then((r) => r.json()).catch(() => undefined);
+      if (l?.run?.choreId === "genomecare-genome" && l.run.status !== "running") break;
+    }
+    setGenomeBusy(false);
+    load();
+  }
   async function onVcf(file?: File) {
     if (!file) return;
     const head = await file.slice(0, 4096).text();
@@ -85,6 +98,8 @@ export default function Setup() {
               <div>
                 <h2>Your genome</h2>
                 <p>{genomeDone ? `Read by PharmCAT inside an isolated sandbox in ${data!.genotypeSource!.seconds} seconds, with no network access. ${called} of ${data!.genotype.length} genes called.` : "Not processed yet."}</p>
+                <button className="hm-btn" onClick={processGenome} disabled={genomeBusy}>{genomeBusy ? "Running PharmCAT in the sandbox…" : "Process it again now"}</button>
+                <br />
                 <label className="hm-link">Use my own file (.vcf)<input type="file" accept=".vcf,.vcf.gz,.txt" onChange={(e) => onVcf(e.target.files?.[0])} /></label>
                 {vcf && <p className="hm-note">{vcf}</p>}
               </div>

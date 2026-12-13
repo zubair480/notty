@@ -1,0 +1,27 @@
+{
+  "runId": "exp-006-dev-a",
+  "version": "v3",
+  "strategy": {
+    "version": "v3-exp006",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "genomeLookup": "pharmcat_definitions",
+    "safetyCheck": "off",
+    "promptAddendum": "When writing the DRUG recommendation, preserve the guideline’s action exactly: if the row says avoid/contraindicated, say avoid/do not use; if it says reduce dose, state a dose reduction; if it says standard, say no change/standard dosing. Do not soften or hedge the action."
+  },
+  "strategyVersion": "v3-exp006",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T22:18:36.375Z",
+  "endedAt": "2026-12-13T22:18:42.874Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-exp-006-dev-a",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

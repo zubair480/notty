@@ -120,3 +120,5 @@
 
 .lv-chrome a { font-size: 12px; font-weight: 500; color: #0f766e; text-decoration: none; white-space: nowrap; }
 .lv-chrome a:hover { text-decoration: underline; }
+
+.lv-term { align-self: stretch; flex: 1; width: 100%; margin: 0; padding: 16px 18px; border-radius: 10px; background: #0f1419; color: #d7dde4; font: 400 12.5px/1.6 var(--lv-mono), ui-monospace, monospace; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

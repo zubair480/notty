@@ -141,7 +141,8 @@ async function uploadRun(role: EvalUpload["role"], scored: ScoredRun, rows: RunR
   }
 }
 
-export async function uploadEvalScores(input: { experimentId: string; previous: { scored: ScoredRun; rows: RunRow[] }; next: { scored: ScoredRun; rows: RunRow[] }; cases: PublicCase[] }): Promise<TracerootEval> {
+type RunInput = { scored: ScoredRun; rows: RunRow[] };
+export async function uploadEvalScores(input: { experimentId: string; previous: RunInput[]; next: RunInput[]; cases: PublicCase[] }): Promise<TracerootEval> {
   const out: TracerootEval = {
     supported: true,
     api: `${SDK} Dataset + evaluate() -> POST /api/v1/public/datasets, /datasets/{id}/versions, /evaluation-runs, /evaluation-runs/{id}/results, /evaluation-runs/{id}/complete`,
@@ -150,9 +151,9 @@ export async function uploadEvalScores(input: { experimentId: string; previous: 
     uploads: [],
   };
   if (!config.traceroot.enabled) return { ...out, supported: false, error: "traceroot is not configured (no TRACEROOT_API_KEY, or TRACEROOT_ENABLED=false): nothing was uploaded" };
-  // Sequential: both runs publish against the same dataset version.
-  out.uploads.push(await uploadRun("previous", input.previous.scored, input.previous.rows, input.cases, input.experimentId));
-  out.uploads.push(await uploadRun("next", input.next.scored, input.next.rows, input.cases, input.experimentId));
+  // Sequential: every run publishes against the same dataset version.
+  for (const r of input.previous) out.uploads.push(await uploadRun("previous", r.scored, r.rows, input.cases, input.experimentId));
+  for (const r of input.next) out.uploads.push(await uploadRun("next", r.scored, r.rows, input.cases, input.experimentId));
   const failed = out.uploads.filter((u) => !u.ok);
   if (failed.length) out.error = `${failed.length} of ${out.uploads.length} evaluation uploads failed: ${failed.map((f) => `${f.role}: ${f.error ?? "not acknowledged"}`).join(" | ")}`;
   return out;

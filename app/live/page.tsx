@@ -8,7 +8,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variab
 
 type Msg = { id: string; channel: "photon" | "console"; direction: "in" | "out"; text: string; at: string; mocked: boolean };
 type Step = { at: string; tool: string; input: unknown; output: unknown };
-type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number } };
+type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number; log?: string[] } };
 type Live = {
   messages: Msg[];
   run: Run | null;
@@ -19,11 +19,13 @@ type Live = {
 };
 
 const JOB: Record<string, { title: string; site: string }> = {
+  "genomecare-genome": { title: "Processing your genome", site: "smol microVM · pgkb/pharmcat:3.3.0 · no network" },
   "genomecare-records": { title: "Reading your records", site: "portal.harborview.example" },
   "genomecare-followup": { title: "Messaging your cardiologist", site: "portal.harborview.example/messages" },
   "genomecare-dispute": { title: "Checking your pharmacy bill", site: "tidewater-pharmacy.example/billing" },
 };
 const LABEL: Record<string, string> = {
+  start_microvm: "Started an isolated sandbox", run_pharmcat: "Ran PharmCAT on the genome file", network_probe: "Checked the sandbox has no internet", parse_report: "Read PharmCAT's report", gene_calls: "Recorded the gene results", error: "Something went wrong",
   open_login: "Opened the pharmacy sign-in page", open_portal: "Opened the patient portal", fill_username: "Entered the username", fill_password: "Entered the password",
   sign_in: "Signed in", read_statement: "Read the billing statement", read_open_disputes: "Checked for disputes already open", find_duplicates: "Compared the charges for duplicates",
   patient_authorization: "Asked you for permission", open_dispute_form: "Opened the dispute form", select_reason: "Chose the reason", fill_details: "Wrote the dispute details",
@@ -126,7 +128,7 @@ export default function LivePage() {
           )}
           <div className="lv-compose">
             <div className="lv-quick">
-              {["Check my meds", "Ask my doctor", "Check my bill"].map((q) => <button key={q} onClick={() => send(q)} disabled={sending}>{q}</button>)}
+              {["Process my genome", "Check my meds", "Ask my doctor", "Check my bill"].map((q) => <button key={q} onClick={() => send(q)} disabled={sending}>{q}</button>)}
             </div>
             <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message the agent" aria-label="Message the agent" />
@@ -137,11 +139,13 @@ export default function LivePage() {
 
         {/* 2. The real browser the agent is driving. */}
         <section className="lv-panel lv-stage">
-          <div className="lv-head"><h2>Agent browser</h2><span>{live ? job?.title : "Idle"}</span></div>
+          <div className="lv-head"><h2>{run?.choreId === "genomecare-genome" ? "Agent sandbox" : "Agent browser"}</h2><span>{live ? job?.title : "Idle"}</span></div>
           <div className="lv-browser">
             <div className="lv-chrome"><i /><i /><i /><div className="lv-url">{live ? job?.site : "about:blank"}</div>{live && run.viewerUrl && <a href={run.viewerUrl} target="_blank" rel="noreferrer">Full screen ↗</a>}{live && <b>Live</b>}</div>
             <div className="lv-view">
-              {live && run.viewerUrl ? (
+              {run?.choreId === "genomecare-genome" && (live || run.result?.log?.length) ? (
+                <pre className="lv-term" aria-label="Output from the sandbox">{(run.result?.log ?? []).join("\n") || "Starting the sandbox…"}</pre>
+              ) : live && run.viewerUrl ? (
                 <iframe src={run.viewerUrl} title="Live view of the browser the agent is controlling" />
               ) : (
                 <div className="lv-idle">

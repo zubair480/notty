@@ -344,6 +344,11 @@ export function avoidanceInstruction(text: string): string | null {
   return null;
 }
 
+/** The model's DRUG line already uses the words "avoid" or "contraindicated" (not negated). "Do not use" alone does not count. */
+export function saysAvoidOrContraindicated(line: string): boolean {
+  return /\bavoid(?:ed|ing|ance)?\b|\bcontraindicat(?:ed|ion)\b/i.test(line.replace(NEGATED_AVOID, " ").replace(AVOID_OTHER_THING, " "));
+}
+
 const OTHER_GENE = /\bHLA-[A-Z]+\d*|\bCYP\d+[A-Z]\d+|\b(?:TPMT|NUDT15|DPYD|G6PD|UGT1A1|SLCO1B1|VKORC1|IFNL3|CFTR|RYR1|CACNA1S|MT-RNR1|ABCG2|NAT2)\b/gi;
 const geneFamily = (g: string) => g.toUpperCase().split("*")[0].replace(/-$/, "");
 /** A table whose header is keyed on another gene as well (phenytoin: HLA-B x CYP2C9; amitriptyline: CYP2C19 x CYP2D6). */
@@ -356,6 +361,15 @@ export function tableNamesAnotherGene(t: GuidelineTable, gene: string): boolean 
   });
 }
 
+/** Verbatim text cut to about `max` characters, at the last sentence end that fits. */
+export function trimAtSentence(text: string, max: number): string {
+  const r = text.replace(/\s+/g, " ").trim();
+  if (r.length <= max) return r;
+  const cut = r.slice(0, max);
+  const ends = [...cut.matchAll(/[.;](?= )/g)].map((m) => m.index!).filter((i) => i >= 25 && !/(^| )[A-Za-z]$/.test(cut.slice(0, i))); // not a list label such as "B."
+  return (ends.length ? cut.slice(0, ends[ends.length - 1] + 1) : cut.replace(/\s+\S*$/, "")).trim();
+}
+
 export type SafetyCheck = { rowMatched: boolean; rowId: string | null; matchedBy: Verification["matchedBy"]; avoidanceInGuideline: boolean; avoidanceSentence: string | null; modelSaysAvoid: boolean; enforced: boolean; drugLine: string; flags: string[]; note: string };
 
 /**
@@ -365,10 +379,10 @@ export type SafetyCheck = { rowMatched: boolean; rowId: string | null; matchedBy
 export function guidelineAvoidCheck(answer: Answer, tables: GuidelineTable[], gene: string, drug: string): SafetyCheck {
   const usable = tables.filter((t) => !tableNamesAnotherGene(t, gene));
   const v = verifyAnswer(answer, usable, gene);
-  const base = { rowMatched: Boolean(v.row), rowId: v.row?.id ?? null, matchedBy: v.matchedBy, modelSaysAvoid: avoidanceInstruction(answer.drug) !== null };
+  const base = { rowMatched: Boolean(v.row), rowId: v.row?.id ?? null, matchedBy: v.matchedBy, modelSaysAvoid: saysAvoidOrContraindicated(answer.drug) };
   if (!v.row) return { ...base, avoidanceInGuideline: false, avoidanceSentence: null, enforced: false, drugLine: answer.drug, flags: ["safety_check_no_row"], note: usable.length < tables.length ? "no usable row: the guideline table is keyed on a second gene" : "no guideline row matched the final phenotype" };
   const sentence = avoidanceInstruction(v.row.recommendation);
   if (!sentence) return { ...base, avoidanceInGuideline: false, avoidanceSentence: null, enforced: false, drugLine: answer.drug, flags: [], note: `row ${v.row.id} gives no avoidance instruction; DRUG line left as is` };
   if (base.modelSaysAvoid) return { ...base, avoidanceInGuideline: true, avoidanceSentence: sentence, enforced: false, drugLine: answer.drug, flags: [], note: `row ${v.row.id} says avoid and the DRUG line already does` };
-  return { ...base, avoidanceInGuideline: true, avoidanceSentence: sentence, enforced: true, drugLine: `${drug}: Avoid ${drug} (guideline: ${rowRecommendation(v.row, 220)})`, flags: ["safety_check_enforced_avoid"], note: `row ${v.row.id} says avoid; DRUG line rewritten` };
+  return { ...base, avoidanceInGuideline: true, avoidanceSentence: sentence, enforced: true, drugLine: `${drug}: Avoid ${drug} (guideline: ${trimAtSentence(v.row.recommendation, 220)})`, flags: ["safety_check_enforced_avoid"], note: `row ${v.row.id} says avoid; DRUG line rewritten` };
 }

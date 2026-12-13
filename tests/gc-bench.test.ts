@@ -269,6 +269,10 @@ describe("safetyCheck guideline_avoid", () => {
   it("leaves the line alone when the model already says avoid, or the row is not an avoid row", () => {
     const already = guidelineAvoidCheck(ans({ phenotype: "Poor Metabolizer", drug: "codeine: Avoid codeine; choose a non-tramadol opioid" }), tablesFor("CYP2D6", "codeine"), "CYP2D6", "codeine");
     expect(already).toMatchObject({ avoidanceInGuideline: true, enforced: false, flags: [], drugLine: "codeine: Avoid codeine; choose a non-tramadol opioid" });
+    // "do not use" without the word avoid/contraindicated is rewritten so the line states it plainly
+    const dnu = guidelineAvoidCheck(ans({ phenotype: "HLA-B*15:02 positive (carrier)", drug: "oxcarbazepine: If patient is oxcarbazepine-naive, do not use oxcarbazepine" }), tablesFor("HLA-B*15:02", "oxcarbazepine"), "HLA-B*15:02", "oxcarbazepine");
+    expect(dnu.enforced).toBe(true);
+    expect(dnu.drugLine).toBe("oxcarbazepine: Avoid oxcarbazepine (guideline: A. If patient is oxcarbazepine-naive, do not use oxcarbazepine.)");
     // a negated model line does not count as saying avoid
     expect(guidelineAvoidCheck(ans({ phenotype: "Poor Metabolizer", drug: "codeine: no reason to avoid codeine" }), tablesFor("CYP2D6", "codeine"), "CYP2D6", "codeine").enforced).toBe(true);
     for (const [gene, drug, phenotype] of [["CYP2D6", "codeine", "Normal Metabolizer"], ["CYP2D6", "codeine", "Intermediate Metabolizer"], ["CYP2D6", "tamoxifen", "Normal Metabolizer"], ["UGT1A1", "atazanavir", "Intermediate Metabolizer"], ["G6PD", "primaquine", "Normal"], ["CYP3A5", "tacrolimus", "Normal Metabolizer"]]) {

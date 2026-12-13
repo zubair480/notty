@@ -1,0 +1,2 @@
+original verifier : {"heading_matches":true,"browser_id_present":true,"session_stopped":true} -> reward 1
+proposed verifier : {"heading_matches":true,"browser_id_present":true,"session_stopped":true,"session_exists":false,"session_closed":false} -> reward 0

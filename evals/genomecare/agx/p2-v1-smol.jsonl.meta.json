@@ -1,0 +1,18 @@
+{
+  "runId": "p2-v1-smol",
+  "version": "v1",
+  "strategy": null,
+  "strategyVersion": "v1-standard",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 5,
+  "errors": 0,
+  "startedAt": "2026-12-13T21:03:08.845Z",
+  "endedAt": "2026-12-13T21:03:12.652Z",
+  "environment": {
+    "kind": "smol-microvm",
+    "machine": "gcbench-p2-v1-smol",
+    "image": "node:24-alpine",
+    "smolvmVersion": "1.41.1"
+  }
+}

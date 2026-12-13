@@ -1,0 +1,22 @@
+{
+  "runId": "p0-v2-local",
+  "version": "v2",
+  "strategy": {
+    "version": "v2-baseline",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v2-baseline",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 5,
+  "errors": 0,
+  "startedAt": "2026-12-13T21:03:17.896Z",
+  "endedAt": "2026-12-13T21:03:20.373Z",
+  "environment": {
+    "kind": "local"
+  }
+}

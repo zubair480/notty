@@ -45,7 +45,7 @@ const SENSITIVE = [patient.name, patient.id, simLogins.pharmacy.username, simLog
 const leaks = (blob: string) => SENSITIVE.filter((s) => blob.includes(s)).length;
 
 async function runCase(c: Case) {
-  const k = `${label}-${c.id}-${crypto.randomBytes(3).toString("hex")}`;
+  const k = `${crypto.randomBytes(5).toString("hex")}-${label}-${c.id}`;
   const t0 = Date.now();
   const run = await runDispute({ strategy, scenario: c.scenario, caseKey: k, autoApprove: c.authorize });
   const truth = (await fetch(`${base}/sim/api/state?scenario=${c.scenario}&k=${k}`).then((r) => r.json())) as { recorded: string[]; submitAttempts: number };

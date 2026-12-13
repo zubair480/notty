@@ -26,6 +26,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # keep vendor/ free of __pycache__
 HERE = Path(__file__).resolve().parent
 VENDOR_PATH = HERE / "vendor" / "rescore_v3.py"
 GOLD_PATH = HERE / "data" / "test_cases_v3.json"

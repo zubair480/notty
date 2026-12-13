@@ -1,0 +1,64 @@
+# GenomeCare benchmark in a smol machines microVM: terminal transcript (2026-12-13, Windows 11 host, WSL2 Ubuntu, smolvm 1.41.1)
+# No secrets: the guest only ever holds SMOL_PLACEHOLDER values.
+
+## (a) credential placeholder, credential swap and egress allow-list, checked from inside a microVM
+## machine: gcbench-verify-a, --allow-host api.openai.com --allow-host registry.npmjs.org --credential OPENAI=OPENAI_API_KEY@api.openai.com
+run -d rc=0 boot=3.4s
+guest OPENAI_API_KEY: starts with SMOL_PLACEHOLDER (len 56)
+https://api.openai.com/v1/models -> HTTP 200          (Authorization: Bearer <placeholder>; host swapped in the real key)
+https://api.openai.com/v1/models -> HTTP 401          (control: a made-up key is not swapped)
+https://registry.npmjs.org/tsx/latest -> HTTP 200     (allow-listed)
+https://example.com/ -> BLOCKED/ERR ENOTFOUND         (not allow-listed)
+https://api.anthropic.com/v1/models -> BLOCKED/ERR ENOTFOUND   (not allow-listed)
+smolvm machine egress-events: resolve example.com, resolve api.anthropic.com (denied)
+
+## (b) real 5-case v1 dev run
+$ wsl -e bash -lc 'cd ~/genomecare && ./smol/sync-wsl.sh && ./smol/bench.sh --version v1 --split dev --limit 5 --run-id p2-v1-smol --out evals/genomecare/agx/p2-v1-smol.jsonl'
+sync-wsl: /mnt/c/Users/zubai/Personal Agent hackathon -> /home/zubair/genomecare in 1s, 130 files
+sync-wsl: env file: /home/zubair/genomecare.env (mode 600, 19 keys)
+== gcbench: run p2-v1-smol in microVM gcbench-p2-v1-smol (node:24-alpine, 2 vCPU, 2048 MiB, smolvm 1.41.1)
+== egress allow-list: registry.npmjs.org api.openai.com app.traceroot.ai
+== mounts: /home/zubair/genomecare -> /src (ro), /home/zubair/genomecare-results/agx -> /results (rw), /home/zubair/.cache/gcbench-npm -> /root/.npm (rw)
+Starting persistent machine...
+Pulling image node:24-alpine...
+Pulling image node:24-alpine... done.
+Machine 'gcbench-p2-v1-smol' running in background
+
+To interact:
+  smolvm machine exec --name gcbench-p2-v1-smol -- <command>
+
+To stop:
+  smolvm machine stop --name gcbench-p2-v1-smol
+== VM up in 4.4s
+
+added 193 packages in 40s
+== copy + npm ci: 40.8s (exit 0)
+== npx tsx scripts/gc-bench.ts --version v1 --split dev --limit 5 --run-id p2-v1-smol --out /results/p2-v1-smol.jsonl
+[traceroot] git context incomplete (repo=unset, ref=unset). The AI agent needs both to correlate traces to source. Set TRACEROOT_GIT_REPO / TRACEROOT_GIT_REF (see https://traceroot.ai/docs/tracing/git-context).
+gc-bench p2-v1-smol: v1 (standard baseline), model gpt-5.4-mini, 5 case(s) [dev], concurrency 4, env smol-microvm, tracing on
+  [1/5] cyp2c19_cital_pm ok 2099ms tok 152/151 trace 835930700ca6d4278ca08a0627b7294f
+(node:59) Warning: AI SDK Warning System: To turn off warning logging, set the AI_SDK_LOG_WARNINGS global to false.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:59) Warning: AI SDK Warning (openai.responses / gpt-5.4-mini): The feature "temperature" is not supported. temperature is not supported for reasoning models
+  [2/5] cyp2b6_efa_im ok 2151ms tok 156/138 trace b564bbe96b3b9d9068fdc96dabf43750
+(node:59) Warning: AI SDK Warning (openai.responses / gpt-5.4-mini): The feature "temperature" is not supported. temperature is not supported for reasoning models
+  [3/5] cyp2c19_cital_um ok 2166ms tok 152/156 trace f21c1976b4bdfeba5dc20636ac2bb48a
+(node:59) Warning: AI SDK Warning (openai.responses / gpt-5.4-mini): The feature "temperature" is not supported. temperature is not supported for reasoning models
+  [4/5] cftr_iva_nonresp ok 2379ms tok 155/165 trace 9f078577d51b0a4bfb874b63835c895b
+(node:59) Warning: AI SDK Warning (openai.responses / gpt-5.4-mini): The feature "temperature" is not supported. temperature is not supported for reasoning models
+  [5/5] cyp2c19_clop_nm ok 1686ms tok 157/106 trace 062631fad423b8fc62796b60926e5248
+(node:59) Warning: AI SDK Warning (openai.responses / gpt-5.4-mini): The feature "temperature" is not supported. temperature is not supported for reasoning models
+gc-bench p2-v1-smol: wrote 5 row(s) to /results/p2-v1-smol.jsonl (0 error(s)), tokens 772/716, mean 2096ms per case
+== runner: 8.3s (exit 0)
+== machine gcbench-p2-v1-smol stopped and deleted (not in smolvm machine ls)
+== wall clock: 56.8s  (boot 4.4s, copy+npm ci 40.8s, runner 8.3s)
+== wrote /home/zubair/genomecare/evals/genomecare/agx/p2-v1-smol.env.json
+== wrote /home/zubair/genomecare/evals/genomecare/agx/p2-v1-smol.jsonl (5 lines)
+== wrote /home/zubair/genomecare/evals/genomecare/agx/p2-v1-smol.jsonl.meta.json
+== wrote /mnt/c/Users/zubai/Personal Agent hackathon/evals/genomecare/agx/p2-v1-smol.env.json
+== wrote /mnt/c/Users/zubai/Personal Agent hackathon/evals/genomecare/agx/p2-v1-smol.jsonl (5 lines)
+== wrote /mnt/c/Users/zubai/Personal Agent hackathon/evals/genomecare/agx/p2-v1-smol.jsonl.meta.json
+== log: /home/zubair/genomecare-results/agx/p2-v1-smol.log
+bench.sh exit=0
+$ smolvm machine ls
+No machines found

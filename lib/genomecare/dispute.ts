@@ -151,7 +151,8 @@ export async function runDispute(opts: DisputeOptions = {}): Promise<Run> {
         "read_statement", "browser", { action: "evaluate_js", target: "#charges" },
         async () => {
           // Always (re)load the statement, so a retry starts from a fresh page.
-          await exec({ type: "goto", url: page("/sim/pharmacy/billing") });
+          // The query string forces a real reload: navigating to the URL the browser is already on does not refetch.
+          await exec({ type: "goto", url: page(`/sim/pharmacy/billing?t=${Date.now()}`) });
           const rows = parse<Charge[]>((await exec({ type: "evaluate_js", code: READ_CHARGES })).data);
           if (!rows?.length) throw new Error("Statement table not found: the page did not show the charges.");
           return rows;

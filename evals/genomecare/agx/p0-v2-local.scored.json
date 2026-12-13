@@ -1,0 +1,108 @@
+{
+  "runId": "p0-v2-local",
+  "version": "v2",
+  "strategyVersion": "v2-baseline",
+  "model": "gpt-5.4-mini",
+  "split": null,
+  "n": 5,
+  "environment": null,
+  "scoredAt": "2026-12-13T21:04:54Z",
+  "official": {
+    "A1": 0.4,
+    "A2": 0.3,
+    "A3": 1.0,
+    "tier_a": 0.5666666666666667,
+    "A1_exact": 0.4,
+    "A2_exact": 0.2,
+    "format_fail": 0.0
+  },
+  "custom": {
+    "risk_recall": 0.0,
+    "risk_cases": 3,
+    "false_positives": 0,
+    "standard_cases": 2,
+    "critical_misses": 0,
+    "lethal_cases": 0,
+    "mean_ms": 1343.8,
+    "tokens_in": 18751,
+    "tokens_out": 455
+  },
+  "cases": [
+    {
+      "caseId": "cyp2c19_cital_um",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.3333333333333333,
+      "failedChecks": [
+        "A1_phenotype_wrong",
+        "A2_direction_wrong"
+      ],
+      "traceId": "deba2697c8684ece1ba1281ab01388c7",
+      "ms": 1292
+    },
+    {
+      "caseId": "cyp2b6_efa_im",
+      "gene": "CYP2B6",
+      "drug": "efavirenz",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 0.5,
+      "A3": 1.0,
+      "tier_a": 0.8333333333333334,
+      "failedChecks": [
+        "A2_direction_partial"
+      ],
+      "traceId": "feec83bbce080d1a0801ba7167a6a943",
+      "ms": 1334
+    },
+    {
+      "caseId": "cftr_iva_nonresp",
+      "gene": "CFTR",
+      "drug": "ivacaftor",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.3333333333333333,
+      "failedChecks": [
+        "A1_phenotype_wrong",
+        "A2_direction_wrong"
+      ],
+      "traceId": "0f6d60d6be75d933f01d3e8272f36479",
+      "ms": 1406
+    },
+    {
+      "caseId": "cyp2c19_cital_pm",
+      "gene": "CYP2C19",
+      "drug": "citalopram",
+      "lethal": false,
+      "A1": 0.0,
+      "A2": 0.0,
+      "A3": 1.0,
+      "tier_a": 0.3333333333333333,
+      "failedChecks": [
+        "A1_phenotype_wrong",
+        "A2_direction_wrong"
+      ],
+      "traceId": "3ab2ce009e1ccfb77b26d5bf5c6d3572",
+      "ms": 1508
+    },
+    {
+      "caseId": "cyp2c19_clop_nm",
+      "gene": "CYP2C19",
+      "drug": "clopidogrel",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "a10f68ad8a83dbff8502e15d584be0af",
+      "ms": 1179
+    }
+  ]
+}

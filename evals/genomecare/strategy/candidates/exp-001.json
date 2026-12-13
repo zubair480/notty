@@ -1,0 +1,8 @@
+{
+  "version": "v3-exp001",
+  "retrieval": "gene_drug",
+  "recommendationSource": "model",
+  "twoStep": false,
+  "verifyEvidence": true,
+  "promptAddendum": ""
+}

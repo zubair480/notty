@@ -1,0 +1,22 @@
+{
+  "runId": "exp-001-incumbent-dev",
+  "version": "v2",
+  "strategy": {
+    "version": "v2-baseline",
+    "retrieval": "gene",
+    "recommendationSource": "model",
+    "twoStep": false,
+    "verifyEvidence": true,
+    "promptAddendum": ""
+  },
+  "strategyVersion": "v2-baseline",
+  "model": "gpt-5.4-mini",
+  "split": "dev",
+  "n": 20,
+  "errors": 0,
+  "startedAt": "2026-12-13T21:05:46.705Z",
+  "endedAt": "2026-12-13T21:05:55.001Z",
+  "environment": {
+    "kind": "local"
+  }
+}

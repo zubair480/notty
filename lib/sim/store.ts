@@ -46,7 +46,7 @@ export const scenarioOf = (key: string): Scenario => {
   const s = key.split("|")[0] as Scenario;
   return SCENARIOS.includes(s) ? s : "duplicate";
 };
-export const makeKey = (scenario: string, k: string) => `${SCENARIOS.includes(scenario as Scenario) ? scenario : "duplicate"}|${k.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40)}`;
+export const makeKey = (scenario: string, k: string) => `${SCENARIOS.includes(scenario as Scenario) ? scenario : "duplicate"}|${k.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 96)}`;
 
 const statinDup: Charge = { id: "CH-9007", date: "2026-12-10", rxNumber: "RX-448203", description: "Atorvastatin 80 mg · 30 tablets", amountUsd: 14.1, status: "posted" };
 const refill: Charge = { id: "CH-9008", date: "2026-11-10", rxNumber: "RX-448201", description: "Clopidogrel 75 mg · 30 tablets", amountUsd: 38.4, status: "posted" };

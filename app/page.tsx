@@ -12,11 +12,13 @@ type Gene = { gene: string; diplotype: string | null; phenotype: string | null; 
 type Finding = { id: string; kind: "review" | "missing_genetic" | "missing_lab" | "no_rule"; medicationId: string; title: string; detail: string; evidenceIds: string[] };
 type Evidence = { id: string; source: string; title: string; url: string };
 type Charge = { id: string; date: string; rxNumber: string; description: string; amountUsd: number; status: string };
+const RULE_GENES = ["CYP2C19", "SLCO1B1", "CYP2D6", "CYP2C9", "VKORC1"];
 type Data = {
   patient: { id: string; name: string; age: number; summary: string };
   medications: Med[];
   labs: Lab[];
   genotype: Gene[];
+  genotypeSource?: { kind: string; image?: string; vcf?: string; seconds?: number; smolvmVersion?: string; guestNetworkProbe?: string };
   findings: Finding[];
   evidence: Record<string, Evidence>;
   billing: { charges: Charge[]; duplicates: { keep: Charge; duplicate: Charge; reason: string }[]; disputes: { id: string; chargeId: string }[] };
@@ -453,7 +455,7 @@ export default function Home() {
                 <table className="gc-table">
                   <thead><tr><th scope="col">Gene</th><th scope="col">Diplotype</th><th scope="col">Phenotype</th></tr></thead>
                   <tbody>
-                    {data.genotype.map((g) => (
+                    {[...data.genotype].sort((a, b) => Number(RULE_GENES.includes(b.gene)) - Number(RULE_GENES.includes(a.gene))).map((g) => (
                       <tr key={g.gene}>
                         <th scope="row">{g.gene}</th>
                         <td className={g.diplotype ? "gc-mono-lg" : "muted"}>{g.diplotype ?? "Not called"}</td>
@@ -462,7 +464,11 @@ export default function Home() {
                     ))}
                   </tbody>
                 </table>
-                <p className="gc-table-note">Placeholder genotype. It will be replaced by PharmCAT output from a smol machines microVM.</p>
+                <p className="gc-table-note">
+                  {data.genotypeSource?.kind === "pharmcat"
+                    ? `Called by PharmCAT (${data.genotypeSource.image}) inside a smol machines microVM (smolvm ${data.genotypeSource.smolvmVersion}) in ${data.genotypeSource.seconds} s, with guest network ${data.genotypeSource.guestNetworkProbe}. Genome: PharmCAT's public example file ${data.genotypeSource.vcf}. Cloud isolation is not the same as on-device privacy.`
+                    : "Placeholder genotype. It will be replaced by PharmCAT output from a smol machines microVM."}
+                </p>
               </div>
 
               <div className="gc-section-head sub"><h2>Lab results</h2></div>

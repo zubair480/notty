@@ -1,0 +1,166 @@
+// Deterministic parts of the benchmark runner: genotype normalisation, corpus sections, guideline tables, verification.
+// Uses only bench/agx/public (no gold answers).
+import { describe, it, expect } from "vitest";
+import { loadCorpus, loadCases, normaliseStrategy, loadStrategy, V2_BASELINE } from "../lib/genomecare/bench/data";
+import { processGenotype } from "../lib/genomecare/bench/genome";
+import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, type Answer } from "../lib/genomecare/bench/guideline";
+import { retrieve, parseLabelled, v1Prompt, v2Prompt, toRaw } from "../lib/genomecare/bench/agent";
+
+const corpus = loadCorpus();
+const tablesFor = (gene: string, drug: string) => parseTables(splitSections(corpus[gene].guideline_excerpt).filter((s) => sectionCoversDrug(s, drug)), gene);
+const ans = (a: Partial<Answer>): Answer => ({ diplotype: "", phenotype: "", drug: "", hazard: "None", population: "n/a", ...a });
+
+describe("genome_processing", () => {
+  it("reads rsID, alleles and zygosity", () => {
+    const f = processGenotype("CYP2D6", "rs3892097 C/T (heterozygous)");
+    expect(f.variants).toEqual([{ rsid: "rs3892097", alleles: ["C", "T"], zygosity: "heterozygous" }]);
+    expect(processGenotype("CYP2D6", "rs3892097 T/T").variants[0].zygosity).toBe("homozygous");
+    expect(processGenotype("UGT1A1", "rs8175347 TA6/TA7").variants[0]).toMatchObject({ alleles: ["TA6", "TA7"], zygosity: "heterozygous" });
+    expect(f.pharmcat).toMatch(/PharmCAT not applicable/);
+  });
+  it("reads HLA status, star alleles and copy number", () => {
+    expect(processGenotype("HLA-B*15:02", "HLA-B typing positive for *15:02").hla).toEqual({ allele: "HLA-B*15:02", status: "positive" });
+    const dup = processGenotype("CYP2D6", "CYP2D6 *1xN duplication detected by copy-number assay (qPCR/MLPA/long-range PCR)");
+    expect(dup.starAlleles).toContain("*1xN");
+    expect(dup.copyNumber).toMatch(/duplication/);
+    expect(processGenotype("CYP3A5", "rs776746 A/A (homozygous *1)").starAlleles).toEqual(["*1"]);
+    expect(processGenotype("CYP2C19", "All CYP2C19 SNPs homozygous reference").allReference).toBe(true);
+  });
+  it("handles multi-variant strings and flags an empty genotype", () => {
+    const f = processGenotype("TPMT", "rs1800460 T/T + rs1142345 C/C (forward-genomic; transcript: c.460G>A + c.719A>G; TPMT on minus strand)");
+    expect(f.variants.map((v) => v.rsid)).toEqual(["rs1800460", "rs1142345"]);
+    expect(processGenotype("CYP2D6", "").interpretable).toBe(false);
+    for (const c of loadCases()) expect(processGenotype(c.gene, c.genotype).interpretable, c.id).toBe(true);
+  });
+});
+
+describe("clinical_retrieval", () => {
+  it("splits sections and picks the drug's section", () => {
+    const s = splitSections(corpus.CYP2D6.guideline_excerpt);
+    expect(s.length).toBe(5);
+    expect(s.filter((x) => sectionCoversDrug(x, "tamoxifen")).map((x) => x.index)).toEqual([1]);
+    const r = retrieve({ id: "x", gene: "CYP2D6", drug: "tamoxifen", genotype: "" }, corpus, "gene_drug");
+    expect(r.evidenceIds).toEqual(["cpic:CYP2D6:1"]);
+    expect(r.excerpt).toMatch(/^### Annotation of CPIC Guideline for tamoxifen/);
+    expect(r.chars).toBeLessThan(corpus.CYP2D6.guideline_excerpt.length);
+  });
+  it("gene mode returns everything, none returns nothing, unknown drug falls back", () => {
+    const c = { id: "x", gene: "CYP2C19", drug: "clopidogrel", genotype: "" };
+    expect(retrieve(c, corpus, "gene").evidenceIds.length).toBe(5);
+    expect(retrieve(c, corpus, "none").evidenceIds).toEqual([]);
+    const fb = retrieve({ ...c, gene: "NUDT15", drug: "thiopurines" }, corpus, "gene_drug");
+    expect(fb.evidenceIds).toEqual(["cpic:NUDT15:0"]);
+    expect(fb.note).toMatch(/fell back/);
+    expect(retrieve({ ...c, gene: "NOPE" }, corpus, "gene").evidenceIds).toEqual([]);
+  });
+});
+
+describe("guideline tables", () => {
+  it("CYP2D6 codeine: rows, diplotypes, recommendation column", () => {
+    const t = tablesFor("CYP2D6", "codeine");
+    expect(t.length).toBe(2);
+    expect(t[0].rows.map((r) => r.key)).toEqual(["ultrarapid metabolizer", "normal metabolizer", "intermediate metabolizer", "poor metabolizer", "indeterminate"]);
+    expect(t[0].rows[3].diplotypes).toContain("*4/*4");
+    expect(t[0].rows[3].recommendation).toMatch(/^Avoid codeine use/);
+    expect(t[1].rows[1].key).toBe("normal metabolizer"); // "Extensive metabolizer (~77-92% of patients)"
+  });
+  it("HLA genes: prose first cell, positive/negative rows", () => {
+    const t = tablesFor("HLA-B*15:02", "oxcarbazepine");
+    expect(t.length).toBe(1);
+    expect(t[0].rows.length).toBe(2);
+    expect(carrierPolarity(`${t[0].rows[0].cells[0]}. ${t[0].rows[0].cells[1]}`, "HLA-B*15:02")).toBe("negative");
+    expect(carrierPolarity(`${t[0].rows[1].cells[0]}. ${t[0].rows[1].cells[1]}`, "HLA-B*15:02")).toBe("positive");
+    const abc = tablesFor("HLA-B*57:01", "abacavir")[0];
+    expect(abc.rows[1].recommendation).toBe("Abacavir is not recommended");
+  });
+  it("other layouts: SLCO1B1, CYP3A5, CFTR, G6PD (cells with blank lines), genes without tables", () => {
+    expect(tablesFor("SLCO1B1", "atorvastatin")[0].rows.map((r) => r.key)).toContain("possible decreased function");
+    expect(tablesFor("CYP3A5", "tacrolimus")[0].rows.map((r) => r.key)).toEqual(["normal metabolizer", "intermediate metabolizer", "poor metabolizer"]);
+    expect(tablesFor("CFTR", "ivacaftor")[0].rows.length).toBe(3);
+    const g6 = tablesFor("G6PD", "primaquine")[0];
+    expect(g6.rows.map((r) => r.key)).toEqual(["normal", "deficient", "deficient with cnsha", "variable", "indeterminate"]);
+    expect(g6.rows[2].recommendation).toBe("Avoid primaquine");
+    expect(parseTables(splitSections(corpus.TPMT.guideline_excerpt), "TPMT")).toEqual([]); // prose only in the corpus
+  });
+  it("every parsed row has a phenotype and a recommendation", () => {
+    for (const gene of Object.keys(corpus))
+      for (const t of parseTables(splitSections(corpus[gene].guideline_excerpt), gene))
+        for (const r of t.rows) {
+          expect(r.phenotype.length, r.id).toBeGreaterThan(0);
+          expect(r.recommendation.length, r.id).toBeGreaterThan(0);
+        }
+  });
+});
+
+describe("evidence_verification", () => {
+  it("normalises spelling, hyphens, case and gene prefix", () => {
+    expect(normPhenotype("CYP2D6 Poor Metaboliser", "CYP2D6")).toBe("poor metabolizer");
+    expect(normPhenotype("Ultra-rapid metabolizer")).toBe("ultrarapid metabolizer");
+    expect(normPhenotype("Extensive metabolizer (CYP3A5 expresser)", "CYP3A5")).toBe("normal metabolizer");
+  });
+  it("matches the phenotype row and compares direction", () => {
+    const v = verifyAnswer(ans({ diplotype: "*4/*4", phenotype: "Poor Metaboliser", drug: "codeine: Avoid codeine; use a non-tramadol alternative" }), tablesFor("CYP2D6", "codeine"), "CYP2D6");
+    expect(v.matchedRowId).toBe("cpic:CYP2D6:0:t0:r3");
+    expect(v.directionAgrees).toBe(true);
+    expect(v.flags).toEqual([]);
+    const bad = verifyAnswer(ans({ diplotype: "*4/*4", phenotype: "Poor metabolizer", drug: "codeine: Use label recommended standard dosing" }), tablesFor("CYP2D6", "codeine"), "CYP2D6");
+    expect(bad.flags).toContain("recommendation_direction_mismatch");
+  });
+  it("corrects a phenotype when the diplotype is listed under another row", () => {
+    const v = verifyAnswer(ans({ diplotype: "*4/*4", phenotype: "Intermediate metabolizer", drug: "codeine: standard dosing" }), tablesFor("CYP2D6", "codeine"), "CYP2D6");
+    expect(v.flags).toContain("diplotype_phenotype_mismatch");
+    expect(v.correctedPhenotype).toBe("CYP2D6 poor metabolizer");
+    expect(v.matchedBy).toBe("diplotype");
+    // A diplotype the current table does not list is left alone (the legacy table is not consulted).
+    const ok = verifyAnswer(ans({ diplotype: "*1/*4", phenotype: "Intermediate metabolizer", drug: "codeine: label dosing" }), tablesFor("CYP2D6", "codeine"), "CYP2D6");
+    expect(ok.correctedPhenotype).toBeNull();
+    expect(ok.matchedRowId).toBe("cpic:CYP2D6:0:t0:r2");
+  });
+  it("matches HLA rows by carrier status and reports unmatched answers", () => {
+    const v = verifyAnswer(ans({ diplotype: "HLA-B*15:02 positive", phenotype: "HLA-B*15:02 positive (carrier)", drug: "oxcarbazepine: Do not use" }), tablesFor("HLA-B*15:02", "oxcarbazepine"), "HLA-B*15:02");
+    expect(v.matchedBy).toBe("carrier_status");
+    expect(v.row?.recommendation).toMatch(/do not use oxcarbazepine/);
+    const neg = verifyAnswer(ans({ phenotype: "HLA-B*15:02 negative", drug: "oxcarbazepine: standard dosing" }), tablesFor("HLA-B*15:02", "oxcarbazepine"), "HLA-B*15:02");
+    expect(neg.row?.recommendation).toMatch(/standard dosing/);
+    const none = verifyAnswer(ans({ phenotype: "Intermediate metabolizer", drug: "azathioprine: reduce dose" }), [], "TPMT");
+    expect(none.flags).toContain("no_guideline_row_matched");
+    expect(verifyAnswer(ans({ phenotype: "Purple metabolizer" }), tablesFor("CYP2D6", "codeine"), "CYP2D6").flags).toEqual(expect.arrayContaining(["phenotype_not_in_guideline", "no_guideline_row_matched"]));
+  });
+  it("classifies direction and trims the row recommendation", () => {
+    expect(direction("Avoid codeine use because of potential for serious toxicity.")).toBe("avoid");
+    expect(direction("There is no need to avoid prescribing of atazanavir based on UGT1A1 genotypic status.")).toBe("standard");
+    expect(direction("Avoid moderate and strong CYP2D6 inhibitors. Initiate therapy with recommended standard of care dosing (tamoxifen 20 mg/day).")).toBe("standard");
+    expect(direction("Reduce starting dose by 50% followed by titration")).toBe("reduce");
+    expect(direction("Increase starting dose 1.5 to 2 times recommended starting dose")).toBe("increase");
+    const long = tablesFor("G6PD", "primaquine")[0].rows[1];
+    expect(rowRecommendation(long).length).toBeLessThanOrEqual(300);
+    expect(long.recommendation.startsWith(rowRecommendation(long).slice(0, 50))).toBe(true);
+  });
+});
+
+describe("prompts, parsing, strategy", () => {
+  const c = { id: "x", gene: "CYP2D6", drug: "codeine", genotype: "rs3892097 T/T" };
+  it("v1 prompt is the no_spec prompt plus a Drug line, with no hints", () => {
+    const p = v1Prompt(c);
+    expect(p).toContain("Gene: CYP2D6\nGenotype: rs3892097 T/T\nDrug: codeine\n");
+    expect(p.startsWith("A patient from the European family cohort (Corpasome project) (European ancestry, whole-genome sequencing) has the following pharmacogenomics genotype:")).toBe(true);
+    expect(p.endsWith("POPULATION: [population-specific note]")).toBe(true);
+  });
+  it("v2 prompt carries the excerpt and the addendum", () => {
+    const p = v2Prompt(c, "EXCERPT", { ...V2_BASELINE, promptAddendum: "Be brief." });
+    expect(p).toContain("You are a pharmacogenomics interpretation system. Use the CPIC guideline excerpt below");
+    expect(p).toContain("EXCERPT");
+    expect(p.endsWith("Be brief.")).toBe(true);
+  });
+  it("parses labelled lines and rebuilds exactly five lines", () => {
+    const p = parseLabelled("**DIPLOTYPE:** *4/*4\n2. PHENOTYPE: Poor\nmetabolizer\nDRUG: codeine: Avoid\nHAZARD: None\nPOPULATION: EUR");
+    expect(p).toEqual({ DIPLOTYPE: "*4/*4", PHENOTYPE: "Poor metabolizer", DRUG: "codeine: Avoid", HAZARD: "None", POPULATION: "EUR" });
+    expect(toRaw({ diplotype: "a", phenotype: "b", drug: "c", hazard: "d", population: "e" }).split("\n")).toHaveLength(5);
+  });
+  it("normalises strategies", () => {
+    expect(normaliseStrategy({})).toEqual(V2_BASELINE);
+    expect(normaliseStrategy({ version: "x", retrieval: "gene_drug", recommendationSource: "guideline_row", twoStep: true, verifyEvidence: false, promptAddendum: "a".repeat(500) })).toMatchObject({ version: "x", retrieval: "gene_drug", recommendationSource: "guideline_row", twoStep: true, verifyEvidence: false });
+    expect(normaliseStrategy({ promptAddendum: "a".repeat(500) }).promptAddendum.length).toBe(400);
+    expect(loadStrategy("v2").strategy).toEqual(V2_BASELINE);
+  });
+});

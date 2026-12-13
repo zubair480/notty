@@ -1,0 +1,322 @@
+// Deterministic reading of the benchmark's fixed CPIC corpus: split a gene excerpt into guideline sections,
+// parse the recommendation tables, and check an answer against the matching row.
+// No model call and no gold data in here.
+
+export type Section = { index: number; title: string; drugScope: string[]; text: string };
+
+export type GuidelineRow = {
+  /** e.g. "cpic:CYP2D6:0:t0:r2" (gene, section index, table index, row index). */
+  id: string;
+  sectionIndex: number;
+  tableIndex: number;
+  phenotype: string;
+  /** Normalised phenotype used for matching. */
+  key: string;
+  diplotypes: string[];
+  implications: string;
+  recommendation: string;
+  cells: string[];
+};
+
+export type GuidelineTable = { sectionIndex: number; tableIndex: number; header: string[]; rows: GuidelineRow[]; hasDiplotypes: boolean };
+
+const SECTION_START = /^### Annotation of .*$/m;
+
+/** Sections start with "### Annotation of CPIC Guideline for ..." followed by "Drug scope: ...". */
+export function splitSections(excerpt: string): Section[] {
+  const starts: number[] = [];
+  const re = new RegExp(SECTION_START.source, "gm");
+  for (let m = re.exec(excerpt); m; m = re.exec(excerpt)) starts.push(m.index);
+  if (!starts.length) return excerpt.trim() ? [{ index: 0, title: "", drugScope: [], text: excerpt.trim() }] : [];
+  return starts.map((s, i) => {
+    const text = excerpt.slice(s, starts[i + 1] ?? excerpt.length).trim();
+    const title = text.split("\n", 1)[0].replace(/^###\s*/, "").trim();
+    const scope = /^Drug scope:\s*(.*)$/m.exec(text)?.[1] ?? "";
+    return { index: i, title, drugScope: scope.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean), text };
+  });
+}
+
+const drugKey = (d: string) => d.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Does this section cover the drug? Uses the "Drug scope" line, then the section title. Class names
+ *  (e.g. "thiopurines", "aminoglycosides") will not match and the caller falls back to the whole excerpt. */
+export function sectionCoversDrug(s: Section, drug: string): boolean {
+  const d = drugKey(drug);
+  if (!d) return false;
+  if (s.drugScope.some((x) => drugKey(x) === d)) return true;
+  const head = drugKey(s.title.replace(/\(PharmGKB.*$/, ""));
+  return new RegExp(`(^| )${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`).test(head);
+}
+
+const splitCells = (block: string) => block.replace(/^\s*\|/, "").split(/[ \t]*\|(?:[ \t]+|\n|$)/).map((c) => c.trim());
+
+/**
+ * Rows are separated by blank lines, cells by " | ". Layouts differ between genes, so columns are found from the
+ * header. Some cells contain blank lines themselves (G6PD example genotypes), so a row that is still short of the
+ * header's column count is continued with the following block.
+ */
+export function parseTables(sections: Section[], gene: string): GuidelineTable[] {
+  const tables: GuidelineTable[] = [];
+  for (const s of sections) {
+    const blocks = s.text.split(/\n[ \t]*\n/).map((b) => b.trim()).filter(Boolean);
+    let run: string[][] = [];
+    let pending: string[] | undefined;
+    let merges = 0;
+    let t = 0;
+    const flush = () => {
+      if (pending) run.push(pending);
+      pending = undefined;
+      merges = 0;
+    };
+    const close = () => {
+      flush();
+      if (run.length >= 2) {
+        const table = buildTable(run, gene, s.index, t);
+        if (table) {
+          tables.push(table);
+          t++;
+        }
+      }
+      run = [];
+    };
+    for (const b of blocks) {
+      const hasPipe = b.includes("|");
+      const cells = hasPipe ? splitCells(b) : [b];
+      if (!run.length) {
+        if (hasPipe && cells.length >= 3) run.push(cells); // header
+        continue;
+      }
+      const n = run[0].length;
+      if (hasPipe && cells.length >= 3 && isHeader(cells)) {
+        close();
+        run.push(cells);
+        continue;
+      }
+      if (pending) {
+        if (merges < 3 && pending.length + cells.length - 1 <= n + 1) {
+          pending[pending.length - 1] += "\n" + cells[0];
+          pending.push(...cells.slice(1));
+          merges++;
+        } else {
+          flush();
+          if (!hasPipe) {
+            close();
+            continue;
+          }
+          pending = cells;
+        }
+      } else if (!hasPipe) {
+        close();
+        continue;
+      } else pending = cells;
+      if (pending && pending.length >= n - 1) flush();
+    }
+    close();
+  }
+  return tables;
+}
+
+const isRecHeader = (c: string) => c.length < 90 && /recommendations?\b/i.test(c) && !/classification|strength|not recommended|no recommendation/i.test(c);
+const isHeader = (cells: string[]) => cells.some(isRecHeader) && cells[0].length < 60 && /phenotype|genotype|status/i.test(cells[0]);
+
+function buildTable(run: string[][], gene: string, sectionIndex: number, tableIndex: number): GuidelineTable | undefined {
+  const header = run[0];
+  const rec = header.findIndex(isRecHeader);
+  if (rec < 0) return undefined; // not a recommendation table (e.g. the warfarin dose grid)
+  const dip = header.findIndex((c) => /diplotype|examples? of\s+genotype|examples? of\s+\S+\s+diplotype/i.test(c));
+  const imp = header.findIndex((c) => /implication/i.test(c));
+  const rows: GuidelineRow[] = [];
+  run.slice(1).forEach((cells, r) => {
+    const phenotype = cleanPhenotype(cells[0] ?? "");
+    const recommendation = (cells[rec] ?? "").replace(/\s+/g, " ").trim();
+    if (!phenotype || !recommendation || /^phenotype$/i.test(phenotype)) return;
+    rows.push({
+      id: `cpic:${gene}:${sectionIndex}:t${tableIndex}:r${r}`,
+      sectionIndex,
+      tableIndex,
+      phenotype,
+      key: normPhenotype(phenotype, gene),
+      diplotypes: dip >= 0 ? extractDiplotypes(cells[dip] ?? "") : [],
+      implications: imp >= 0 ? (cells[imp] ?? "").replace(/\s+/g, " ").trim() : "",
+      recommendation,
+      cells,
+    });
+  });
+  if (!rows.length) return undefined;
+  return { sectionIndex, tableIndex, header, rows, hasDiplotypes: dip >= 0 };
+}
+
+/** Drop footnote markers and population-share parentheticals from a phenotype cell, keep it readable. */
+export function cleanPhenotype(cell: string): string {
+  return cell
+    .replace(/\s+/g, " ")
+    .replace(/\((?:[^()]*%[^()]*|constitutes[^()]*)\)/gi, "")
+    .replace(/\s+[a-h](?:,[a-h])*\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Normalise metabolizer/metaboliser spelling, hyphens, case, gene prefix, parentheticals. */
+export function normPhenotype(p: string, gene = ""): string {
+  let s = p.toLowerCase().replace(/\([^()]*\)/g, " ");
+  const g = gene.toLowerCase().split("*")[0].replace(/-$/, "");
+  if (g) s = s.split(g).join(" ");
+  return s
+    .replace(/metaboli[sz]ers?/g, "metabolizer")
+    .replace(/\bextensive\b/g, "normal") // older CPIC tables say "extensive" for today's "normal"
+    .replace(/ultra[- ]rapid/g, "ultrarapid")
+    .replace(/\blikely\b/g, " ")
+    .replace(/[^a-z0-9*:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const STAR = String.raw`\*\d+[A-Z]?(?:x(?:N|\d+))?`;
+const DIPLOTYPE_RE = new RegExp(`${STAR}\\s*/\\s*${STAR}`, "g");
+const canonDip = (d: string) => d.replace(/\s+/g, "").split("/").sort().join("/");
+
+export function extractDiplotypes(text: string): string[] {
+  return [...new Set((text.match(DIPLOTYPE_RE) ?? []).map(canonDip))];
+}
+
+export type Direction = "avoid" | "reduce" | "increase" | "standard" | "unknown";
+
+/** Coarse direction of a recommendation sentence. Only used to flag disagreement between the model and the guideline row. */
+export function direction(text: string): Direction {
+  for (const sentence of text.split(/(?<=[.;])\s+|\n/)) {
+    const s = sentence.toLowerCase();
+    if (!s.trim() || /cyp\w+ inhibitor/.test(s)) continue;
+    if (/no need to avoid|no reason to (selectively )?(avoid|withhold)|no indication to change|no adjustments? needed|no action is needed/.test(s)) return "standard";
+    if (/\bavoid|not recommended|do not use|contraindicat|alternative (drug|agent|statin|therapy|hormonal|antiplatelet|immunosuppress)|select (an )?alternat|choose (an )?alternat|consider (an )?alternat|prescribe an alternative/.test(s)) return "avoid";
+    if (/reduc|lowest|[≤<]\s*\d|lower (starting |initial )?dos|decreas\w* (the )?(starting |initial )?dos|limit dose|\d+\s*%\s*(of|reduction)|start(ing)? (at|with) \d/.test(s)) return "reduce";
+    if (/increase (the )?(starting |initial )?dos|higher (starting )?dos|increase starting/.test(s)) return "increase";
+    if (/standard|label[- ]recommended|per (the )?label|product label|normal dos|desired starting dose|recommended starting dose|no (dose )?adjustment|no change/.test(s)) return "standard";
+  }
+  return "unknown";
+}
+
+function tokenOverlap(a: string, b: string): number {
+  const A = new Set(a.split(" "));
+  const B = new Set(b.split(" "));
+  let n = 0;
+  for (const t of A) if (B.has(t)) n++;
+  return n / (A.size + B.size - n || 1);
+}
+
+const wordIn = (hay: string, needle: string) => needle.length > 0 && ` ${hay} `.includes(` ${needle} `);
+
+/** Positive / negative carrier status for an HLA-style allele, from free text. */
+export function carrierPolarity(text: string, allele: string): "positive" | "negative" | undefined {
+  const short = allele.replace(/^HLA-[A-Z0-9]+/i, ""); // "*15:02"
+  if (!short.startsWith("*")) return undefined;
+  const t = text.replace(/\s+/g, " ");
+  const KEY = /non[- ]?carrier|absence|absent|negative|not detected|without|other than|\bno\b|carrier|presence|present|positive|detected|at least one|one or two|heterozyg\w*|homozyg\w*/gi;
+  const isNeg = (k: string) => /^(non|absen|negative|not detected|without|other than|no$)/i.test(k);
+  // The keyword closest before the allele (same sentence) decides; failing that, the first one after it.
+  for (let at = t.indexOf(short); at >= 0; at = t.indexOf(short, at + 1)) {
+    const before = t.slice(Math.max(0, at - 70), at).split(/[.;|]/).pop() ?? "";
+    const hits = before.match(KEY);
+    if (hits?.length) return isNeg(hits[hits.length - 1]) ? "negative" : "positive";
+    const after = t.slice(at + short.length, at + short.length + 40).split(/[.;|]/)[0].match(KEY);
+    if (after?.length) return isNeg(after[0]) ? "negative" : "positive";
+  }
+  return undefined;
+}
+
+export type Answer = { diplotype: string; phenotype: string; drug: string; hazard: string; population: string };
+
+export type Verification = {
+  tables: number;
+  rows: number;
+  phenotypeInGuideline: boolean;
+  matchedRowId: string | null;
+  matchedBy: "phenotype" | "carrier_status" | "diplotype" | null;
+  correctedPhenotype: string | null;
+  modelDirection: Direction;
+  rowDirection: Direction;
+  directionAgrees: boolean | null;
+  flags: string[];
+  row?: GuidelineRow;
+};
+
+/**
+ * Check an answer against the guideline tables.
+ * (a) the phenotype exists in a table; (b) the diplotype is not listed under another phenotype's examples
+ * (if it is, the phenotype is corrected to that row's); (c) the DRUG line direction agrees with the row.
+ */
+export function verifyAnswer(answer: Answer, tables: GuidelineTable[], gene: string): Verification {
+  const flags: string[] = [];
+  const rowCount = tables.reduce((n, t) => n + t.rows.length, 0);
+  const key = normPhenotype(answer.phenotype, gene);
+  const isHla = /^HLA-/i.test(gene);
+
+  let best: { row: GuidelineRow; score: number } | undefined;
+  if (key) {
+    for (const t of tables)
+      for (const row of t.rows) {
+        let score = 0;
+        if (row.key === key) score = 3;
+        else if (wordIn(row.key, key) || wordIn(key, row.key)) score = 2 - Math.abs(row.key.length - key.length) / Math.max(row.key.length, key.length);
+        else {
+          const o = tokenOverlap(row.key, key);
+          if (o >= 0.6) score = o;
+        }
+        // "X or Y" rows are ambiguous: prefer a clean row when one exists.
+        if (score && score < 3 && / or /.test(row.phenotype)) score -= 0.5;
+        if (score > 0 && (!best || score > best.score)) best = { row, score };
+      }
+  }
+  let matchedBy: Verification["matchedBy"] = best ? "phenotype" : null;
+
+  // HLA and other carrier-status genes: the table's first cell is prose, so match on positive/negative status.
+  if (!best && isHla) {
+    const pol = carrierPolarity(`${answer.phenotype}. ${answer.diplotype}`, gene) ?? (/\b(positive|carrier)\b/i.test(answer.phenotype) && !/non[- ]?carrier|negative/i.test(answer.phenotype) ? "positive" : /negative|non[- ]?carrier/i.test(answer.phenotype) ? "negative" : undefined);
+    if (pol)
+      for (const t of tables) {
+        const row = t.rows.find((r) => carrierPolarity(`${r.cells[0]}. ${r.cells[1] ?? ""}`, gene) === pol);
+        if (row) {
+          best = { row, score: 1 };
+          matchedBy = "carrier_status";
+          break;
+        }
+      }
+  }
+
+  const phenotypeInGuideline = Boolean(best);
+  if (!phenotypeInGuideline && rowCount) flags.push("phenotype_not_in_guideline");
+
+  // (b) diplotype listed under a different phenotype, in the same table as the match (or the first table with examples).
+  let correctedPhenotype: string | null = null;
+  const dips = extractDiplotypes(answer.diplotype);
+  if (dips.length === 1) {
+    const table = best ? tables.find((t) => t.sectionIndex === best!.row.sectionIndex && t.tableIndex === best!.row.tableIndex) : tables.find((t) => t.hasDiplotypes);
+    const listed = table?.rows.filter((r) => r.diplotypes.includes(dips[0])) ?? [];
+    const inMatched = best ? listed.some((r) => r.id === best!.row.id) : false;
+    if (listed.length === 1 && !inMatched && listed[0].key !== key) {
+      flags.push("diplotype_phenotype_mismatch");
+      if (!/ or /.test(listed[0].phenotype)) {
+        correctedPhenotype = listed[0].phenotype;
+        best = { row: listed[0], score: 3 };
+        matchedBy = "diplotype";
+      }
+    }
+  }
+
+  const row = best?.row;
+  const modelDirection = direction(answer.drug);
+  const rowDirection = row ? direction(row.recommendation) : "unknown";
+  const directionAgrees = row && modelDirection !== "unknown" && rowDirection !== "unknown" ? modelDirection === rowDirection : null;
+  if (directionAgrees === false) flags.push("recommendation_direction_mismatch");
+  if (!row) flags.push("no_guideline_row_matched");
+
+  return { tables: tables.length, rows: rowCount, phenotypeInGuideline, matchedRowId: row?.id ?? null, matchedBy, correctedPhenotype, modelDirection, rowDirection, directionAgrees, flags, row };
+}
+
+/** The row's recommendation cell, verbatim, on one line, trimmed to about `max` characters. */
+export function rowRecommendation(row: GuidelineRow, max = 300): string {
+  const r = row.recommendation.replace(/\s+/g, " ").trim();
+  if (r.length <= max) return r;
+  const cut = r.slice(0, max);
+  const stop = cut.lastIndexOf(". ");
+  return (stop > max * 0.5 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, "")).trim();
+}

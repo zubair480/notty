@@ -1,0 +1,8 @@
+{
+  "version": "v2-baseline",
+  "retrieval": "gene",
+  "recommendationSource": "model",
+  "twoStep": false,
+  "verifyEvidence": true,
+  "promptAddendum": ""
+}

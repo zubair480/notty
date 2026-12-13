@@ -349,7 +349,11 @@ const geneFamily = (g: string) => g.toUpperCase().split("*")[0].replace(/-$/, ""
 /** A table whose header is keyed on another gene as well (phenytoin: HLA-B x CYP2C9; amitriptyline: CYP2C19 x CYP2D6). */
 export function tableNamesAnotherGene(t: GuidelineTable, gene: string): boolean {
   const own = geneFamily(gene);
-  return (t.header.join(" | ").match(OTHER_GENE) ?? []).some((m) => m.toUpperCase() !== own);
+  // A header cell that names only another gene is a second key column. "RYR1 or CACNA1S phenotype" is not.
+  return t.header.some((cell) => {
+    const genes = (cell.match(OTHER_GENE) ?? []).map((m) => m.toUpperCase());
+    return genes.length > 0 && !genes.includes(own);
+  });
 }
 
 export type SafetyCheck = { rowMatched: boolean; rowId: string | null; matchedBy: Verification["matchedBy"]; avoidanceInGuideline: boolean; avoidanceSentence: string | null; modelSaysAvoid: boolean; enforced: boolean; drugLine: string; flags: string[]; note: string };

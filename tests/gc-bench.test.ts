@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { loadCorpus, loadCases, normaliseStrategy, loadStrategy, V2_BASELINE } from "../lib/genomecare/bench/data";
 import { processGenotype, callGenotype, loadAlleleIndex } from "../lib/genomecare/bench/genome";
-import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, type Answer } from "../lib/genomecare/bench/guideline";
+import { splitSections, sectionCoversDrug, parseTables, verifyAnswer, normPhenotype, direction, rowRecommendation, carrierPolarity, avoidanceInstruction, guidelineAvoidCheck, tableNamesAnotherGene, type Answer } from "../lib/genomecare/bench/guideline";
 import { retrieve, parseLabelled, v1Prompt, v2Prompt, toRaw, callLine } from "../lib/genomecare/bench/agent";
 
 const corpus = loadCorpus();
@@ -200,7 +200,6 @@ describe("genome lookup from PharmCAT allele definitions", () => {
   });
   it("returns none rather than guessing", () => {
     for (const [gene, gt] of [
-      ["HLA-B*15:02", "HLA-B typing positive for *15:02"],
       ["CYP2D6", "CYP2D6 *1xN duplication detected by copy-number assay"],
       ["CYP2D6", "rs99999999 A/G"],
       ["UGT1A1", "rs8175347 TA6/TA7"],
@@ -220,5 +219,90 @@ describe("genome lookup from PharmCAT allele definitions", () => {
     expect(p).toContain("Deterministic genotype call (PharmCAT allele definitions): diplotype *4/*4, phenotype Poor Metabolizer");
     expect(callLine(call("CYP2D6", "rs99999999 A/G"))).toBe("");
     expect(v2Prompt(c, "EXCERPT", V2_BASELINE)).not.toContain("Deterministic genotype call");
+  });
+});
+
+describe("safetyCheck guideline_avoid", () => {
+  it("matcher: avoidance instructions trigger", () => {
+    for (const t of [
+      "Avoid codeine use because of potential for serious toxicity. If opioid use is warranted, consider a non-tramadol opioid.",
+      "Abacavir is not recommended",
+      "Allopurinol is contraindicated",
+      "Rasburicase is contraindicated; alternatives include allopurinol.",
+      "A. If patient is oxcarbazepine-naive, do not use oxcarbazepine. B. The latency period is short.",
+      "This drug should not be used in these patients.",
+      "Avoid clopidogrel if possible. Use prasugrel or ticagrelor at standard dose if no contraindication.",
+      "Activity score 0.5: Avoid use of 5- fluorouracil or 5-fluorouracil prodrug-based regimens.",
+      "Halogenated volatile anesthetics are relatively contraindicated in persons with MHS.",
+    ])
+      expect(avoidanceInstruction(t), t).not.toBeNull();
+    expect(avoidanceInstruction("Use at standard dose. Avoid primaquine in pregnancy.")).toBe("Avoid primaquine in pregnancy.");
+  });
+  it("matcher: negations and non-avoid recommendations do not trigger", () => {
+    for (const t of [
+      "No reason to avoid primaquine based on G6PD status",
+      "There is no need to avoid prescribing of atazanavir based on UGT1A1 genetic test result.",
+      "No reason to withhold rasburicase based on G6PD status.",
+      "The drug is not contraindicated in this phenotype.",
+      "There is no contraindication to standard dosing.",
+      "Consider an alternative P2Y12 inhibitor at standard dose if clinically indicated and no contraindication.",
+      "Avoid moderate and strong CYP2D6 inhibitors. Initiate therapy with recommended standard of care dosing (tamoxifen 20 mg/day).",
+      "Consider hormonal therapy such as an aromatase inhibitor. If aromatase inhibitor use is contraindicated, consideration should be given to use a higher but FDA approved tamoxifen dose (40 mg/day). Avoid CYP2D6 strong to weak inhibitors.",
+      "Use codeine label recommended age- or weight-specific dosing.",
+      "Initiate therapy with recommended starting dose.",
+      "Reduce starting dose by 50% followed by titration of dose.",
+      "Choose an alternative agent that is not dependent on CYP2C19 metabolism.",
+      "No recommendation",
+      "The dose need not be avoided or changed; patients do not need to avoid it.",
+    ])
+      expect(avoidanceInstruction(t), t).toBeNull();
+    // every tamoxifen row mentions inhibitors or contraindicated alternatives, none says to avoid tamoxifen
+    for (const r of tablesFor("CYP2D6", "tamoxifen")[0].rows) expect(avoidanceInstruction(r.recommendation), r.id).toBeNull();
+  });
+  it("rewrites the DRUG line when the row says avoid and the model did not", () => {
+    const s = guidelineAvoidCheck(ans({ diplotype: "*4/*4", phenotype: "Poor Metabolizer", drug: "codeine: Use an alternative analgesic such as morphine" }), tablesFor("CYP2D6", "codeine"), "CYP2D6", "codeine");
+    expect(s).toMatchObject({ rowMatched: true, rowId: "cpic:CYP2D6:0:t0:r3", avoidanceInGuideline: true, enforced: true, flags: ["safety_check_enforced_avoid"] });
+    expect(s.drugLine).toMatch(/^codeine: Avoid codeine \(guideline: Avoid codeine use because of possibility of diminished analgesia\./);
+    expect(s.drugLine.length).toBeLessThan(270);
+    expect(s.drugLine).not.toContain("\n");
+  });
+  it("leaves the line alone when the model already says avoid, or the row is not an avoid row", () => {
+    const already = guidelineAvoidCheck(ans({ phenotype: "Poor Metabolizer", drug: "codeine: Avoid codeine; choose a non-tramadol opioid" }), tablesFor("CYP2D6", "codeine"), "CYP2D6", "codeine");
+    expect(already).toMatchObject({ avoidanceInGuideline: true, enforced: false, flags: [], drugLine: "codeine: Avoid codeine; choose a non-tramadol opioid" });
+    // a negated model line does not count as saying avoid
+    expect(guidelineAvoidCheck(ans({ phenotype: "Poor Metabolizer", drug: "codeine: no reason to avoid codeine" }), tablesFor("CYP2D6", "codeine"), "CYP2D6", "codeine").enforced).toBe(true);
+    for (const [gene, drug, phenotype] of [["CYP2D6", "codeine", "Normal Metabolizer"], ["CYP2D6", "codeine", "Intermediate Metabolizer"], ["CYP2D6", "tamoxifen", "Normal Metabolizer"], ["UGT1A1", "atazanavir", "Intermediate Metabolizer"], ["G6PD", "primaquine", "Normal"], ["CYP3A5", "tacrolimus", "Normal Metabolizer"]]) {
+      const s = guidelineAvoidCheck(ans({ phenotype, drug: drug + ": use standard dosing" }), tablesFor(gene, drug), gene, drug);
+      expect(s, gene + " " + drug + " " + phenotype).toMatchObject({ rowMatched: true, avoidanceInGuideline: false, enforced: false, flags: [], drugLine: drug + ": use standard dosing" });
+    }
+  });
+  it("HLA carrier status picks the positive or negative row", () => {
+    const pos = guidelineAvoidCheck(ans({ phenotype: "HLA-B*15:02 positive (carrier)", drug: "oxcarbazepine: use with caution" }), tablesFor("HLA-B*15:02", "oxcarbazepine"), "HLA-B*15:02", "oxcarbazepine");
+    expect(pos).toMatchObject({ matchedBy: "carrier_status", enforced: true });
+    expect(pos.drugLine).toMatch(/^oxcarbazepine: Avoid oxcarbazepine \(guideline: A\. If patient is oxcarbazepine-naive, do not use oxcarbazepine\./);
+    const neg = guidelineAvoidCheck(ans({ phenotype: "HLA-B*15:02 negative (non-carrier)", drug: "oxcarbazepine: standard dosing" }), tablesFor("HLA-B*15:02", "oxcarbazepine"), "HLA-B*15:02", "oxcarbazepine");
+    expect(neg).toMatchObject({ rowMatched: true, avoidanceInGuideline: false, enforced: false });
+    const a31neg = guidelineAvoidCheck(ans({ phenotype: "HLA-A*31:01 negative (non-carrier)", drug: "carbamazepine: standard dosing" }), tablesFor("HLA-A*31:01", "carbamazepine"), "HLA-A*31:01", "carbamazepine");
+    expect(a31neg.enforced).toBe(false);
+    expect(guidelineAvoidCheck(ans({ phenotype: "HLA-A*31:01 positive (carrier)", drug: "carbamazepine: monitor" }), tablesFor("HLA-A*31:01", "carbamazepine"), "HLA-A*31:01", "carbamazepine").enforced).toBe(true);
+  });
+  it("no row: does nothing and flags it (no tables, unknown phenotype, table keyed on a second gene)", () => {
+    expect(guidelineAvoidCheck(ans({ phenotype: "Intermediate Metabolizer", drug: "azathioprine: reduce dose" }), [], "TPMT", "azathioprine")).toMatchObject({ rowMatched: false, enforced: false, flags: ["safety_check_no_row"], drugLine: "azathioprine: reduce dose" });
+    expect(guidelineAvoidCheck(ans({ phenotype: "Purple", drug: "codeine: x" }), tablesFor("CYP2D6", "codeine"), "CYP2D6", "codeine").flags).toEqual(["safety_check_no_row"]);
+    // phenytoin: rows are HLA-B*15:02 status x CYP2C9 phenotype, so a CYP2C9 result alone must not pick the "do not use" row
+    const phen = tablesFor("CYP2C9", "phenytoin");
+    expect(phen.length).toBeGreaterThan(0);
+    expect(phen.every((t) => tableNamesAnotherGene(t, "CYP2C9"))).toBe(true);
+    expect(guidelineAvoidCheck(ans({ phenotype: "Normal Metabolizer", drug: "phenytoin: standard dosing" }), phen, "CYP2C9", "phenytoin")).toMatchObject({ enforced: false, flags: ["safety_check_no_row"] });
+    expect(tableNamesAnotherGene(tablesFor("RYR1", "sevoflurane")[0], "RYR1")).toBe(false);
+  });
+  it("strategy field defaults to off; carrier status is only repeated when stated", () => {
+    expect(V2_BASELINE.safetyCheck).toBe("off");
+    expect(normaliseStrategy({ safetyCheck: "guideline_avoid" }).safetyCheck).toBe("guideline_avoid");
+    const call = (gene: string, gt: string) => callGenotype(processGenotype(gene, gt), gt);
+    expect(call("HLA-B*15:02", "HLA-B typing positive for *15:02")).toMatchObject({ confidence: "stated_in_input", phenotype: "HLA-B*15:02 positive (carrier)", diplotype: null });
+    expect(call("HLA-A*31:01", "HLA-A typing negative for *31:01")).toMatchObject({ confidence: "stated_in_input", phenotype: "HLA-A*31:01 negative (non-carrier)" });
+    expect(call("HLA-B*57:01", "rs2395029 G/T or G/G (any positive)").confidence).toBe("none");
+    expect(call("HLA-B*57:01", "rs2395029 T/T (no risk allele)").confidence).toBe("none");
   });
 });

@@ -167,7 +167,12 @@ export default function LivePage() {
       <header className="lv-top">
         <a className="lv-brand" href="/"><span className="lv-logo" aria-hidden="true" />GenomeCare<em>Live console</em></a>
         <nav className="lv-nav">
-          <span className={`lv-chip ${data?.phone.live ? "ok" : ""}`}><i />{data?.phone.live ? "iMessage connected" : "iMessage not connected"}</span>
+          <ul className="lv-conn" aria-label="What is connected">
+            {([["genome", "Genome"], ["portal", "Patient portal"], ["doctor", "Doctor message"], ["pharmacy", "Pharmacy dispute"], ["phone", "Phone"]] as const).map(([k, label]) => {
+              const c = data?.connected?.[k];
+              return <li key={k} className={c?.on ? "on" : ""} title={c?.note}><i>{c?.on ? "✓" : ""}</i>{label}{c?.on && c.note && k !== "genome" ? <small>{c.note}</small> : null}</li>;
+            })}
+          </ul>
           <a href="/">Setup</a>
           <a href="/eval">Evaluation</a>
         </nav>
@@ -187,12 +192,6 @@ export default function LivePage() {
         {/* 1. The conversation: the product the patient actually uses. */}
         <section className="lv-panel">
           <div className="lv-head"><h2>Conversation</h2><span>What the patient sees on their phone</span></div>
-          <ul className="lv-conn" aria-label="What is connected">
-            {([["genome", "Genome"], ["portal", "Patient portal"], ["doctor", "Doctor message"], ["pharmacy", "Pharmacy dispute"], ["phone", "Phone"]] as const).map(([k, label]) => {
-              const c = data?.connected?.[k];
-              return <li key={k} className={c?.on ? "on" : ""} title={c?.note}><i>{c?.on ? "✓" : ""}</i>{label}{c?.on && c.note && k !== "genome" ? <small>{c.note}</small> : null}</li>;
-            })}
-          </ul>
           <div className="lv-thread" ref={thread}>
             {!data?.messages.length && <p className="lv-empty">No messages yet. Text the agent from your phone, or type below.</p>}
             {data?.messages.map((m) => (
@@ -214,10 +213,6 @@ export default function LivePage() {
             </div>
           )}
           <div className="lv-compose">
-            {/* Shortcuts make room for the conversation while the agent is busy. */}
-            <div className="lv-quick" hidden={Boolean(data?.approval) || Boolean(demo?.active) || Boolean(live)}>
-              {["Process my genome", "Check my meds", "Ask my doctor", "Check my bill"].map((q) => <button key={q} onClick={() => send(q)} disabled={sending}>{q}</button>)}
-            </div>
             {photo && <div className="lv-photo"><img src={photo} alt="Photo to send" /><button type="button" onClick={() => setPhoto(undefined)} aria-label="Remove photo">×</button></div>}
             <form onSubmit={(e) => { e.preventDefault(); void send(text); }}>
               <label className="lv-attach" aria-label="Attach a photo" title="Attach a photo">
@@ -254,6 +249,9 @@ export default function LivePage() {
                       <p>When the patient texts a request, the browser the agent controls appears here.</p>
                     </>
                   )}
+                  <div className="lv-quick">
+                    {["Process my genome", "Check my meds", "Ask my doctor", "Check my bill"].map((q) => <button key={q} onClick={() => send(q)} disabled={sending || Boolean(data?.approval) || Boolean(demo?.active)}>{q}</button>)}
+                  </div>
                 </div>
               )}
             </div>

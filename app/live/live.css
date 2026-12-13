@@ -174,7 +174,10 @@
 .lv-demo li.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .lv-demo li.active span { background: #fff; color: #0f766e; border: 2px solid var(--accent); animation: gv-pulse 1.1s ease-in-out infinite; }
 /* Connected checklist */
-.lv-conn { flex: none; list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 4px 6px; border-bottom: 1px solid var(--line); background: #fbfbfc; }
+.lv-conn { flex: none; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.lv-conn li { white-space: nowrap; }
+.lv-conn li small { display: none; }
+.lv-idle .lv-quick { justify-content: center; margin-top: 18px; }
 .lv-conn li { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 3px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 12px; font-weight: 500; color: var(--muted); }
 .lv-conn li i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; background: var(--soft); color: #fff; }
 .lv-conn li.on { color: var(--ink); border-color: #b9e4de; background: var(--accent-soft); }

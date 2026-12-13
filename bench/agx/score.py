@@ -276,6 +276,10 @@ def read_jsonl(path: Path) -> list:
 def meta_path_for(results: Path) -> Path:
     s = str(results)
     if s.endswith(".jsonl"):
+        # The runner writes "<out>.meta.json" (i.e. X.jsonl.meta.json); accept that first, then X.meta.json.
+        direct = Path(s + ".meta.json")
+        if direct.exists():
+            return direct
         return Path(s[: -len(".jsonl")] + ".meta.json")
     return Path(s + ".meta.json")
 

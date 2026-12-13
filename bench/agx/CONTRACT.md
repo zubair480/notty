@@ -54,6 +54,7 @@ plus `<out>.meta.json`: `{ runId, version, strategy, model, split, n, startedAt,
   "recommendationSource": "model" | "guideline_row",
   "twoStep": false,            // call the diplotype/phenotype first, then look up the recommendation
   "verifyEvidence": true,      // check the answer against the retrieved guideline text
+  "genomeLookup": "off" | "pharmcat_definitions",  // deterministic rsID -> diplotype -> phenotype from PharmCAT allele definitions (bench/agx/public/pharmcat-definitions); default "off"
   "promptAddendum": "" }       // <= 400 chars of extra instruction
 ```
 Default v2 baseline: `{version:"v2-baseline", retrieval:"gene", recommendationSource:"model", twoStep:false, verifyEvidence:true, promptAddendum:""}`.

@@ -110,8 +110,66 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
       helix.add(m);
       rungs.push(m);
     }
-    const glow = keep(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.04, 64), new THREE.MeshBasicMaterial({ color: TEAL, transparent: true, opacity: 0.1 })).geometry);
-    void glow;
+
+    // ---- Atmosphere: base platform, orbit rings, drifting particles, faint base letters ----
+    const atmo = new THREE.Group();
+    scene.add(atmo);
+    const base = new THREE.PolarGridHelper(8.4, 24, 7, 96, 0x9fb8b4, 0xc9d1d6);
+    base.position.y = -H / 2 - 0.7;
+    (base.material as THREE.Material).transparent = true;
+    (base.material as THREE.Material).opacity = 0.55;
+    const disc = new THREE.Mesh(keep(new THREE.CircleGeometry(8.4, 96)), keep(new THREE.MeshBasicMaterial({ color: TEAL, transparent: true, opacity: 0.07 })));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = base.position.y - 0.01;
+    const plinth = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.7, 1.9, 0.32, 64)), mat(INK, { roughness: 0.4, metalness: 0.3 }));
+    plinth.position.y = -H / 2 - 0.5;
+    const plinthGlow = new THREE.Mesh(keep(new THREE.TorusGeometry(1.75, 0.035, 12, 96)), keep(new THREE.MeshBasicMaterial({ color: TEAL })));
+    plinthGlow.rotation.x = Math.PI / 2;
+    plinthGlow.position.y = -H / 2 - 0.33;
+    atmo.add(base, disc, plinth, plinthGlow);
+    // Faint elliptical orbit paths the capsules travel on.
+    const ringMat = keep(new THREE.LineBasicMaterial({ color: 0x8fa3a8, transparent: true, opacity: 0.45 }));
+    for (const y of [-3.1, -1.55, 0, 1.55, 3.1]) {
+      const pts = new THREE.EllipseCurve(0, 0, 6.1, 6.1 * 0.55, 0, Math.PI * 2).getPoints(120).map((q) => new THREE.Vector3(q.x, y, q.y));
+      atmo.add(new THREE.LineLoop(keep(new THREE.BufferGeometry().setFromPoints(pts)), ringMat));
+    }
+    // Drifting particles for depth.
+    const cloud = (count: number, color: number, size: number, opacity: number) => {
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const r = 5 + Math.random() * 13, a = Math.random() * Math.PI * 2, y = (Math.random() - 0.5) * 16;
+        pos.set([Math.cos(a) * r, y, Math.sin(a) * r - 3], i * 3);
+      }
+      const g = keep(new THREE.BufferGeometry());
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const pts = new THREE.Points(g, keep(new THREE.PointsMaterial({ color, size, transparent: true, opacity, sizeAttenuation: true, depthWrite: false })));
+      atmo.add(pts);
+      return pts;
+    };
+    const dust = [cloud(420, TEAL, 0.07, 0.55), cloud(300, 0x7d8790, 0.05, 0.45), cloud(60, AMBER, 0.06, 0.35)];
+    // Faint base letters floating in the background.
+    const letters: THREE.Sprite[] = [];
+    for (const ch of ["A", "C", "G", "T"]) {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 96;
+      const c2 = cv.getContext("2d")!;
+      c2.font = "700 72px 'Chakra Petch', 'JetBrains Mono', monospace";
+      c2.textAlign = "center";
+      c2.textBaseline = "middle";
+      c2.fillStyle = "#0f766e";
+      c2.fillText(ch, 48, 52);
+      const tex = keep(new THREE.CanvasTexture(cv));
+      const sm = keep(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.2, depthWrite: false }));
+      for (let i = 0; i < 9; i++) {
+        const sp = new THREE.Sprite(sm);
+        const r = 7.5 + Math.random() * 8, a = Math.random() * Math.PI * 2;
+        sp.position.set(Math.cos(a) * r, (Math.random() - 0.5) * 13, Math.sin(a) * r * 0.6 - 4);
+        sp.scale.setScalar(0.5 + Math.random() * 0.7);
+        sp.userData.seed = Math.random() * 10;
+        atmo.add(sp);
+        letters.push(sp);
+      }
+    }
 
     // ---- Dynamic parts: gene markers, capsules, links ----
     const dyn = new THREE.Group();
@@ -239,6 +297,9 @@ export default function GenomeOrbit({ medications, genes, links, stage = 2, onPi
       shown += (st - shown) * Math.min(1, dt * (reduced ? 60 : 2.4));
       const medsIn = THREE.MathUtils.clamp(shown, 0, 1), linksIn = THREE.MathUtils.clamp(shown - 1, 0, 1);
       helix.rotation.y = time * 0.35;
+      dust.forEach((d, i) => (d.rotation.y = time * (0.02 + i * 0.012)));
+      letters.forEach((l) => (l.position.y += Math.sin(time * 0.5 + l.userData.seed) * 0.0025));
+      plinthGlow.scale.setScalar(1 + Math.sin(time * 1.6) * 0.02);
       capsules.forEach((c, i) => {
         const a = c.angle + time * 0.16;
         const r = ORBIT + (1 - medsIn) * 9;

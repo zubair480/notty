@@ -47,7 +47,8 @@ function Row({ left, sub, right }: { left: ReactNode; sub?: ReactNode; right?: R
   );
 }
 function Stat({ value, label, tone = "muted" }: { value: ReactNode; label: string; tone?: Tone }) {
-  return <div className={`flex-1 rounded-2xl px-3 py-3 ${TONE[tone].soft}`}><div className={`text-[26px] font-semibold leading-none tracking-[-0.02em] ${tone === "muted" ? "text-[#1d1d1f]" : TONE[tone].text}`}>{value}</div><div className="mt-1.5 text-[11px] font-medium text-[#6e6e73]">{label}</div></div>;
+  const long = typeof value === "string" && value.length > 7;
+  return <div className={`min-w-0 flex-1 rounded-2xl px-3 py-3 ${TONE[tone].soft}`}><div className={`${long ? "text-[18px]" : "text-[26px]"} break-words font-semibold leading-[1.05] tracking-[-0.02em] ${tone === "muted" ? "text-[#1d1d1f]" : TONE[tone].text}`}>{value}</div><div className="mt-1.5 text-[11px] font-medium text-[#6e6e73]">{label}</div></div>;
 }
 
 // ---- 1. Genetic profile --------------------------------------------------------------------------------------------
@@ -173,6 +174,47 @@ export function BillingComparison({ data }: { data: BillingData }) {
       </BarChart>
       <div className="mt-3 flex gap-2"><Stat value={usd(data.total)} label={`billed by ${data.pharmacy}`} />{data.duplicateAmount > 0 && <Stat value={usd(data.total - data.duplicateAmount)} label="without the duplicate" tone="ok" />}</div>
       {data.duplicateAmount > 0 && <p className="mt-4 text-[11.5px] leading-snug text-[#86868b]">The darker amber bar is a second charge for the same prescription, fill date and amount as the lighter one.</p>}
+    </Card>
+  );
+}
+
+// ---- 8. Generative card: composed for one question from a fixed set of blocks ----------------------------------------
+
+export type GenBlock =
+  | { type: "stats"; items: { value: string; label: string; tone: Tone }[] }
+  | { type: "rows"; items: { title: string; sub: string; tone: Tone }[] }
+  | { type: "bars"; items: { label: string; value: number; limit: number | null; unit: string; tone: Tone }[] }
+  | { type: "note"; text: string };
+export type GenerativeData = { eyebrow: string; title: string; blocks: GenBlock[] };
+export function GenerativeCard({ data }: { data: GenerativeData }) {
+  return (
+    <Card eyebrow={data.eyebrow} title={data.title}>
+      <div className="space-y-5">
+        {data.blocks.map((b, i) => {
+          if (b.type === "stats") return <div key={i} className="flex gap-2">{b.items.map((x, k) => <Stat key={k} value={x.value} label={x.label} tone={x.tone} />)}</div>;
+          if (b.type === "rows") return <div key={i}>{b.items.map((x, k) => <Row key={k} left={x.title} sub={x.sub} right={<span className={`block h-2.5 w-2.5 rounded-full ${TONE[x.tone].dot}`} />} />)}</div>;
+          if (b.type === "note") return <p key={i} className="rounded-2xl bg-[#f5f5f7] px-4 py-3 text-[12.5px] leading-snug text-[#6e6e73]">{b.text}</p>;
+          return (
+            <div key={i} className="space-y-4">
+              {b.items.map((x, k) => {
+                const max = Math.max(x.value, x.limit ?? 0) * 1.25 || 1;
+                return (
+                  <div key={k}>
+                    <div className="flex items-baseline justify-between gap-3"><span className="text-[15px] font-semibold">{x.label}</span><span className={`text-[22px] font-semibold leading-none ${x.tone === "review" ? "text-[#b45309]" : ""}`}>{x.value}</span></div>
+                    <BarChart width={294} height={22} data={[{ v: x.value }]} layout="vertical" margin={{ top: 6, right: 0, bottom: 2, left: 0 }}>
+                      <XAxis type="number" domain={[0, max]} hide />
+                      <YAxis type="category" dataKey="v" hide />
+                      <Bar dataKey="v" radius={7} background={{ fill: "#f0f0f2", radius: 7 }} isAnimationActive={false}><Cell fill={x.tone === "review" ? "#f59e0b" : x.tone === "ok" ? "#14b8a6" : "#c7c7cc"} /></Bar>
+                      {x.limit !== null && <ReferenceLine x={x.limit} stroke="#1d1d1f" strokeWidth={1.5} strokeDasharray="2 2" />}
+                    </BarChart>
+                    <div className="mt-1 flex justify-between text-[12px] text-[#6e6e73]"><span>{x.unit}</span>{x.limit !== null && <span>reference {x.limit}</span>}</div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
     </Card>
   );
 }

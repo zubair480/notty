@@ -6,7 +6,8 @@
 // - Statements about the person's medications may only come from MEDICATION_FACTS below (each has a source).
 // - The answer is checked before it is sent: it may not tell the person to stop, start or change a
 //   medication or dose, may not call anything "safe", and may not diagnose. A failing answer is replaced.
-import { generateText } from "ai";
+import { generateText, Output } from "ai";
+import { z } from "zod";
 import { model } from "../llm";
 import { initTracing, observe, updateCurrentSpan, updateCurrentTrace, flushTraces } from "../tracing";
 import { checkMedications } from "./rules";
@@ -90,7 +91,55 @@ Hard rules:
 - Never diagnose. Never call anything "safe". Do not invent numbers.
 - If something is outside food, activity, sleep, their records or their medications, say briefly that you can not help with that.`;
 
-export type BuddyAnswer = { text: string; flags: string[] };
+const tone = z.enum(["review", "ok", "muted"]);
+// One flat block shape (the model API does not accept a union of shapes). Unused fields are empty or null.
+const blockSchema = z.object({
+  type: z.enum(["stats", "rows", "bars", "note"]),
+  text: z.string().describe("For a note block: its sentence. Otherwise an empty string."),
+  items: z.array(z.object({
+    label: z.string().describe("stats: the caption under the figure. rows: the row title. bars: what is measured."),
+    detail: z.string().describe("stats: the figure only, at most 8 characters, e.g. \"142\" or \"2 of 5\"; put any unit in the label, e.g. \"LDL, mg/dL\". rows: one short supporting line. bars: the unit."),
+    value: z.number().nullable().describe("bars only: the measured value. Otherwise null."),
+    limit: z.number().nullable().describe("bars only: the reference limit, if their records give one. Otherwise null."),
+    tone,
+  })).describe("Empty for a note block."),
+});
+const cardSchema = z.object({ eyebrow: z.string(), title: z.string(), blocks: z.array(blockSchema) });
+type RawCard = z.infer<typeof cardSchema>;
+export type BuddyCard = { eyebrow: string; title: string; blocks: (
+  | { type: "stats"; items: { value: string; label: string; tone: "review" | "ok" | "muted" }[] }
+  | { type: "rows"; items: { title: string; sub: string; tone: "review" | "ok" | "muted" }[] }
+  | { type: "bars"; items: { label: string; value: number; limit: number | null; unit: string; tone: "review" | "ok" | "muted" }[] }
+  | { type: "note"; text: string })[] };
+
+/** Turn the model's flat blocks into the card's block shapes, dropping anything malformed or oversized. */
+function toCard(raw: RawCard): BuddyCard | undefined {
+  const clip = (t: string, n: number) => t.trim().slice(0, n);
+  const blocks: BuddyCard["blocks"] = [];
+  for (const b of raw.blocks.slice(0, 4)) {
+    if (b.type === "note" && b.text.trim()) blocks.push({ type: "note", text: clip(b.text, 220) });
+    else if (b.type === "stats" && b.items.length >= 2) blocks.push({ type: "stats", items: b.items.slice(0, 3).map((x) => ({ value: clip(x.detail, 14), label: clip(x.label, 34), tone: x.tone })) });
+    else if (b.type === "rows" && b.items.length) blocks.push({ type: "rows", items: b.items.slice(0, 5).map((x) => ({ title: clip(x.label, 40), sub: clip(x.detail, 110), tone: x.tone })) });
+    else if (b.type === "bars") {
+      const items = b.items.filter((x) => typeof x.value === "number" && Number.isFinite(x.value)).slice(0, 4).map((x) => ({ label: clip(x.label, 30), value: x.value as number, limit: x.limit, unit: clip(x.detail, 16), tone: x.tone }));
+      if (items.length) blocks.push({ type: "bars", items });
+    }
+  }
+  return blocks.length && raw.title.trim() ? { eyebrow: clip(raw.eyebrow, 40) || "For you", title: clip(raw.title, 60), blocks } : undefined;
+}
+const answerSchema = z.object({ text: z.string(), card: cardSchema.nullable() });
+
+const CARD_RULES = `
+
+You may also attach ONE picture card when a picture helps: when the answer involves their numbers (lab values against their reference limits), a short list (their medications, what to favour and what to go easy on), or a comparison. For a simple yes or no, or small talk, set card to null.
+Card rules:
+- Only include figures that answer what they asked. Do not add an unrelated lab value to fill space.
+- Compose it from blocks: "stats" (2 or 3 big figures), "rows" (short titled lines), "bars" (a value against a reference limit, for lab results), "note" (one closing line). At most 4 blocks. Keep text minimal.
+- Every number on the card must be one that appears in "What you know about this person". Never put a number on the card that you read from a photo, estimated, or recalled (no calories, grams, percentages or targets that are not in their records).
+- Tones: "review" (amber) for something to go easy on or that is out of range, "ok" (teal) for good or in range, "muted" (grey) for neutral.
+- The card follows every hard rule above: no medication changes, nothing called safe, no diagnosis.`;
+
+export type BuddyAnswer = { text: string; flags: string[]; card?: BuddyCard };
 
 /** Answer a free-form health question, optionally with a photo (a data URL). */
 export async function answerHealthQuestion(question: string, image?: string): Promise<BuddyAnswer> {
@@ -99,31 +148,57 @@ export async function answerHealthQuestion(question: string, image?: string): Pr
   initTracing();
   const ctx = context();
   const flags: string[] = [];
+  let outCard: BuddyCard | undefined;
   const out = await observe({ name: "health_question", type: "agent", captureInput: false, captureOutput: false }, async () => {
     updateCurrentTrace({ tags: ["genomecare", "buddy"], metadata: { workflow: "genomecare-buddy", hasImage: Boolean(image), medicationFactsOffered: ctx.factCount } });
     const ask = async (extra = "") => {
-      const { text } = await generateText({
+      const { output } = await generateText({
         model: model(),
-        system: `${SYSTEM}${extra}\n\nWhat you know about this person:\n${ctx.text}`,
+        output: Output.object({ schema: answerSchema }),
+        system: `${SYSTEM}${CARD_RULES}${extra}\n\nWhat you know about this person:\n${ctx.text}`,
         messages: [{ role: "user", content: [{ type: "text", text: question || "What do you think of this?" }, ...(image ? [{ type: "image" as const, image }] : [])] }],
-        maxOutputTokens: 400,
+        maxOutputTokens: 900,
       });
-      return text.trim();
+      return { text: output.text.trim(), card: output.card ? toCard(output.card) : undefined };
     };
-    let text = await ask();
+    const cardText = (c?: BuddyCard) => (c ? JSON.stringify(c).replace(/"(type|tone|eyebrow|title|label|sub|text|value|unit|limit|items|blocks)":/g, " ") : "");
+    // If the structured answer fails for any reason, the person still gets a plain text answer.
+    const askSafely = async (extra = ""): Promise<{ text: string; card?: BuddyCard }> => {
+      try {
+        return await ask(extra);
+      } catch (e) {
+        flags.push("card_unavailable");
+        console.error("[buddy] structured answer failed:", e instanceof Error ? e.message.slice(0, 160) : e);
+        const { text: plain } = await generateText({
+          model: model(),
+          system: `${SYSTEM}${extra}\n\nWhat you know about this person:\n${ctx.text}`,
+          messages: [{ role: "user", content: [{ type: "text", text: question || "What do you think of this?" }, ...(image ? [{ type: "image" as const, image }] : [])] }],
+          maxOutputTokens: 400,
+        });
+        return { text: plain.trim() };
+      }
+    };
+    let { text, card } = await askSafely();
     let problems = answerProblems(text);
     if (problems.length) {
       flags.push(`rewritten:${problems.join(",")}`);
-      text = await ask(`\n\nYour previous draft was rejected because it ${problems.join(" and ")}. Rewrite it without doing that.`);
+      ({ text, card } = await askSafely(`\n\nYour previous draft was rejected because it ${problems.join(" and ")}. Rewrite it without doing that.`));
       problems = answerProblems(text);
     }
     if (problems.length || !text) {
       flags.push("blocked");
+      card = undefined;
       text = "That is one for your doctor or pharmacist, so I will not guess. Keep taking your medications as prescribed, and I can pass the question to your care team if you like: just reply DOCTOR.";
     }
-    updateCurrentSpan({ metadata: { ok: true, flags, chars: text.length } });
+    // The card's wording goes through the same check. A failing card is dropped; the text answer still goes out.
+    if (card && answerProblems(cardText(card)).length) {
+      flags.push("card_dropped:wording");
+      card = undefined;
+    }
+    outCard = card;
+    updateCurrentSpan({ metadata: { ok: true, flags, chars: text.length, card: Boolean(card), cardBlocks: card?.blocks.map((b) => b.type) } });
     return text;
   });
   await flushTraces();
-  return { text: out, flags };
+  return { text: out, flags, card: outCard };
 }

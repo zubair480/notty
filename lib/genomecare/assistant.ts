@@ -18,7 +18,7 @@ import { checkMedications, wordingProblems } from "./rules";
 import { loadGenotype } from "./pharmcat";
 import { runGenome } from "./genome-run";
 import { answerHealthQuestion, fixedSafetyReply } from "./buddy";
-import { sendCardsInBackground } from "./visual/cards";
+import { sendCardsInBackground, generativeCard } from "./visual/cards";
 import { medications as directMeds, labs as directLabs, fixtureGenotype } from "./data";
 
 export type Channel = "photon" | "console";
@@ -157,6 +157,14 @@ async function billFlow(channel: Channel) {
   return say("I could not finish checking your pharmacy bill. Nothing was filed. Please try again in a minute.", outcomeChannel(channel));
 }
 
+/** A buddy answer: the text first, then a picture card if the model composed one and it passes the checks. */
+async function answerAsBuddy(text: string, channel: Channel, image?: string) {
+  const a = await answerHealthQuestion(text, image);
+  await say(a.text, channel);
+  // Numbers in the person's own message may appear on the card; numbers read from a photo may not.
+  if (a.card) sendCardsInBackground(generativeCard(a.card, text.match(/\d+(?:\.\d+)?/g) ?? []));
+}
+
 /** Handle one message from the user. Long work continues in the background; replies arrive as it progresses. */
 export async function handleUserMessage(text: string, channel: Channel, image?: string): Promise<void> {
   if (channel === "console") update((db) => void db.messages.push({ id: id("msg"), channel: "console", direction: "in", text: image ? `[Photo] ${text}`.trim() : text, at: now() }));
@@ -164,7 +172,7 @@ export async function handleUserMessage(text: string, channel: Channel, image?: 
   const fixed = fixedSafetyReply(text);
   if (fixed) return say(fixed.text, channel);
   // A photo is always a question for the buddy ("can I eat this?").
-  if (image) return void say((await answerHealthQuestion(text, image)).text, channel);
+  if (image) return answerAsBuddy(text, channel, image);
   const card = cardRequest(text);
   if (card) {
     sendCardsInBackground(card);
@@ -201,7 +209,7 @@ export async function handleUserMessage(text: string, channel: Channel, image?: 
   if (intent === "greet") return say(`Hi, I am your GenomeCare assistant.\n\n${HELP}`, channel);
   if (intent === "help") return say(HELP, channel);
   // Everything else is a question for the health buddy.
-  return say((await answerHealthQuestion(text)).text, channel);
+  return answerAsBuddy(text, channel);
 }
 
 /** The full walkthrough, started with one button: genome, records, medication check, doctor, bill, in order. */

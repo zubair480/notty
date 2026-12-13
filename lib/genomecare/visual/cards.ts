@@ -18,7 +18,7 @@ import type * as T from "./templates";
 
 const CARD_WIDTH = 390;
 
-export type CardKind = "genetic_profile" | "interaction_report" | "lab_results" | "prescription_summary" | "task_progress" | "receipt" | "billing_comparison";
+export type CardKind = "generative" | "genetic_profile" | "interaction_report" | "lab_results" | "prescription_summary" | "task_progress" | "receipt" | "billing_comparison";
 type Built = { kind: CardKind; data: unknown; caption: string; /** Values that must appear in the rendered card, taken from the source records. */ expected: string[]; /** Every number the card is allowed to show. */ allowedNumbers: string[] };
 
 const dataDir = () => path.resolve(config.dataDir, "visual");
@@ -45,7 +45,7 @@ function parseRange(range: string): { low?: number; high?: number } {
 
 // ---- Builders: one per template. Each returns the element plus what the evaluator should find in the picture. --------
 
-const builders: Record<CardKind, () => Built | undefined> = {
+const builders: Record<Exclude<CardKind, "generative">, () => Built | undefined> = {
   genetic_profile() {
     const { genes, findings } = records();
     const pick = ["CYP2C19", "CYP2D6", "SLCO1B1", "CYP2C9", "CYP2B6"].map((g) => genes.find((x) => x.gene === g)).filter((g): g is NonNullable<typeof g> => Boolean(g));
@@ -146,10 +146,14 @@ async function tailwindCss(): Promise<string> {
   const mtime = fs.statSync(src).mtimeMs;
   if (cssCache?.mtime === mtime) return cssCache.css;
   fs.mkdirSync(dataDir(), { recursive: true });
+  const cached = path.join(dataDir(), `tailwind.${Math.round(mtime)}.css`);
+  if (fs.existsSync(cached)) return (cssCache = { css: fs.readFileSync(cached, "utf8"), mtime }).css;
   const input = path.join(dataDir(), "tailwind.in.css"), output = path.join(dataDir(), "tailwind.out.css");
-  fs.writeFileSync(input, `@import "tailwindcss";\n@source "${src.replace(/\\/g, "/")}";\n@theme { --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif; --font-mono: ui-monospace, "SF Mono", Menlo, monospace; }\n`);
+  // source(none): only the templates file is scanned. Without it Tailwind walks the whole project on every build.
+  fs.writeFileSync(input, `@import "tailwindcss" source(none);\n@source "${src.replace(/\\/g, "/")}";\n@theme { --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif; --font-mono: ui-monospace, "SF Mono", Menlo, monospace; }\n`);
   await new Promise<void>((resolve, reject) => execFile(process.execPath, [path.resolve("node_modules/@tailwindcss/cli/dist/index.mjs"), "-i", input, "-o", output, "--minify"], { cwd: process.cwd() }, (e, _o, stderr) => (e ? reject(new Error(`Tailwind build failed: ${stderr || e.message}`)) : resolve())));
   cssCache = { css: fs.readFileSync(output, "utf8"), mtime };
+  fs.writeFileSync(cached, cssCache.css);
   return cssCache.css;
 }
 let fontCache: string | undefined;
@@ -161,9 +165,13 @@ async function clientBundle(): Promise<string> {
   const files = ["lib/genomecare/visual/client.tsx", "lib/genomecare/visual/templates.tsx"].map((f) => path.resolve(f));
   const mtime = Math.max(...files.map((f) => fs.statSync(f).mtimeMs));
   if (bundleCache?.mtime === mtime) return bundleCache.js;
+  fs.mkdirSync(dataDir(), { recursive: true });
+  const cachedJs = path.join(dataDir(), `bundle.${Math.round(mtime)}.js`);
+  if (fs.existsSync(cachedJs)) return (bundleCache = { js: fs.readFileSync(cachedJs, "utf8"), mtime }).js;
   const { build } = await import("esbuild");
   const out = await build({ entryPoints: [files[0]], bundle: true, minify: true, format: "iife", write: false, jsx: "automatic", platform: "browser", target: "chrome120", define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" });
   bundleCache = { js: out.outputFiles[0].text, mtime };
+  fs.writeFileSync(cachedJs, bundleCache.js);
   return bundleCache.js;
 }
 
@@ -202,22 +210,43 @@ export function selectCards(event: "genome_processed" | "medications_checked" | 
 
 export type CardResult = { kind: CardKind; cardId?: string; sent: boolean; reason?: string; evaluation?: ReturnType<typeof evaluateCard>; ms?: number };
 
-export async function sendCards(event: Parameters<typeof selectCards>[0]): Promise<CardResult[]> {
+/** Numbers that exist in this person's records: the only numbers a generated card may show. */
+export function recordNumbers(): string[] {
+  const { meds, labs, genes, findings } = records();
+  return [...new Set(nums(meds.length, labs.length, findings.filter((f) => f.kind === "review").length, findings.filter((f) => f.kind.startsWith("missing")).length,
+    ...meds.flatMap((m) => [m.name, m.strength, m.directions]), ...labs.flatMap((l) => [l.value, l.range, l.unit, l.date]), ...genes.flatMap((g) => [g.gene, g.diplotype ?? "", g.phenotype ?? ""]), ...findings.map((f) => f.title)))];
+}
+
+/** A card the model composed for one question. It goes through the same checks, rendering and delivery as the fixed ones. */
+export function generativeCard(data: T.GenerativeData, extraAllowedNumbers: string[] = []): Built {
+  const texts: string[] = [data.title];
+  for (const b of data.blocks) {
+    if (b.type === "stats") b.items.forEach((x) => texts.push(x.value, x.label));
+    else if (b.type === "rows") b.items.forEach((x) => texts.push(x.title, x.sub));
+    else if (b.type === "bars") b.items.forEach((x) => texts.push(x.label, String(x.value)));
+    else texts.push(b.text);
+  }
+  return { kind: "generative", data, caption: data.title, expected: texts.filter((t) => t.trim()), allowedNumbers: [...recordNumbers(), ...extraAllowedNumbers] };
+}
+
+export async function sendCards(event: Parameters<typeof selectCards>[0] | Built): Promise<CardResult[]> {
   initTracing();
   const results: CardResult[] = [];
   await observe({ name: "visual_response", type: "agent", captureInput: false, captureOutput: false }, async () => {
-    updateCurrentTrace({ tags: ["genomecare", "visual"], metadata: { workflow: "genomecare-visual", event } });
+    const custom = typeof event === "object" ? event : undefined;
+    const eventName = custom ? "generative" : (event as string);
+    updateCurrentTrace({ tags: ["genomecare", "visual"], metadata: { workflow: "genomecare-visual", event: eventName } });
 
     const kinds = await observe({ name: "template_selection", type: "span", captureInput: false, captureOutput: false }, async () => {
-      const k = selectCards(event);
-      updateCurrentSpan({ metadata: { event, selected: k } });
+      const k: CardKind[] = custom ? ["generative"] : selectCards(event as Parameters<typeof selectCards>[0]);
+      updateCurrentSpan({ metadata: { event: eventName, selected: k, mode: custom ? "generated for this question" : "fixed template", blocks: custom ? (custom.data as T.GenerativeData).blocks.map((b) => b.type) : undefined } });
       return k;
     });
 
     const ready: { built: Built; html: string; cardId: string }[] = [];
     await observe({ name: "data_validation", type: "span", captureInput: false, captureOutput: false }, async () => {
       for (const kind of kinds) {
-        const built = builders[kind]();
+        const built = kind === "generative" ? custom : builders[kind]();
         if (!built) { results.push({ kind, sent: false, reason: "no data for this card yet" }); continue; }
         // Every value must be a real, finite value from the records, and the wording must stay within the rules.
         const strings: string[] = [];
@@ -271,18 +300,18 @@ export async function sendCards(event: Parameters<typeof selectCards>[0]): Promi
       updateCurrentSpan({ metadata: { delivered } });
     });
   }).catch((e) => {
-    results.push({ kind: selectCards(event)[0], sent: false, reason: e instanceof Error ? e.message.slice(0, 200) : String(e) });
+    results.push({ kind: typeof event === "object" ? "generative" : selectCards(event)[0], sent: false, reason: e instanceof Error ? e.message.slice(0, 200) : String(e) });
   });
   await flushTraces();
   // Keep a record of every card evaluation, sent or not.
   const log = path.resolve("evals/genomecare/visual/cards.jsonl");
   fs.mkdirSync(path.dirname(log), { recursive: true });
-  for (const r of results) fs.appendFileSync(log, JSON.stringify({ at: now(), event, ...r }) + "\n");
+  for (const r of results) fs.appendFileSync(log, JSON.stringify({ at: now(), event: typeof event === "object" ? "generative" : event, ...r }) + "\n");
   return results;
 }
 
 /** Fire and forget: text replies never wait for a picture. */
-export function sendCardsInBackground(event: Parameters<typeof selectCards>[0]) {
+export function sendCardsInBackground(event: Parameters<typeof selectCards>[0] | Built) {
   void sendCards(event).then((rs) => rs.filter((r) => !r.sent).forEach((r) => console.warn(`[visual] ${r.kind} not sent: ${r.reason}`))).catch((e) => console.error("[visual]", e instanceof Error ? e.message : e));
 }
 

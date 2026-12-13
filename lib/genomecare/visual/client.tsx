@@ -6,7 +6,7 @@ import * as T from "./templates";
 
 const TEMPLATES = {
   genetic_profile: T.GeneticProfile, interaction_report: T.InteractionReport, lab_results: T.LabResults, prescription_summary: T.PrescriptionSummary,
-  task_progress: T.TaskProgress, receipt: T.Receipt, billing_comparison: T.BillingComparison,
+  task_progress: T.TaskProgress, receipt: T.Receipt, billing_comparison: T.BillingComparison, generative: T.GenerativeCard,
 } as const;
 const { kind, data } = (window as unknown as { __CARD__: { kind: keyof typeof TEMPLATES; data: never } }).__CARD__;
 const Template = TEMPLATES[kind] as (p: { data: never }) => React.ReactElement;

@@ -777,3 +777,41 @@ html:has(.gc) body { background: transparent; }
   .gc-msg-body { margin-left: 14px !important; margin-right: 14px !important; }
 }
 @media (max-width: 820px) { .gc-welcome .gc-btn .arr { margin-left: auto; } }
+
+/* welcome hero: full-bleed 3D care room with the headline bottom-left */
+.gc-scene-hero { position: relative; height: calc(100dvh - 96px); min-height: 560px; overflow: hidden; border-bottom: 1px solid var(--line2); background: var(--paper); }
+.gc-scene { position: absolute; inset: 0; }
+.gc-scene-copy { position: absolute; left: 0; bottom: 0; width: min(100%, 860px); padding: 150px 190px 36px 40px; pointer-events: none; background: radial-gradient(ellipse at 0% 100%, rgba(246, 245, 241, 0.97) 0, rgba(246, 245, 241, 0.92) 42%, rgba(246, 245, 241, 0) 70%); }
+.gc-scene-copy > * { pointer-events: auto; }
+.gc-scene-copy .gc-kicker { display: flex; align-items: center; gap: 12px; }
+.gc-scene-copy .gc-lead { max-width: 54ch; font-size: 17px; }
+.gc-scene-copy .gc-primary { margin-top: 22px; }
+.gc .gc-scene-copy .gc-headline.xl { font-size: clamp(36px, 4.4vw, 60px); margin: 12px 0 14px; }
+.gc-welcome main.gc-col { padding-top: 8px; }
+.gc-welcome ol.gc-points { margin-top: 28px !important; border-top: 0; }
+@media (max-width: 820px) {
+  .gc-scene-hero { height: auto; min-height: 0; overflow: visible; }
+  .gc-scene { position: relative; inset: auto; height: 300px; border-bottom: 1px solid var(--line2); }
+  .gc-scene-copy { position: static; width: auto; padding: 22px 18px 26px; background: none; }
+}
+.gc-scene-hero.flat { height: auto; min-height: 0; border-bottom: 0; }
+.gc-scene-hero.flat .gc-scene-copy { position: static; width: auto; max-width: 768px; margin: 0 auto; padding: 22px 24px 8px; background: none; }
+.gc .gc-scene-hero.flat .gc-headline.xl { font-size: clamp(40px, 5.6vw, 66px); }
+@media (max-width: 820px) { .gc-scene-hero.flat .gc-scene-copy { padding: 18px 18px 8px; } }
+.gc-scene:not(:has(canvas)) { opacity: 0; }
+
+/* Opening screen: copy on the left, the 3D DNA-and-medications picture on the right. */
+.gc .gc-orbit-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: center; max-width: 1280px; margin: 0 auto; padding: 36px 28px 20px; min-height: min(78vh, 760px); }
+.gc .gc-orbit-copy { position: relative; z-index: 2; }
+.gc .gc-orbit-stage { position: relative; height: min(74vh, 720px); min-height: 440px; border-radius: 14px; background: radial-gradient(60% 55% at 50% 48%, rgba(20, 184, 166, 0.13), transparent 70%), radial-gradient(#d9dce0 1px, transparent 1px) 0 0 / 22px 22px; }
+.gc .gc-orbit-legend { position: absolute; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font: 400 11px/1 var(--gc-mono, ui-monospace, Menlo, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: #5b626a; }
+.gc .gc-orbit-legend li { display: flex; align-items: center; gap: 7px; }
+.gc .gc-orbit-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.gc .gc-orbit-legend .dna { background: #16191d; }
+.gc .gc-orbit-legend .pill { background: linear-gradient(90deg, #e4572e 50%, #fafafa 50%); border: 1px solid #b4bac1; width: 16px; border-radius: 6px; }
+.gc .gc-orbit-legend .amber { background: #e07b0a; }
+.gc .gc-orbit-legend .grey { background: #9aa1a9; }
+@media (max-width: 900px) {
+  .gc .gc-orbit-hero { grid-template-columns: 1fr; padding: 22px 16px 8px; min-height: 0; gap: 10px; }
+  .gc .gc-orbit-stage { height: 56vh; min-height: 380px; order: 2; }
+}

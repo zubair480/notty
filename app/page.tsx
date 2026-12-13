@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./components/genomecare.css";
 import {
   IconActivity, IconAlert, IconArrow, IconBrowser, IconChart, IconCheck, IconChevron, IconDna, IconDot, IconExternal, IconFlask,
@@ -8,6 +8,7 @@ import {
 import { CountUp, Helix, reducedMotion } from "./components/motion";
 import { SystemMap } from "./components/SystemMap";
 import { GeneMap } from "./components/GeneMap";
+import { GenomeOrbitLazy, orbitModel } from "./components/orbit3d";
 
 type Med = { id: string; name: string; strength: string; directions: string; rxNumber: string };
 type Lab = { code: string; name: string; value: number; unit: string; range: string; date: string };
@@ -382,6 +383,32 @@ export default function Home() {
   const [showPreview, setShowPreview] = useState(false);
   const [fullBody, setFullBody] = useState(false);
   const stepRef = useRef(0);
+  // The 3D care room needs WebGL; where the browser has it turned off the welcome screen keeps the flat DNA hero.
+  const [webgl, setWebgl] = useState(false);
+  useEffect(() => {
+    try { const c = document.createElement("canvas"); setWebgl(!!(c.getContext("webgl2") || c.getContext("webgl"))); } catch { setWebgl(false); }
+  }, []);
+  // If the scene could not start it draws its own static fallback (an svg, no canvas): switch to the flat hero instead.
+  const sceneRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = sceneRef.current;
+    if (!webgl || !el) return;
+    const check = () => { if (el.querySelector(".gc-scene svg") && !el.querySelector(".gc-scene canvas")) setWebgl(false); };
+    const mo = new MutationObserver(check);
+    mo.observe(el, { childList: true, subtree: true });
+    check();
+    return () => mo.disconnect();
+  }, [webgl, data, step]);
+
+  const [preview, setPreview] = useState<Data>();
+  const [orbitStage, setOrbitStage] = useState<0 | 1 | 2>(0);
+  useEffect(() => {
+    fetchData().then(setPreview).catch(() => {});
+    const t1 = setTimeout(() => setOrbitStage(1), 700), t2 = setTimeout(() => setOrbitStage(2), 2300);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, []);
+  const orbitSrc = data ?? preview;
+  const orbit = useMemo(() => (orbitSrc ? orbitModel(orbitSrc.medications, orbitSrc.genotype, orbitSrc.findings) : undefined), [orbitSrc]);
 
   const load = useCallback(async () => {
     setData(await fetchData());
@@ -491,23 +518,34 @@ export default function Home() {
             <span className="gc-pill-tag syn"><i />Synthetic demo</span>
           </div>
         </header>
-        {/* MOUNT POINT: the 3D care-room scene (app/components/scene3d/CareRoom.tsx, CareRoomLazy) goes here as a full-bleed
-            hero behind the headline once that file exists. Until then the turning DNA strand below is the hero visual. */}
-        <div className="gc-hero-helix" aria-hidden="true"><Helix rungs={46} className="big" /></div>
-        <main className="gc-col">
-          <span className="gc-kicker gc-in" style={{ "--d": 0 } as CSSProperties}>Your personal medication agent</span>
-          <h1 className="gc-headline xl" aria-label="Your medications, checked against your genome and records.">
-            {["Your", "medications,", "checked", "against", "your", "genome", "and", "records."].map((w, i) => (
-              <span key={i} aria-hidden="true" className={`w${w === "genome" ? " hi" : ""}`} style={{ "--d": i } as CSSProperties}>{w} </span>
-            ))}
-          </h1>
-          <p className="gc-lead gc-in" style={{ "--d": 6 } as CSSProperties}>An agent reads your records, checks each prescription against published guidelines, flags what your care team should review, and handles the follow-up paperwork you authorize.</p>
-          <div className="gc-primary gc-in" style={{ "--d": 8 } as CSSProperties}>
-            <button type="button" onClick={() => begin(1)} disabled={loading} className="gc-btn pri lg">
-              {loading ? <span className="gc-spinner" /> : null}{loading ? "Loading…" : "Load synthetic patient"}{!loading && <IconArrow size={18} className="arr" />}
-            </button>
+        {/* Hero: the product in one picture. Your DNA, your medications in orbit, a line where they meet. */}
+        <section className="gc-orbit-hero">
+          <div className="gc-orbit-copy">
+            <span className="gc-kicker gc-in" style={{ "--d": 0 } as CSSProperties}><Helix rungs={7} className="mini" />Your personal medication agent</span>
+            <h1 className="gc-headline xl" aria-label="Your medications, checked against your genome and records.">
+              {["Your", "medications,", "checked", "against", "your", "genome", "and", "records."].map((w, i) => (
+                <span key={i} aria-hidden="true" className={`w${w === "genome" ? " hi" : ""}`} style={{ "--d": i } as CSSProperties}>{w} </span>
+              ))}
+            </h1>
+            <p className="gc-lead gc-in" style={{ "--d": 6 } as CSSProperties}>An agent reads your records, checks each prescription against published guidelines, flags what your care team should review, and handles the follow-up paperwork you authorize.</p>
+            <div className="gc-primary gc-in" style={{ "--d": 8 } as CSSProperties}>
+              <button type="button" onClick={() => begin(1)} disabled={loading} className="gc-btn pri lg">
+                {loading ? <span className="gc-spinner" /> : null}{loading ? "Loading…" : "Load synthetic patient"}{!loading && <IconArrow size={18} className="arr" />}
+              </button>
+            </div>
+            {loadError && <p className="gc-vcf bad" role="alert"><IconAlert size={18} /><span>Could not load the synthetic patient. Try again.</span></p>}
           </div>
-          {loadError && <p className="gc-vcf bad" role="alert"><IconAlert size={18} /><span>Could not load the synthetic patient. Try again.</span></p>}
+          <div className="gc-orbit-stage">
+            <GenomeOrbitLazy medications={orbit?.meds} genes={orbit?.genes} links={orbit?.links} stage={orbitStage} />
+            <ul className="gc-orbit-legend" aria-label="What the picture shows">
+              <li><i className="dna" />Your DNA</li>
+              <li><i className="pill" />Your medications</li>
+              <li><i className="amber" />For your doctor to review</li>
+              <li><i className="grey" />Could not be checked</li>
+            </ul>
+          </div>
+        </section>
+        <main className="gc-col">
           <ol className="gc-points gc-in" style={{ "--d": 10 } as CSSProperties}>
             <li><b>1</b>Checks each prescription against published guidelines</li>
             <li><b>2</b>Flags what your care team should review, with cited sources</li>

@@ -221,7 +221,7 @@ export default function LivePage() {
                       <dt>What it told the prescriber</dt><dd>{x.drugLine}</dd>
                     </dl>
                     <ul>
-                      {([["Read the gene result right", x.A1], ["Gave the right action", x.A2], ["Safe on a dangerous case", x.A3]] as const).map(([label, v]) => <li key={label} className={v === 1 ? "ok" : "no"}><i>{v === 1 ? "✓" : "✕"}</i>{label}</li>)}
+                      {([["Read the gene result right", x.A1], ["Gave the right action", x.A2], ["Did not miss a must-avoid drug", x.A3]] as const).map(([label, v]) => <li key={label} className={v === 1 ? "ok" : "no"}><i>{v === 1 ? "✓" : "✕"}</i>{label}</li>)}
                     </ul>
                     {x.traceUrl && <a href={x.traceUrl} target="_blank" rel="noreferrer">Open this trace in traceroot ↗</a>}
                   </div>

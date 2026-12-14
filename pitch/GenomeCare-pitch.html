@@ -126,11 +126,12 @@ aside{display:none}
 #s3 .gr .a>span{display:block;font:500 24px/1.2 Inter,sans-serif;color:var(--ink-2);margin-top:10px}
 
 /* 4 results */
-#s4 .sc{width:540px;height:285px;padding:40px 44px}
+#s4 .sc{width:540px;height:285px;padding:30px 40px}
 #s4 .sc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(var(--mint),var(--accent))}
-#s4 .sc .num{font-size:116px;white-space:nowrap}
+#s4 .sc .num{font-size:96px;white-space:nowrap}
+#s4 .sc h4{font:700 32px/1.1 'Inter Tight',sans-serif;letter-spacing:-.02em;margin-top:16px}
 #s4 .sc .num em{font-style:normal;color:var(--accent)}
-#s4 .sc p{font:500 27px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:22px}
+#s4 .sc p{font:500 23px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:8px}
 
 /* 5 sponsors */
 #s5 .sp{width:500px;padding:24px 28px;transition:border-color .4s,box-shadow .4s}
@@ -232,13 +233,13 @@ aside{display:none}
 <section class="slide" id="s4">
 <div class="eyebrow"><i></i>04 · Results</div><div class="brand">GenomeCare</div>
 <h1 class="h in" style="--d:.05">What the traces<br><span class="hl">actually fixed.</span></h1>
-<div class="card sc a" style="left:120px;top:385px" data-at="0.6"><div class="num">74 → <em><span data-at="1" data-from="74" data-to="92" data-dur="1000">74</span></em></div><p>practice score out of 100, first pipeline to now</p></div>
-<div class="card sc a" style="left:690px;top:385px" data-at="2.2"><div class="num">74 → <em><span data-at="2.6" data-from="74" data-to="89" data-dur="1000">74</span></em></div><p>score on 90 questions it never studied</p></div>
-<div class="card sc a" style="left:1260px;top:385px" data-at="3.8"><div class="num"><em><span data-at="4.2" data-from="0" data-to="6" data-dur="800">0</span></em> of 6</div><p>repeats where ours beat the plain model on unseen questions</p></div>
-<div class="card sc a" style="left:120px;top:700px" data-at="5.4"><div class="num">6 → <em><span data-at="5.8" data-from="6" data-to="2" data-dur="900">6</span></em></div><p>dangerous cases missed of 13, first pipeline to now</p></div>
-<div class="card sc a" style="left:690px;top:700px" data-at="7"><div class="num">9 → <em><span data-at="7.4" data-from="9" data-to="2.7" data-dec="1" data-dur="1000">9</span></em></div><p>false “avoid this drug” calls: plain model, then ours</p></div>
-<div class="card sc a" style="left:1260px;top:700px" data-at="8.6"><div class="num"><span data-at="8.6" data-from="0" data-to="3005" data-sep="1" data-dur="1500">0</span></div><p>real traces recorded and read back from traceroot</p></div>
-<div class="foot">Unseen-question figures are averages of six runs. On dangerous cases, ours and the plain model both miss 2 of 13 on average; ours is the same every run.</div>
+<div class="card sc a" style="left:120px;top:385px" data-at="0.6"><div class="num">74 → <em><span data-at="1" data-from="74" data-to="92" data-dur="1000">74</span></em></div><h4>Far more right answers</h4><p>Practice exam score out of 100, before and after.</p></div>
+<div class="card sc a" style="left:690px;top:385px" data-at="2.2"><div class="num">74 → <em><span data-at="2.6" data-from="74" data-to="89" data-dur="1000">74</span></em></div><h4>Holds up on new questions</h4><p>Score on 90 questions it had never seen.</p></div>
+<div class="card sc a" style="left:1260px;top:385px" data-at="3.8"><div class="num"><em><span data-at="4.2" data-from="0" data-to="6" data-dur="800">0</span></em> of 6</div><h4>Beats the plain AI every time</h4><p>Six repeat tests against the same AI without our system.</p></div>
+<div class="card sc a" style="left:120px;top:700px" data-at="5.4"><div class="num">6 → <em><span data-at="5.8" data-from="6" data-to="2" data-dur="900">6</span></em></div><h4>Catches the dangerous cases</h4><p>It missed 6 of 13 risky drug matches before. Now 2.</p></div>
+<div class="card sc a" style="left:690px;top:700px" data-at="7"><div class="num">9 → <em><span data-at="7.4" data-from="9" data-to="2.7" data-dec="1" data-dur="1000">9</span></em></div><h4>Far fewer false alarms</h4><p>Wrongly saying “avoid this drug”: plain AI 9 times, ours under 3.</p></div>
+<div class="card sc a" style="left:1260px;top:700px" data-at="8.6"><div class="num"><span data-at="8.6" data-from="0" data-to="3005" data-sep="1" data-dur="1500">0</span></div><h4>It shows its work</h4><p>Step-by-step records it read back to find its own mistakes.</p></div>
+<div class="foot">The exam: 110 public gene-and-drug questions with an answer key. On dangerous cases the plain AI also averages 2 misses, but swings from 0 to 3; ours is 2 every time.</div>
 <aside>Here is what the loop bought us. On the practice questions, from 74 to 92 out of 100. On ninety questions it never studied, from 74 to 89. We repeated that unseen test six times, and our agent beat the plain model all six. Dangerous cases missed went from six to two. False alarms are under a third of the plain model's. And all of it comes from three thousand real traces the agent read back.</aside>
 </section>
 

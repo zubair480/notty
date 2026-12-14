@@ -50,13 +50,30 @@ const builders: Record<Exclude<CardKind, "generative">, () => Built | undefined>
     const { genes, findings } = records();
     const pick = ["CYP2C19", "CYP2D6", "SLCO1B1", "CYP2C9", "CYP2B6"].map((g) => genes.find((x) => x.gene === g)).filter((g): g is NonNullable<typeof g> => Boolean(g));
     if (!pick.length) return undefined;
+    // Plain words first; the lab's own codes stay on the card in small print for the care team.
+    const AFFECTS: Record<string, string> = { CYP2C19: "Some blood thinners and acid reducers", CYP2D6: "Many heart, pain and mood drugs", SLCO1B1: "Statins (cholesterol drugs)", CYP2C9: "Some pain relievers and blood thinners", CYP2B6: "Certain HIV and mood drugs" };
+    const plain = (phenotype?: string) => {
+      const p = (phenotype ?? "").toLowerCase();
+      if (!p) return "Could not be read from this file";
+      if (p.includes("poor metabolizer")) return "Your body processes these very slowly";
+      if (p.includes("intermediate")) return "Your body processes these a little slowly";
+      if (p.includes("ultrarapid") || p.includes("rapid")) return "Your body processes these faster than usual";
+      if (p.includes("normal")) return "Your body handles these the usual way";
+      if (p.includes("decreased") || p.includes("poor")) return "This works less well than usual for you";
+      return phenotype as string;
+    };
     const rows = pick.map((g) => {
       const flagged = findings.some((f) => f.kind === "review" && f.title.includes(g.gene));
-      return { gene: g.gene, result: g.diplotype ?? "Not readable", meaning: g.phenotype ?? (g.diplotype ? "No phenotype assigned" : "Cannot be read from this file"), tone: (flagged ? "review" : g.diplotype ? "ok" : "muted") as "review" | "ok" | "muted" };
+      const usual = (g.phenotype ?? "").toLowerCase().includes("normal");
+      return {
+        gene: g.gene, result: g.diplotype ?? "not readable", title: AFFECTS[g.gene] ?? g.gene, meaning: plain(g.diplotype ? g.phenotype ?? undefined : undefined),
+        status: flagged ? "Ask your doctor" : !g.diplotype ? "Not read" : usual ? "Usual" : "Different",
+        tone: (flagged ? "review" : g.diplotype && usual ? "ok" : "muted") as "review" | "ok" | "muted",
+      };
     });
     const called = genes.filter((g) => g.diplotype).length;
-    const data: T.GeneticProfileData = { called, total: genes.length, genes: rows, source: "Read by PharmCAT 3.3.0 in an isolated sandbox. Amber marks a result linked to a medication flagged for review." };
-    return { kind: "genetic_profile", data, caption: "Your genetic profile", expected: [`${called} of ${genes.length} genes read`, ...rows.flatMap((r) => [r.gene, r.result])], allowedNumbers: nums(called, genes.length, ...rows.flatMap((r) => [r.gene, r.result, r.meaning]), data.source) };
+    const data: T.GeneticProfileData = { called, total: genes.length, genes: rows, source: "Read by PharmCAT 3.3.0 in an isolated sandbox. Amber marks a result linked to one of your medications. This is information for your care team, not a reason to change any medication." };
+    return { kind: "genetic_profile", data, caption: "Your genetic profile", expected: [`${called} of ${genes.length} genes read`, ...rows.flatMap((r) => [r.gene, r.result, r.title, r.meaning])], allowedNumbers: nums(called, genes.length, ...rows.flatMap((r) => [r.gene, r.result, r.meaning]), data.source) };
   },
   interaction_report() {
     const { meds, findings } = records();

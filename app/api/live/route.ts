@@ -22,6 +22,11 @@ export async function GET() {
   const lastOf = (chore: string) => runs.filter((r) => r.choreId === chore && r.status === "succeeded").at(-1);
   return Response.json({
     demo: { ...demo, runs: since },
+    // Where traces are kept: the project's trace page, taken from a link traceroot itself returned. A run's trace id is appended.
+    traceBase: (() => {
+      const u = runs.map((r) => (r.result as { traceUrl?: string } | undefined)?.traceUrl).find((x): x is string => typeof x === "string" && x.includes("traceId="));
+      return u ? u.slice(0, u.indexOf("traceId=") + "traceId=".length) : "";
+    })(),
     connected: {
       genome: { on: demo.startedAt ? since.some((r) => r.choreId === "genomecare-genome" && r.status === "succeeded") : Boolean(loadGenotype()), note: lastOf("genomecare-genome")?.summary ?? "" },
       portal: { on: Boolean(loadRetrievedRecords()), note: loadRetrievedRecords() ? `${loadRetrievedRecords()!.medications.length} medications, ${loadRetrievedRecords()!.labs.length} lab results` : "" },

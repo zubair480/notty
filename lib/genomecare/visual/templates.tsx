@@ -53,11 +53,11 @@ function Stat({ value, label, tone = "muted" }: { value: ReactNode; label: strin
 
 // ---- 1. Genetic profile --------------------------------------------------------------------------------------------
 
-export type GeneticProfileData = { called: number; total: number; genes: { gene: string; result: string; meaning: string; tone: Tone }[]; source: string };
+export type GeneticProfileData = { called: number; total: number; genes: { gene: string; result: string; meaning: string; tone: Tone; title: string; status: string }[]; source: string };
 export function GeneticProfile({ data }: { data: GeneticProfileData }) {
   return (
     <Card eyebrow="Your genetic profile" title={`${data.called} of ${data.total} genes read`}>
-      <div>{data.genes.map((g) => <Row key={g.gene} left={g.gene} sub={g.meaning} right={<Pill tone={g.tone}>{g.result}</Pill>} />)}</div>
+      <div>{data.genes.map((g) => <Row key={g.gene} left={g.title} sub={<>{g.meaning}<span className="mt-1 block text-[11px] text-[#a1a1a6]">Lab code: {g.gene} {g.result}</span></>} right={<Pill tone={g.tone}>{g.status}</Pill>} />)}</div>
       <p className="mt-4 text-[11.5px] leading-snug text-[#86868b]">{data.source}</p>
     </Card>
   );

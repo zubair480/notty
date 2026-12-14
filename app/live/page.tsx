@@ -12,7 +12,8 @@ type Step = { at: string; tool: string; input: unknown; output: unknown };
 type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number; log?: string[]; genes?: { gene: string; diplotype: string | null; phenotype: string | null }[]; hasReport?: boolean } };
 type Conn = { on: boolean; note: string };
 type Live = {
-  demo: { active: boolean; startedAt: string; stage: string; next: number; runs: Run[] };
+  demo: { active: boolean; startedAt: string; stage: string; runs: Run[] };
+  traceBase?: string;
   connected: { genome: Conn; portal: Conn; doctor: Conn; pharmacy: Conn; phone: Conn };
   messages: Msg[];
   run: Run | null;
@@ -77,22 +78,22 @@ const DEMO_STAGES = [
   { key: "bill", label: "Pharmacy bill", hint: "Dispute, with your yes" },
 ];
 
-function RunTrace({ run, live }: { run: Run; live: boolean }) {
+function RunTrace({ run, live, traceBase }: { run: Run; live: boolean; traceBase?: string }) {
+  const traceUrl = run.result?.traceUrl ?? (run.traceId && traceBase ? `${traceBase}${run.traceId}` : undefined);
   const job = JOB[run.choreId];
   return (
     <div className="lv-run">
       <div className="lv-runhead">
         <div><strong>{job?.title ?? run.choreId}</strong><span className={`lv-pill ${run.status}`}>{run.status === "waiting_approval" ? "waiting for you" : run.status}</span></div>
-        {run.traceId && (run.result?.traceUrl ? <a href={run.result.traceUrl} target="_blank" rel="noreferrer">Open in traceroot ↗</a> : <code>trace {run.traceId.slice(0, 16)}…</code>)}
+        {run.traceId && (traceUrl ? <a className="lv-tracelink" href={traceUrl} target="_blank" rel="noreferrer">Open this trace in traceroot ↗</a> : <code>trace {run.traceId.slice(0, 16)}…</code>)}
       </div>
       <ol className="lv-steps">
         {run.steps.map((s, i) => {
-          const d = detail(s);
           const failed = typeof s.output === "object" && s.output !== null && "error" in (s.output as object);
           return (
             <li key={i} className={`${kindOf(s.tool)}${failed ? " failed" : ""}`}>
               <span className="lv-node"><Icon kind={kindOf(s.tool)} /></span>
-              <div><p>{LABEL[nameOf(s.tool)] ?? nameOf(s.tool)}</p>{d && <small>{d}</small>}</div>
+              <div><p>{LABEL[nameOf(s.tool)] ?? nameOf(s.tool)}</p></div>
               <time>{time(s.at)}</time>
             </li>
           );
@@ -153,8 +154,7 @@ export default function LivePage() {
     setTimeout(() => setStarting(false), 2500);
   }
   const demo = data?.demo;
-  const doneCount = demo?.next ?? 0;
-  const nextStage = DEMO_STAGES[doneCount];
+  const stageIdx = demo ? (demo.stage === "done" ? DEMO_STAGES.length : DEMO_STAGES.findIndex((x) => x.key === demo.stage)) : -1;
   const demoRuns = demo?.startedAt ? demo.runs : [];
   const actionCount = demoRuns.reduce((n, r) => n + r.steps.length, 0);
 
@@ -174,10 +174,10 @@ export default function LivePage() {
       </header>
 
       <div className="lv-demo">
-        <button className="lv-btn pri" onClick={startDemo} disabled={starting || demo?.active || Boolean(live)}>{demo?.active || live ? "Working…" : !nextStage ? "Start over" : doneCount === 0 ? `Start: ${nextStage.label}` : `Next: ${nextStage.label}`}</button>
+        <button className="lv-btn pri" onClick={startDemo} disabled={starting || demo?.active || Boolean(live)}>{demo?.active ? "Walkthrough running…" : demo?.stage === "done" ? "Run the walkthrough again" : "Start the walkthrough"}</button>
         <ol aria-label="Walkthrough stages">
           {DEMO_STAGES.map((st, i) => {
-            const state = doneCount > i ? "done" : doneCount === i && demo?.active ? "active" : "todo";
+            const state = stageIdx > i ? "done" : stageIdx === i && demo?.active ? "active" : "todo";
             return <li key={st.key} className={state}><span>{state === "done" ? "✓" : i + 1}</span><div><b>{st.label}</b><small>{st.hint}</small></div></li>;
           })}
         </ol>
@@ -261,7 +261,7 @@ export default function LivePage() {
             <span>{demoRuns.length ? `${demoRuns.length} tasks · ${actionCount} actions` : run ? `${run.steps.length} action${run.steps.length === 1 ? "" : "s"}` : "No run yet"}</span>
           </div>
           <div className="lv-trace" ref={trace}>
-            {demoRuns.length ? demoRuns.map((r) => <RunTrace key={r.id} run={r} live={r.status === "running" || r.status === "waiting_approval"} />) : run ? <RunTrace run={run} live={Boolean(live)} /> : null}
+            {demoRuns.length ? demoRuns.map((r) => <RunTrace key={r.id} run={r} traceBase={data?.traceBase} live={r.status === "running" || r.status === "waiting_approval"} />) : run ? <RunTrace run={run} traceBase={data?.traceBase} live={Boolean(live)} /> : null}
             {!run && <p className="lv-empty">Each thing the agent does shows up here as it happens.</p>}
             {!demoRuns.length && (data?.history.length ?? 0) > 1 && (
               <div className="lv-history">

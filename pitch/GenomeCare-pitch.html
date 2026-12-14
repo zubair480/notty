@@ -69,8 +69,8 @@ aside{display:none}
 #s1 .pt.bad.lit{border-color:var(--red);background:var(--red-soft);box-shadow:0 0 0 6px rgba(217,67,74,.1)}
 #s1 .pt svg{width:56px;height:56px;fill:none;stroke:var(--ink-2);stroke-width:1.8;stroke-linecap:round}
 #s1 .pt .nm{font:600 28px/1 Inter,sans-serif;margin-top:10px}
-#s1 .pt .gn{font:500 22px/1 'JetBrains Mono',monospace;color:var(--ink-2);margin-top:10px}
-#s1 .pt .gl{font:500 20px/1 Inter,sans-serif;color:var(--mute);margin-top:18px;align-self:flex-start}
+#s1 .pt .gn{font:500 23px/1 Inter,sans-serif;color:var(--ink-2);margin-top:10px}
+#s1 .pt .gl{font:500 19px/1 Inter,sans-serif;color:var(--mute);margin-top:18px;align-self:flex-start;white-space:nowrap}
 #s1 .pt .track{width:100%;margin-top:8px}
 #s1 .pt .chip{margin-top:16px}
 #s1 .punch{position:absolute;left:30px;right:30px;top:528px;text-align:center;font:700 30px/1.1 'Inter Tight',sans-serif;letter-spacing:-.02em}
@@ -78,7 +78,8 @@ aside{display:none}
 #s1 .st::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(var(--mint),var(--accent))}
 #s1 .st .num{position:absolute;left:40px;top:46px;font-size:88px;white-space:nowrap}
 #s1 .st .side{position:absolute;left:380px;top:0;bottom:0;width:450px;display:flex;flex-direction:column;justify-content:center}
-#s1 .st .lab{font:500 25px/1.25 Inter,sans-serif;color:var(--ink-2)}
+#s1 .st h4{font:700 32px/1.1 'Inter Tight',sans-serif;letter-spacing:-.02em}
+#s1 .st .lab{font:500 23px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:8px}
 #s1 .st .track{margin-top:14px}
 #s1 .dots{display:flex;gap:10px;margin-top:14px}
 #s1 .dots i{width:26px;height:26px;border-radius:50%;background:#E6EDE9}
@@ -167,18 +168,18 @@ aside{display:none}
 <div class="eyebrow"><i></i>01 · The problem</div><div class="brand">GenomeCare</div>
 <h1 class="h in" style="--d:.05">The same medicine can help<br>one person and <span class="hl">harm another.</span></h1>
 <div class="card viz in" style="--d:.2">
-  <div class="cap">One prescription, two patients</div>
-  <div class="pill p" data-at=".6">Clopidogrel 75 mg</div>
+  <div class="cap">Same pill, two people</div>
+  <div class="pill p" data-at=".6" style="left:140px;width:500px">A blood thinner after a heart stent</div>
   <svg class="vw" viewBox="0 0 780 600"><path class="flow" data-at="1.3" d="M390 142V176M390 176H205V210M390 176H575V210"/></svg>
-  <div class="pt good p" style="left:30px" data-at="2"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div class="nm">Patient A</div><div class="gn">CYP2C19 *1/*1</div><div class="gl">Drug activated</div><div class="track"><b data-at="3" style="--w:100%"></b></div><span class="chip ok p" data-at="4">Works as intended</span></div>
-  <div class="pt bad p" style="left:400px" data-at="2.4"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div class="nm">Patient B</div><div class="gn">CYP2C19 *2/*2</div><div class="gl">Drug activated</div><div class="track"><b class="bad" data-at="3" style="--w:22%"></b></div><span class="chip no p" data-at="4.6">Far less effective</span></div>
+  <div class="pt good p" style="left:30px" data-at="2"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div class="nm">Patient A</div><div class="gn">Typical genes</div><div class="gl">Pill the body can use</div><div class="track"><b data-at="3" style="--w:100%"></b></div><span class="chip ok p" data-at="4">The pill works</span></div>
+  <div class="pt bad p" style="left:400px" data-at="2.4"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div class="nm">Patient B</div><div class="gn">One gene is different</div><div class="gl">Pill the body can use</div><div class="track"><b class="bad" data-at="3" style="--w:22%"></b></div><span class="chip no p" data-at="4.6">The pill barely works</span></div>
   <div class="punch a" data-at="11.5">Medication is personal. Prescribing should be too.</div>
 </div>
-<div class="card st a" style="top:385px" data-at="6"><div class="num"><span data-at="6" data-from="0" data-to="1.5" data-dec="1" data-dur="1100">0.0</span>M+</div><div class="side"><div class="lab">US emergency visits a year caused by medication-related harm.</div></div></div>
-<div class="card st a" style="top:595px" data-at="7.8"><div class="num"><span data-at="7.8" data-from="0" data-to="44.8" data-dec="1" data-dur="1200">0.0</span>%</div><div class="side"><div class="lab">of patients were prescribed a medication where genetics can inform treatment.</div><div class="track"><b data-at="8" style="--w:44.8%"></b></div></div></div>
-<div class="card st a" style="top:805px" data-at="9.6"><div class="num">1 in 4</div><div class="side"><div class="lab">adverse drug reactions avoided with DNA-guided prescribing in a clinical trial.</div><div class="dots"><i class="hit p" data-at="10"></i><i class="p" data-at="10.2"></i><i class="p" data-at="10.4"></i><i class="p" data-at="10.6"></i></div></div></div>
-<div class="foot">Sources: CDC; Healthcare (2026, 928,291 patients); The Lancet (2023, 6,944 patients). The two-patient example is illustrative.</div>
-<aside>One prescription, clopidogrel, a common blood thinner. Patient A's body activates it. Patient B has two non-working copies of one gene and activates far less. One and a half million emergency visits a year come from medication harm. Nearly half of patients are on a drug where genetics can inform treatment. In a trial, DNA-guided prescribing avoided about one in four adverse reactions.</aside>
+<div class="card st a" style="top:385px" data-at="6"><div class="num"><span data-at="6" data-from="0" data-to="1.5" data-dec="1" data-dur="1100">0.0</span>M+</div><div class="side"><h4>ER visits every year</h4><div class="lab">in the US, caused by harm from medication.</div></div></div>
+<div class="card st a" style="top:595px" data-at="7.8"><div class="num"><span data-at="7.8" data-from="0" data-to="44.8" data-dec="1" data-dur="1200">0.0</span>%</div><div class="side"><h4>Nearly half of patients</h4><div class="lab">take a medicine where their genes matter.</div><div class="track"><b data-at="8" style="--w:44.8%"></b></div></div></div>
+<div class="card st a" style="top:805px" data-at="9.6"><div class="num">1 in 4</div><div class="side"><h4>Bad reactions avoided</h4><div class="lab">when doctors prescribed using DNA, in a clinical trial.</div><div class="dots"><i class="hit p" data-at="10"></i><i class="p" data-at="10.2"></i><i class="p" data-at="10.4"></i><i class="p" data-at="10.6"></i></div></div></div>
+<div class="foot">Sources: CDC; Healthcare (2026, 928,291 patients); The Lancet (2023, 6,944 patients). The two-person example is an illustration.</div>
+<aside>Two people leave hospital with the same blood thinner after a heart stent. For Patient A it works. Patient B has one gene that's different, and the pill barely works for them. Nobody checked. One and a half million emergency visits a year come from medication harm. Nearly half of patients are on a drug where genetics can inform treatment. In a trial, DNA-guided prescribing avoided about one in four adverse reactions.</aside>
 </section>
 
 <section class="slide" id="s2">

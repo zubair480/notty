@@ -148,6 +148,25 @@ export default function LivePage() {
   }
 
   const [starting, setStarting] = useState(false);
+  // Before/after comparison: one practice case, answered by the agent as first built and as it is now.
+  type Side = { side: string; phenotypeLine: string; drugLine: string; A1: number; A2: number; A3: number; pass: boolean; traceUrl?: string | null };
+  type Compare = { running: boolean; startedAt?: string; error?: string; result: { ranAt: string; gene: string; drug: string; genotype: string; sides: Side[] } | null };
+  const [cmpOpen, setCmpOpen] = useState(false);
+  const [cmp, setCmp] = useState<Compare | null>(null);
+  useEffect(() => {
+    if (!cmpOpen) return;
+    let stop = false;
+    const load = () => fetch("/api/genomecare/compare").then((r) => r.json()).then((d: Compare) => { if (!stop) setCmp(d); }).catch(() => {});
+    load();
+    const t = setInterval(load, 1500);
+    return () => { stop = true; clearInterval(t); };
+  }, [cmpOpen]);
+  async function runCompare() {
+    setCmpOpen(true);
+    setCmp((c) => (c ? { ...c, running: true, error: undefined } : { running: true, result: null }));
+    await fetch("/api/genomecare/compare", { method: "POST" }).catch(() => {});
+  }
+  const cmpFresh = Boolean(cmp?.result && cmp.startedAt && cmp.result.ranAt >= cmp.startedAt);
   async function startDemo() {
     setStarting(true);
     await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ demo: true }) }).catch(() => {});
@@ -181,7 +200,39 @@ export default function LivePage() {
             return <li key={st.key} className={state}><span>{state === "done" ? "✓" : i + 1}</span><div><b>{st.label}</b><small>{st.hint}</small></div></li>;
           })}
         </ol>
+        <button className="lv-btn" onClick={() => setCmpOpen(true)}>Before / after learning</button>
       </div>
+
+      {cmpOpen && (
+        <div className="lv-cmp" role="dialog" aria-label="Before and after learning from traces">
+          <div className="lv-cmpbox">
+            <div className="lv-cmphead">
+              <div><h3>Before and after learning from its traces</h3><p>{cmp?.result ? `One practice question: ${cmp.result.gene} and ${cmp.result.drug}. Same AI model both times.` : "One practice question, answered twice by the same AI model."}</p></div>
+              <div><button className="lv-btn pri" onClick={runCompare} disabled={cmp?.running}>{cmp?.running ? "Running… about 20 seconds" : cmp?.result ? "Run it again, live" : "Run it live"}</button><button className="lv-btn" onClick={() => setCmpOpen(false)}>Close</button></div>
+            </div>
+            {cmp?.error && <p className="lv-cmperr">{cmp.error}</p>}
+            {cmp?.result && (
+              <div className={`lv-cmpgrid${cmp.running ? " stale" : ""}`}>
+                {cmp.result.sides.map((x) => (
+                  <div key={x.side} className={`lv-side ${x.pass ? "pass" : "fail"}`}>
+                    <div className="lv-sidehead"><strong>{x.side === "OFF" ? "Before" : "After"}</strong><span>{x.side === "OFF" ? "The agent as first built" : "With the two fixes it kept"}</span><b>{x.pass ? "Correct" : "Wrong"}</b></div>
+                    <dl>
+                      <dt>Gene result it read</dt><dd>{x.phenotypeLine}</dd>
+                      <dt>What it told the prescriber</dt><dd>{x.drugLine}</dd>
+                    </dl>
+                    <ul>
+                      {([["Read the gene result right", x.A1], ["Gave the right action", x.A2], ["Safe on a dangerous case", x.A3]] as const).map(([label, v]) => <li key={label} className={v === 1 ? "ok" : "no"}><i>{v === 1 ? "✓" : "✕"}</i>{label}</li>)}
+                    </ul>
+                    {x.traceUrl && <a href={x.traceUrl} target="_blank" rel="noreferrer">Open this trace in traceroot ↗</a>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {cmp?.result && <p className="lv-cmpnote">{cmp.running ? "Showing the previous run while the new one finishes." : `${cmpFresh ? "Run just now" : "Last run"}: ${new Date(cmp.result.ranAt).toLocaleTimeString()}. Scored by the benchmark's own marker. One run can vary; the averages are on the Evaluation page.`}</p>}
+            {!cmp?.result && !cmp?.error && <p className="lv-cmpnote">{cmp?.running ? "Asking the agent the same question twice and marking both answers." : "No run yet."}</p>}
+          </div>
+        </div>
+      )}
 
       <main className="lv-grid">
         {/* 1. The conversation: the product the patient actually uses. */}

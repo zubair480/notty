@@ -78,7 +78,7 @@ const builders: Record<Exclude<CardKind, "generative">, () => Built | undefined>
   interaction_report() {
     const { meds, findings } = records();
     const name = (medId: string) => meds.find((m) => m.id === medId)?.name ?? medId;
-    const items = findings.filter((f) => f.kind !== "no_rule").map((f) => ({ medication: name(f.medicationId), headline: f.title, tone: (f.kind === "review" ? "review" : "muted") as "review" | "muted", source: [...new Set(f.evidenceIds.map((e) => evidence[e].source))].join(" · ") }));
+    const items = findings.filter((f) => f.kind !== "no_rule").map((f) => ({ medication: name(f.medicationId), headline: f.title.replace(/\s*\((?=[^)]*\*)[^)]*\)/g, ""), tone: (f.kind === "review" ? "review" : "muted") as "review" | "muted", source: [...new Set(f.evidenceIds.map((e) => evidence[e].source))].join(" · ") }));
     const review = findings.filter((f) => f.kind === "review").length;
     const gaps = findings.filter((f) => f.kind === "missing_genetic" || f.kind === "missing_lab").length;
     const data: T.InteractionReportData = { total: meds.length, review, gaps, items };

@@ -115,23 +115,24 @@ async function checkMedicationsFlow(channel: Channel) {
   const { meds, findings } = currentFindings();
   const review = findings.filter((f) => f.kind === "review");
   const gaps = findings.filter((f) => f.kind === "missing_genetic" || f.kind === "missing_lab");
-  const lines = [`I checked your ${meds.length} medications against your genome and your records.`];
-  if (review.length) lines.push(`${review.length} ${review.length === 1 ? "needs" : "need"} your doctor's review:\n${review.map((f) => `• ${f.title}`).join("\n")}`);
-  else lines.push("None of my rules flagged anything for your doctor to review.");
-  if (gaps.length) lines.push(`I could not fully check ${gaps.length}:\n${gaps.map((f) => `• ${f.title}`).join("\n")}`);
-  lines.push(review.length ? "Reply DOCTOR and I will ask your cardiologist to review these. Reply BILL to check your pharmacy bill." : "Reply BILL to check your pharmacy bill.");
+  // Short and plain: medication names only. The gene codes go to the doctor, not into this text.
+  const names = (list: typeof findings) => [...new Set(list.map((f) => (meds.find((m) => m.id === f.medicationId)?.name ?? f.medicationId).split(" ")[0]))].join(", ");
+  const lines = [`Checked your ${meds.length} medications.`];
+  if (review.length) lines.push(`Ask your doctor about ${names(review)}. Your genes may affect how well it works.`);
+  else lines.push("Nothing flagged for your doctor.");
+  if (gaps.length) lines.push(`Could not fully check ${names(gaps)}.`);
+  lines.push(review.length ? "Keep taking everything as prescribed. Reply DOCTOR and I will ask your cardiologist." : "Keep taking everything as prescribed.");
   sendCardsInBackground("medications_checked");
-  lines.push("These are flags from published guidance for a professional to look at. Please keep taking your medications as prescribed unless your care team tells you otherwise.");
   return say(lines.join("\n\n"), channel);
 }
 
 async function genomeFlow(channel: Channel) {
-  await say("On it. I am starting an isolated sandbox with no internet access and running PharmCAT on your genome file. This takes about 25 seconds.", channel);
+  await say("On it. Reading your genome in a sealed sandbox with no internet. About 25 seconds.", channel);
   const run = await runGenome();
   if (run.status !== "succeeded") return say("I could not process your genome just now. Nothing changed. Please try again in a minute.", channel);
-  const cyp = (loadGenotype() ?? []).find((g) => g.gene === "CYP2C19");
+  const genes = loadGenotype() ?? [];
   sendCardsInBackground("genome_processed");
-  return say(`Done. ${run.summary}${cyp?.diplotype ? ` For example, your CYP2C19 result is ${cyp.diplotype} (${cyp.phenotype}).` : ""}\n\nReply MEDS and I will check your medications against these results.`, channel);
+  return say(`Done. I read ${genes.filter((g) => g.diplotype).length} of ${genes.length} genes. Reply MEDS and I will check your medications against them.`, channel);
 }
 
 async function doctorFlow(channel: Channel) {

@@ -133,14 +133,14 @@ aside{display:none}
 #s3 .ck:first-of-type{margin-top:14px}
 #s3 .ck svg{width:34px;height:34px;flex:none;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;background:var(--accent);border-radius:50%;padding:7px}
 #s3 .res{margin-top:30px}
-#s3 .res .num{font-size:92px;white-space:nowrap}
+#s3 .res .num{font-size:78px;white-space:nowrap}
 #s3 .res .num em{font-style:normal;color:var(--accent)}
 #s3 .res p{font:500 23px/1.3 Inter,sans-serif;color:var(--ink-2);margin-top:12px}
 
 /* 4 results */
 #s4 .sc{width:540px;height:285px;padding:30px 40px}
 #s4 .sc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(var(--mint),var(--accent))}
-#s4 .sc .num{font-size:96px;white-space:nowrap}
+#s4 .sc .num{font-size:78px;white-space:nowrap;margin-top:8px}
 #s4 .sc h4{font:700 32px/1.1 'Inter Tight',sans-serif;letter-spacing:-.02em;margin-top:16px}
 #s4 .sc .num em{font-style:normal;color:var(--accent)}
 #s4 .sc p{font:500 23px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:8px}
@@ -238,23 +238,23 @@ aside{display:none}
   <div class="ck a" data-at="7.6"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Did it read the gene result right?</div>
   <div class="ck a" data-at="8.2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Did it give the right action?</div>
   <div class="ck a" data-at="8.8"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>On a dangerous case, did it say avoid?</div>
-  <div class="res a" data-at="10"><div class="num">74 → <em><span data-at="10.4" data-from="74" data-to="92" data-dur="1200">74</span></em></div><p>Practice score out of 100. Two fixes kept, fifteen thrown away.</p></div>
+  <div class="res a" data-at="10"><div class="num">74% → <em><span data-at="10.4" data-from="74" data-to="92" data-dur="1200">74</span>%</em></div><p>Practice exam score. Two fixes kept, fifteen thrown away.</p></div>
 </div>
 <div class="foot">AgenticGenomics is an open-source benchmark covering 21 genes. A fixed rule keeps a fix only if the score rises and safety does not get worse.</div>
-<aside>How does it improve? We use a public benchmark called AgenticGenomics: 110 gene-and-drug questions with an answer key. Twenty to practise on, ninety it never sees. The agent takes the exam and gets scored on three things: did it read the gene result right, did it give the right action, and on a dangerous case did it say avoid. Then it reads its own mistakes in its traces, tries one fix, and goes round again. Seventeen rounds. Two fixes kept, fifteen thrown away. Score from 74 to 92.</aside>
+<aside>How does it improve? We use a public benchmark called AgenticGenomics: 110 gene-and-drug questions with an answer key. Twenty to practise on, ninety it never sees. The agent takes the exam and gets scored on three things: did it read the gene result right, did it give the right action, and on a dangerous case did it say avoid. Then it reads its own mistakes in its traces, tries one fix, and goes round again. Seventeen rounds. Two fixes kept, fifteen thrown away. Score from 74 to 92 percent.</aside>
 </section>
 
 <section class="slide" id="s4">
 <div class="eyebrow"><i></i>04 · Results</div><div class="brand">GenomeCare</div>
 <h1 class="h in" style="--d:.05">What the traces<br><span class="hl">actually fixed.</span></h1>
-<div class="card sc a" style="left:120px;top:385px" data-at="0.6"><div class="num">74 → <em><span data-at="1" data-from="74" data-to="92" data-dur="1000">74</span></em></div><h4>Far more right answers</h4><p>Practice exam score out of 100, before and after.</p></div>
-<div class="card sc a" style="left:690px;top:385px" data-at="2.2"><div class="num">74 → <em><span data-at="2.6" data-from="74" data-to="89" data-dur="1000">74</span></em></div><h4>Holds up on new questions</h4><p>Score on 90 questions it had never seen.</p></div>
-<div class="card sc a" style="left:1260px;top:385px" data-at="3.8"><div class="num"><em><span data-at="4.2" data-from="0" data-to="6" data-dur="800">0</span></em> of 6</div><h4>Beats the plain AI every time</h4><p>Six repeat tests against the same AI without our system.</p></div>
-<div class="card sc a" style="left:120px;top:700px" data-at="5.4"><div class="num">6 → <em><span data-at="5.8" data-from="6" data-to="2" data-dur="900">6</span></em></div><h4>Catches the dangerous cases</h4><p>It missed 6 of 13 risky drug matches before. Now 2.</p></div>
-<div class="card sc a" style="left:690px;top:700px" data-at="7"><div class="num">9 → <em><span data-at="7.4" data-from="9" data-to="2.7" data-dec="1" data-dur="1000">9</span></em></div><h4>Far fewer false alarms</h4><p>Wrongly saying “avoid this drug”: plain AI 9 times, ours under 3.</p></div>
+<div class="card sc a" style="left:120px;top:385px" data-at="0.6"><div class="num">74% → <em><span data-at="1" data-from="74" data-to="92" data-dur="1000">74</span>%</em></div><h4>Far more right answers</h4><p>Practice exam score, before and after.</p></div>
+<div class="card sc a" style="left:690px;top:385px" data-at="2.2"><div class="num">74% → <em><span data-at="2.6" data-from="74" data-to="89" data-dur="1000">74</span>%</em></div><h4>Holds up on new questions</h4><p>Score on 90 questions it had never seen.</p></div>
+<div class="card sc a" style="left:1260px;top:385px" data-at="3.8"><div class="num"><em><span data-at="4.2" data-from="0" data-to="100" data-dur="1000">0</span>%</em></div><h4>Beats the plain AI every time</h4><p>Won 6 of 6 repeat tests against the same AI without our system.</p></div>
+<div class="card sc a" style="left:120px;top:700px" data-at="5.4"><div class="num">54% → <em><span data-at="5.8" data-from="54" data-to="85" data-dur="1000">54</span>%</em></div><h4>Catches the dangerous cases</h4><p>Caught 7 of 13 risky drug matches before. Now 11.</p></div>
+<div class="card sc a" style="left:690px;top:700px" data-at="7"><div class="num"><em><span data-at="7.4" data-from="0" data-to="70" data-dur="1000">0</span>%</em> fewer</div><h4>Far fewer false alarms</h4><p>Wrongly saying “avoid this drug”: plain AI 9 times, ours under 3.</p></div>
 <div class="card sc a" style="left:1260px;top:700px" data-at="8.6"><div class="num"><span data-at="8.6" data-from="0" data-to="3005" data-sep="1" data-dur="1500">0</span></div><h4>It shows its work</h4><p>Step-by-step records it read back to find its own mistakes.</p></div>
 <div class="foot">The exam: 110 public gene-and-drug questions with an answer key. On dangerous cases the plain AI also averages 2 misses, but swings from 0 to 3; ours is 2 every time.</div>
-<aside>Here is what the loop bought us. On the practice questions, from 74 to 92 out of 100. On ninety questions it never studied, from 74 to 89. We repeated that unseen test six times, and our agent beat the plain model all six. Dangerous cases missed went from six to two. False alarms are under a third of the plain model's. And all of it comes from three thousand real traces the agent read back.</aside>
+<aside>Here is what the loop bought us. On the practice questions, from 74 to 92 percent. On ninety questions it never studied, from 74 to 89 percent. We repeated that unseen test six times, and our agent beat the plain model every time. It now catches 85 percent of the dangerous cases, up from 54. And it raises 70 percent fewer false alarms than the plain model. And all of it comes from three thousand real traces the agent read back.</aside>
 </section>
 
 <section class="slide" id="s5">

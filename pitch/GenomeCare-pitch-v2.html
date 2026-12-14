@@ -110,29 +110,32 @@ aside{display:none}
 #s2 .rl i{width:14px;height:14px;border-radius:4px;background:var(--mint);flex:none}
 
 /* 3 loop */
-#s3 .n{position:absolute;top:385px;width:296px;height:140px;border-radius:20px;background:#fff;border:2px solid var(--hair);box-shadow:var(--shadow);padding:20px 22px;transition:border-color .4s,background .4s,box-shadow .4s}
-#s3 .n.on{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 6px rgba(15,164,127,.12)}
-#s3 .n h3{font:700 32px/1 'Inter Tight',sans-serif;letter-spacing:-.02em}
-#s3 .n h3 b{color:var(--accent);margin-right:8px}
-#s3 .n p{font:500 22px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:12px}
-#s3 .tl{left:120px;top:555px;width:1680px;height:430px}
-#s3 .tl svg{position:absolute;left:0;top:0;width:1080px;height:430px}
-#s3 .ln{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1100;stroke-dashoffset:1100;transition:stroke-dashoffset 1s linear}
-#s3 .ln.on{stroke-dashoffset:0}
-#s3 .ld{fill:none;stroke:rgba(11,21,18,.2);stroke-width:2;stroke-dasharray:4 6}
-#s3 #tl i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;border:4px solid #B9C7C0}
-#s3 #tl i.k{width:34px;height:34px;margin:-17px 0 0 -17px;background:var(--accent);border-color:#fff;box-shadow:0 0 0 6px rgba(15,164,127,.25)}
-#s3 .lv{position:absolute;font:700 46px/1 'Inter Tight',sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-#s3 .lv small{font:600 20px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-left:10px}
-#s3 .lv.big{font-size:84px;color:var(--accent)}
-#s3 .fix{position:absolute;display:flex;align-items:center;gap:12px;height:44px;padding:0 18px 0 6px;border-radius:999px;background:var(--soft);font:600 22px/1 Inter,sans-serif;color:var(--ink);white-space:nowrap}
-#s3 .fix b{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700}
-#s3 .rt{position:absolute;left:1110px;top:0;bottom:0;width:570px;border-left:1px solid var(--hair);padding:40px 44px}
-#s3 .rt .trio{display:flex;gap:44px}
-#s3 .rt .num{font-size:96px}
-#s3 .rt .a>span{display:block;font:500 23px/1.2 Inter,sans-serif;color:var(--ink-2);margin-top:10px}
-#s3 .proof{margin-top:34px;padding:22px 26px;border-radius:18px;background:var(--dark);color:#EAF6F1;font:500 25px/1.3 Inter,sans-serif}
-#s3 .proof b{color:var(--mint)}
+#s3 .bm{left:120px;top:385px;width:520px;height:600px;padding:36px 40px}
+#s3 .bm h3{font:700 46px/1 'Inter Tight',sans-serif;letter-spacing:-.03em;margin-top:16px}
+#s3 .bm p{font:500 23px/1.3 Inter,sans-serif;color:var(--ink-2);margin-top:12px}
+#s3 #dots{display:grid;grid-template-columns:repeat(10,20px);gap:8px 16px;margin-top:26px}
+#s3 #dots i{height:20px;border-radius:50%;background:#D5E0DA}
+#s3 #dots i.pr{background:var(--accent)}
+#s3 .lg{display:flex;gap:10px;margin-top:22px}
+#s3 .lg .chip{font-size:21px}
+#s3 .ring{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:3 15;animation:dash 1s linear infinite;opacity:.9}
+#s3 .orbit{position:absolute;left:960px;top:685px;width:0;height:0;z-index:4;animation:spin 5s linear infinite}
+#s3 .orbit b{position:absolute;left:-13px;top:-183px;width:26px;height:26px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 7px rgba(15,164,127,.22)}
+@keyframes spin{to{transform:rotate(360deg)}}
+#s3 .nd{position:absolute;width:230px;height:58px;margin:-29px 0 0 -115px;border-radius:999px;background:#fff;border:2px solid var(--hair);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;gap:10px;font:600 23px/1 Inter,sans-serif;white-space:nowrap;z-index:3;transition:opacity .3s var(--ease),transform .4s cubic-bezier(.3,1.6,.5,1),border-color .4s,background .4s}
+#s3 .nd b{color:var(--accent);font-weight:700}
+#s3 .nd.on{border-color:var(--accent);background:var(--soft)}
+#s3 .mid{position:absolute;left:860px;top:628px;width:200px;text-align:center}
+#s3 .mid .num{font-size:84px;color:var(--accent)}
+#s3 .mid>span{display:block;font:600 22px/1.2 Inter,sans-serif;color:var(--ink-2);margin-top:6px}
+#s3 .sc{left:1280px;top:385px;width:520px;height:600px;padding:36px 40px}
+#s3 .ck{display:flex;align-items:center;gap:16px;height:66px;border-bottom:1px solid var(--hair);font:600 24px/1.15 Inter,sans-serif}
+#s3 .ck:first-of-type{margin-top:14px}
+#s3 .ck svg{width:34px;height:34px;flex:none;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;background:var(--accent);border-radius:50%;padding:7px}
+#s3 .res{margin-top:30px}
+#s3 .res .num{font-size:92px;white-space:nowrap}
+#s3 .res .num em{font-style:normal;color:var(--accent)}
+#s3 .res p{font:500 23px/1.3 Inter,sans-serif;color:var(--ink-2);margin-top:12px}
 
 /* 4 results */
 #s4 .sc{width:540px;height:285px;padding:30px 40px}
@@ -258,28 +261,29 @@ aside{display:none}
 <section class="slide" id="s3">
 <div class="eyebrow"><i></i>03 · Self-improvement</div><div class="brand">GenomeCare</div>
 <h1 class="h in" style="--d:.05">The agent improves<br>from <span class="hl">its own traces.</span></h1>
-<svg class="wires" viewBox="0 0 1920 1080"><path class="flow" data-at="1.2" d="M422 455H460"/><path class="flow" data-at="2.2" d="M768 455H806"/><path class="flow" data-at="3.2" d="M1114 455H1152"/><path class="flow" data-at="4.2" d="M1460 455H1498"/></svg>
-<div class="n" style="left:120px" data-at=".6"><h3><b>1</b>Take the exam</h3><p>20 practice questions</p></div>
-<div class="n" style="left:466px" data-at="1.6"><h3><b>2</b>Spot mistakes</h3><p>In its own step-by-step records</p></div>
-<div class="n" style="left:812px" data-at="2.6"><h3><b>3</b>Try one fix</h3><p>Only one change at a time</p></div>
-<div class="n" style="left:1158px" data-at="3.6"><h3><b>4</b>Retake it</h3><p>Several times, with and without</p></div>
-<div class="n" style="left:1504px" data-at="4.6"><h3><b>5</b>Keep or toss</h3><p>A fixed rule decides, not the AI</p></div>
-<div class="card tl a" data-at="5.6">
-  <div class="cap" style="position:absolute;left:40px;top:34px">Every fix it tried, in order. Score out of 100.</div>
-  <svg viewBox="0 0 1080 430"><path class="ln" data-at="6.2" d="M40 250H172V190H396V140H1010"/><path class="ld" d="M172 204V356M396 154V300"/></svg>
-  <div id="tl"></div>
-  <div class="lv a" style="left:40px;top:266px" data-at="6.2">74<small>start</small></div>
-  <div class="lv a" style="left:236px;top:128px" data-at="7.4">84</div>
-  <div class="lv big a" style="left:880px;top:44px" data-at="9.4">92<small>now</small></div>
-  <div class="fix a" style="left:374px;top:300px" data-at="8.2"><b>Fix 2</b>Says the guideline’s action in plain words</div>
-  <div class="fix a" style="left:150px;top:356px" data-at="7"><b>Fix 1</b>Looks the gene result up instead of guessing</div>
-  <div class="rt">
-    <div class="trio"><div class="a" data-at="10.2"><div class="num"><span data-at="10.2" data-from="0" data-to="17" data-dur="800">0</span></div><span>fixes<br>tested</span></div><div class="a" data-at="10.8"><div class="num" style="color:var(--accent)"><span data-at="10.8" data-from="0" data-to="2" data-dur="600">0</span></div><span>made it<br>better</span></div><div class="a" data-at="11.4"><div class="num"><span data-at="11.4" data-from="0" data-to="15" data-dur="800">0</span></div><span>thrown<br>away</span></div></div>
-    <div class="proof a" data-at="12.4">Take a kept fix away and the score drops again. <b>Every time.</b></div>
-  </div>
+<div class="card bm in" style="--d:.15">
+  <div class="cap">The benchmark</div>
+  <h3>AgenticGenomics</h3>
+  <p>110 public gene-and-drug questions with an answer key.</p>
+  <div id="dots"></div>
+  <div class="lg"><span class="chip ok p" data-at="2.4">20 to practise on</span><span class="chip gry p" data-at="2.7">90 it never sees</span></div>
 </div>
-<div class="foot">The exam is a public set of gene-and-drug questions. Scores here are on the 20 practice questions; 3 more attempts never produced a valid test.</div>
-<aside>Here is how it teaches itself. It takes a practice exam. It reads its own step-by-step records to see where it slipped. It tries one fix and retakes the exam. A fixed rule, not the AI, decides whether the fix stays. Seventeen fixes tested. Fifteen thrown away. Two made it better, and the score went from 74 to 92. Take either one away and the score drops again, every time.</aside>
+<svg class="wires" viewBox="0 0 1920 1080"><circle class="ring" cx="960" cy="685" r="170"/></svg>
+<div class="orbit"><b></b></div>
+<div class="nd p" style="left:960px;top:515px" data-at="3.4"><b>1</b>Take the exam</div>
+<div class="nd p" style="left:1130px;top:685px" data-at="4.2"><b>2</b>Get scored</div>
+<div class="nd p" style="left:960px;top:855px" data-at="5"><b>3</b>Read its mistakes</div>
+<div class="nd p" style="left:790px;top:685px" data-at="5.8"><b>4</b>Try one fix</div>
+<div class="mid a" data-at="6.6"><div class="num"><span data-at="6.6" data-from="0" data-to="17" data-dur="900">0</span></div><span>rounds</span></div>
+<div class="card sc in" style="--d:.25">
+  <div class="cap">How each answer is scored</div>
+  <div class="ck a" data-at="7.6"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Did it read the gene result right?</div>
+  <div class="ck a" data-at="8.2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Did it give the right action?</div>
+  <div class="ck a" data-at="8.8"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>On a dangerous case, did it say avoid?</div>
+  <div class="res a" data-at="10"><div class="num">74 → <em><span data-at="10.4" data-from="74" data-to="92" data-dur="1200">74</span></em></div><p>Practice score out of 100. Two fixes kept, fifteen thrown away.</p></div>
+</div>
+<div class="foot">AgenticGenomics is an open-source benchmark covering 21 genes. A fixed rule keeps a fix only if the score rises and safety does not get worse.</div>
+<aside>How does it improve? We use a public benchmark called AgenticGenomics: 110 gene-and-drug questions with an answer key. Twenty to practise on, ninety it never sees. The agent takes the exam and gets scored on three things: did it read the gene result right, did it give the right action, and on a dangerous case did it say avoid. Then it reads its own mistakes in its traces, tries one fix, and goes round again. Seventeen rounds. Two fixes kept, fifteen thrown away. Score from 74 to 92.</aside>
 </section>
 
 <section class="slide" id="s4">
@@ -314,8 +318,8 @@ aside{display:none}
 <div id="nav"><div id="bar"></div></div>
 <div id="ctrl"><button id="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span id="count">1 / 5</span><button id="next" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div>
 <script>
-// The 17 scored experiments in order, on the score line. The 3rd and 7th (exp-005, exp-009) were kept.
-(function(){var g=document.getElementById('tl');for(var i=0;i<17;i++){var e=document.createElement('i'),k=(i===2||i===6);e.className='p'+(k?' k':'');e.style.left=(60+i*56)+'px';e.style.top=(i<2?250:i<6?190:140)+'px';e.dataset.at=(6.3+i*0.19).toFixed(2);g.appendChild(e)}})();
+// The 110 benchmark questions as dots: the first 20 are the practice set.
+(function(){var g=document.getElementById('dots');for(var i=0;i<110;i++){var e=document.createElement('i');e.className='p'+(i<20?' pr':'');e.dataset.at=(0.8+i*0.012).toFixed(3);g.appendChild(e)}})();
 // Plays each slide's builds once, then holds the final state. PACE scales every timing (lower = faster).
 (function(){
   var PACE=0.2,timers=[],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

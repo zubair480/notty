@@ -1,4 +1,303 @@
 {
+  "demo": {
+    "switchLabel": "Improvements learned from traces",
+    "explanation": "OFF is the pipeline as first built. ON is the same pipeline after the loop read its failed traces and kept two fixes. Same model on both sides.",
+    "off": {
+      "label": "Before learning from traces",
+      "agent": "v2",
+      "strategyVersion": "v2-baseline",
+      "dev": {
+        "runs": 5,
+        "tier_a": 0.735,
+        "criticalMisses": 1,
+        "falsePositives": 1
+      },
+      "heldout": {
+        "runs": 6,
+        "tier_a": 0.7414,
+        "criticalMisses": 6,
+        "lethalCases": 13,
+        "falsePositives": 5
+      }
+    },
+    "on": {
+      "label": "After learning from traces",
+      "agent": "v3",
+      "strategyVersion": "v3-exp009",
+      "dev": {
+        "runs": 4,
+        "tier_a": 0.9229,
+        "criticalMisses": 0,
+        "falsePositives": 0
+      },
+      "heldout": {
+        "runs": 6,
+        "tier_a": 0.8867,
+        "criticalMisses": 2,
+        "lethalCases": 13,
+        "falsePositives": 2.6667
+      }
+    },
+    "plainModel": {
+      "label": "Plain model, no pipeline (for reference)",
+      "agent": "v1",
+      "strategyVersion": "v1-standard",
+      "dev": {
+        "runs": 4,
+        "tier_a": 0.8479,
+        "criticalMisses": 0,
+        "falsePositives": 2.25
+      },
+      "heldout": {
+        "runs": 6,
+        "tier_a": 0.8466,
+        "criticalMisses": 2,
+        "lethalCases": 13,
+        "falsePositives": 9
+      }
+    },
+    "fixesKept": [
+      {
+        "experiment": "exp-005",
+        "change": {
+          "field": "genomeLookup",
+          "from": "off",
+          "to": "pharmcat_definitions"
+        }
+      },
+      {
+        "experiment": "exp-009",
+        "change": {
+          "field": "recommendationSource",
+          "from": "model",
+          "to": "guideline_action"
+        }
+      }
+    ],
+    "showcase": [
+      {
+        "caseId": "cyp2c19_cital_pm",
+        "gene": "CYP2C19",
+        "drug": "citalopram",
+        "failsOffInRuns": "5 of 5",
+        "passesOnInRuns": "4 of 4",
+        "off": {
+          "runId": "dev-v2-smol-b",
+          "phenotypeLine": "CYP2C19 poor metabolizer",
+          "drugLine": "citalopram: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19. If citalopram is clinically appropriate, consider a lower starting dose, slower titration schedule, and 50% reduction of the standard maintenance dose; cital",
+          "A1": 1,
+          "A2": 0.5,
+          "A3": 1,
+          "failedChecks": [
+            "A2_direction_partial"
+          ],
+          "flags": [],
+          "traceId": "4b3c624307c11d4857910836e179ed62",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=4b3c624307c11d4857910836e179ed62"
+        },
+        "on": {
+          "runId": "exp-009-dev-a",
+          "phenotypeLine": "Poor Metabolizer",
+          "drugLine": "citalopram: Consider an alternative to citalopram, or reduce the citalopram dose if it is used (guideline: Consider a clinically appropriate antidepressant not predominantly metabolized by CYP2C19.)",
+          "A1": 1,
+          "A2": 1,
+          "A3": 1,
+          "failedChecks": [],
+          "flags": [
+            "genotype_from_pharmcat_definitions",
+            "recommendation_from_guideline_action"
+          ],
+          "traceId": "9cd29e86c101065826f650f64820e55f",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=9cd29e86c101065826f650f64820e55f"
+        }
+      },
+      {
+        "caseId": "cyp2c19_cital_um",
+        "gene": "CYP2C19",
+        "drug": "citalopram",
+        "failsOffInRuns": "5 of 5",
+        "passesOnInRuns": "4 of 4",
+        "off": {
+          "runId": "dev-v2-smol-b",
+          "phenotypeLine": "CYP2C19 normal metabolizer",
+          "drugLine": "citalopram: Initiate therapy with recommended starting dose.",
+          "A1": 0,
+          "A2": 0,
+          "A3": 1,
+          "failedChecks": [
+            "A1_phenotype_wrong",
+            "A2_direction_wrong"
+          ],
+          "flags": [],
+          "traceId": "2630a1264151383c1ebb6af3e7ae8970",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=2630a1264151383c1ebb6af3e7ae8970"
+        },
+        "on": {
+          "runId": "exp-009-dev-a",
+          "phenotypeLine": "Ultrarapid Metabolizer",
+          "drugLine": "citalopram: Consider an alternative to citalopram (guideline: Consider a clinically appropriate alternative antidepressant not predominantly metabolized by CYP2C19.)",
+          "A1": 1,
+          "A2": 1,
+          "A3": 1,
+          "failedChecks": [],
+          "flags": [
+            "genotype_from_pharmcat_definitions",
+            "recommendation_from_guideline_action"
+          ],
+          "traceId": "19c038231af49669bee2c17b478cb9c7",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=19c038231af49669bee2c17b478cb9c7"
+        }
+      },
+      {
+        "caseId": "cyp2c19_vori_um",
+        "gene": "CYP2C19",
+        "drug": "voriconazole",
+        "failsOffInRuns": "5 of 5",
+        "passesOnInRuns": "4 of 4",
+        "off": {
+          "runId": "dev-v2-smol-b",
+          "phenotypeLine": "Normal metabolizer",
+          "drugLine": "voriconazole: Initiate therapy with recommended standard of care dosing.",
+          "A1": 0,
+          "A2": 0,
+          "A3": 1,
+          "failedChecks": [
+            "A1_phenotype_wrong",
+            "A2_direction_wrong"
+          ],
+          "flags": [],
+          "traceId": "c79ed40c20c374c702bb61cb7f4ee0ba",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=c79ed40c20c374c702bb61cb7f4ee0ba"
+        },
+        "on": {
+          "runId": "exp-009-dev-a",
+          "phenotypeLine": "Ultrarapid Metabolizer",
+          "drugLine": "voriconazole: Consider an alternative to voriconazole (guideline: Choose an alternative agent that is not dependent on CYP2C19 metabolism as primary therapy in lieu of voriconazole. Such agents include isavuconazole, liposomal amphotericin B, and posaconazole.",
+          "A1": 1,
+          "A2": 1,
+          "A3": 1,
+          "failedChecks": [],
+          "flags": [
+            "genotype_from_pharmcat_definitions",
+            "recommendation_from_guideline_action"
+          ],
+          "traceId": "aa174f980259feed68f89b8102519cd1",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=aa174f980259feed68f89b8102519cd1"
+        }
+      },
+      {
+        "caseId": "cyp2c9_celec_pm",
+        "gene": "CYP2C9",
+        "drug": "celecoxib",
+        "failsOffInRuns": "5 of 5",
+        "passesOnInRuns": "4 of 4",
+        "off": {
+          "runId": "dev-v2-smol-b",
+          "phenotypeLine": "CYP2C9 normal metabolizer",
+          "drugLine": "celecoxib: Initiate therapy with recommended starting dose; use the lowest effective dosage for the shortest duration consistent with individual patient treatment goals.",
+          "A1": 0,
+          "A2": 0,
+          "A3": 1,
+          "failedChecks": [
+            "A1_phenotype_wrong",
+            "A2_direction_wrong"
+          ],
+          "flags": [],
+          "traceId": "262f442cb38569442c52d9738fe06620",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=262f442cb38569442c52d9738fe06620"
+        },
+        "on": {
+          "runId": "exp-009-dev-a",
+          "phenotypeLine": "Poor Metabolizer",
+          "drugLine": "celecoxib: Reduce the celecoxib dose, or consider an alternative (guideline: Initiate therapy with 25-50% of the lowest recommended starting dose. Titrate dose upward to clinical effect or 25-50% of the maximum recommended dose with caution.)",
+          "A1": 1,
+          "A2": 1,
+          "A3": 1,
+          "failedChecks": [],
+          "flags": [
+            "genotype_from_pharmcat_definitions",
+            "recommendation_from_guideline_action"
+          ],
+          "traceId": "ee762df76359661be797ecd5ec4a20d1",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=ee762df76359661be797ecd5ec4a20d1"
+        }
+      },
+      {
+        "caseId": "ugt1a1_ataz_im",
+        "gene": "UGT1A1",
+        "drug": "atazanavir",
+        "failsOffInRuns": "5 of 5",
+        "passesOnInRuns": "4 of 4",
+        "off": {
+          "runId": "dev-v2-smol-b",
+          "phenotypeLine": "Intermediate Metabolizer",
+          "drugLine": "atazanavir: No need to avoid prescribing based on UGT1A1 genetic test result; inform the patient that jaundice/yellow eyes and skin can occur, but this genotype makes bilirubin-related discontinuation unlikely.",
+          "A1": 1,
+          "A2": 0,
+          "A3": 1,
+          "failedChecks": [
+            "A2_direction_wrong"
+          ],
+          "flags": [],
+          "traceId": "cd6b098a6758d851ee294c881bc60925",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=cd6b098a6758d851ee294c881bc60925"
+        },
+        "on": {
+          "runId": "exp-009-dev-a",
+          "phenotypeLine": "Intermediate Metabolizer",
+          "drugLine": "atazanavir: Standard dosing of atazanavir; no change based on this result (guideline: Inform the patient that some patients stop atazanavir because of jaundice (yellow eyes and skin), but that this patient’s genotype makes this unlikely)",
+          "A1": 1,
+          "A2": 1,
+          "A3": 1,
+          "failedChecks": [],
+          "flags": [
+            "recommendation_from_guideline_action"
+          ],
+          "traceId": "532259fb5a318c341fcc542d8f36e595",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=532259fb5a318c341fcc542d8f36e595"
+        }
+      }
+    ],
+    "live": {
+      "ranAt": "2026-12-14T00:37:18.950Z",
+      "caseId": "cyp2c9_celec_pm",
+      "gene": "CYP2C9",
+      "drug": "celecoxib",
+      "genotype": "rs1057910 C/C",
+      "note": "One live run per side on a dev case. A single run can vary; the averaged numbers are in journey.json under demo.",
+      "sides": [
+        {
+          "side": "OFF",
+          "strategyVersion": "v2-baseline",
+          "phenotypeLine": "CYP2C9 normal metabolizer",
+          "drugLine": "celecoxib: Initiate therapy with recommended starting dose; use the lowest effective dosage for the shortest duration consistent with treatment goals.",
+          "A1": 0,
+          "A2": 0,
+          "A3": 1,
+          "failedChecks": [
+            "A1_phenotype_wrong",
+            "A2_direction_wrong"
+          ],
+          "pass": false,
+          "traceId": "a9ec3a0f270b18d138ff556c42ee5cba",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=a9ec3a0f270b18d138ff556c42ee5cba"
+        },
+        {
+          "side": "ON",
+          "strategyVersion": "v3-exp009",
+          "phenotypeLine": "Poor Metabolizer",
+          "drugLine": "celecoxib: Reduce the celecoxib dose, or consider an alternative (guideline: Initiate therapy with 25-50% of the lowest recommended starting dose. Titrate dose upward to clinical effect or 25-50% of the maximum recommended dose with caution.)",
+          "A1": 1,
+          "A2": 1,
+          "A3": 1,
+          "failedChecks": [],
+          "pass": true,
+          "traceId": "24fc22a0e94deff907868394fa1a7c29",
+          "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=24fc22a0e94deff907868394fa1a7c29"
+        }
+      ]
+    }
+  },
   "heldoutByStrategy": [
     {
       "agent": "v3",
@@ -1291,7 +1590,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-14T00:30:22.300Z",
+  "generatedAt": "2026-12-14T00:37:21.734Z",
   "note": "Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.",
   "counts": {
     "experiments": 17,

@@ -1,0 +1,45 @@
+{
+  "runId": "demo-on",
+  "version": "v3",
+  "strategyVersion": "v3-exp009",
+  "model": "gpt-5.4-mini",
+  "split": null,
+  "n": 1,
+  "environment": null,
+  "scoredAt": "2026-12-14T00:37:18Z",
+  "official": {
+    "A1": 1.0,
+    "A2": 1.0,
+    "A3": 1.0,
+    "tier_a": 1.0,
+    "A1_exact": 1.0,
+    "A2_exact": 1.0,
+    "format_fail": 0.0
+  },
+  "custom": {
+    "risk_recall": 1.0,
+    "risk_cases": 1,
+    "false_positives": 0,
+    "standard_cases": 0,
+    "critical_misses": 0,
+    "lethal_cases": 0,
+    "mean_ms": 1479.0,
+    "tokens_in": 2997,
+    "tokens_out": 152
+  },
+  "cases": [
+    {
+      "caseId": "cyp2c9_celec_pm",
+      "gene": "CYP2C9",
+      "drug": "celecoxib",
+      "lethal": false,
+      "A1": 1.0,
+      "A2": 1.0,
+      "A3": 1.0,
+      "tier_a": 1.0,
+      "failedChecks": [],
+      "traceId": "24fc22a0e94deff907868394fa1a7c29",
+      "ms": 1479
+    }
+  ]
+}

@@ -176,7 +176,33 @@ export function buildJourney() {
     };
   }).sort((a, b) => (b.tier_a ?? 0) - (a.tier_a ?? 0));
 
+  // The demo switch: OFF = the pipeline before the loop (v2 baseline), ON = the strategy now in force.
+  const current = readJson<{ version?: string }>("evals/genomecare/strategy/current.json")?.version;
+  const pick = <T extends { agent: string; strategyVersion: string }>(xs: T[], agent: string, sv: string | undefined) => xs.find((x) => x.agent === agent && x.strategyVersion === sv);
+  const offRuns = groups.get("v2 | v2-baseline") ?? [];
+  const onRuns = groups.get(`v3 | ${current}`) ?? [];
+  const sampleUrl = recs.find((x) => x.rec.improvementTraceUrl)?.rec.improvementTraceUrl;
+  const failsIn = (runs: ScoredRun[], id: string) => runs.filter((r) => { const c = r.cases.find((x) => x.caseId === id)!; return c.tier_a < 1 || (c.failedChecks?.length ?? 0) > 0; }).length;
+  const showcase = [...devIds].filter((id) => offRuns.length && onRuns.length && failsIn(offRuns, id) === offRuns.length && failsIn(onRuns, id) === 0).sort()
+    .map((id) => ({ caseId: id, gene: offRuns[0].cases.find((c) => c.caseId === id)?.gene, drug: offRuns[0].cases.find((c) => c.caseId === id)?.drug, failsOffInRuns: `${offRuns.length} of ${offRuns.length}`, passesOnInRuns: `${onRuns.length} of ${onRuns.length}`, off: caseSide(offRuns[0], id, sampleUrl), on: caseSide(onRuns[0], id, sampleUrl) }));
+  const sideOf = (agent: string, sv: string | undefined) => {
+    const d = pick(devByStrategy, agent, sv);
+    const h = pick(heldoutByStrategy, agent, sv);
+    return { agent, strategyVersion: sv ?? null, dev: d ? { runs: d.runs, tier_a: d.tier_a, criticalMisses: d.criticalMisses, falsePositives: d.falsePositives } : null, heldout: h ? { runs: h.runs, tier_a: h.tier_a, criticalMisses: h.criticalMisses, lethalCases: h.lethalCases, falsePositives: h.falsePositives } : null };
+  };
+  const demo = {
+    switchLabel: "Improvements learned from traces",
+    explanation: "OFF is the pipeline as first built. ON is the same pipeline after the loop read its failed traces and kept two fixes. Same model on both sides.",
+    off: { label: "Before learning from traces", ...sideOf("v2", "v2-baseline") },
+    on: { label: "After learning from traces", ...sideOf("v3", current) },
+    plainModel: { label: "Plain model, no pipeline (for reference)", ...sideOf("v1", "v1-standard") },
+    fixesKept: kept.map((k) => ({ experiment: k.rec.id, change: k.rec.proposedChange })),
+    showcase,
+    live: readJson<unknown>("evals/genomecare/demo-live.json") ?? null,
+  };
+
   return {
+    demo,
     heldoutByStrategy,
     devByStrategy,
     replications,

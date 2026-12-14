@@ -1,6 +1,6 @@
 # GenomeCare benchmark agent: what the traces changed
 
-Generated 2026-12-14T00:30:22.300Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
+Generated 2026-12-14T00:37:21.734Z from the files under `evals/genomecare/`. Built by lib/genomecare/improve/journey.ts from the experiment records and scored run files only. Dev split (20 cases) unless a row says held-out. KEEP or REJECT was decided by the rule in code.
 
 ## Does the before and after repeat?
 

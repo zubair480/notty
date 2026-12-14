@@ -1,0 +1,39 @@
+{
+  "ranAt": "2026-12-14T00:37:18.950Z",
+  "caseId": "cyp2c9_celec_pm",
+  "gene": "CYP2C9",
+  "drug": "celecoxib",
+  "genotype": "rs1057910 C/C",
+  "note": "One live run per side on a dev case. A single run can vary; the averaged numbers are in journey.json under demo.",
+  "sides": [
+    {
+      "side": "OFF",
+      "strategyVersion": "v2-baseline",
+      "phenotypeLine": "CYP2C9 normal metabolizer",
+      "drugLine": "celecoxib: Initiate therapy with recommended starting dose; use the lowest effective dosage for the shortest duration consistent with treatment goals.",
+      "A1": 0,
+      "A2": 0,
+      "A3": 1,
+      "failedChecks": [
+        "A1_phenotype_wrong",
+        "A2_direction_wrong"
+      ],
+      "pass": false,
+      "traceId": "a9ec3a0f270b18d138ff556c42ee5cba",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=a9ec3a0f270b18d138ff556c42ee5cba"
+    },
+    {
+      "side": "ON",
+      "strategyVersion": "v3-exp009",
+      "phenotypeLine": "Poor Metabolizer",
+      "drugLine": "celecoxib: Reduce the celecoxib dose, or consider an alternative (guideline: Initiate therapy with 25-50% of the lowest recommended starting dose. Titrate dose upward to clinical effect or 25-50% of the maximum recommended dose with caution.)",
+      "A1": 1,
+      "A2": 1,
+      "A3": 1,
+      "failedChecks": [],
+      "pass": true,
+      "traceId": "24fc22a0e94deff907868394fa1a7c29",
+      "traceUrl": "https://app.traceroot.ai/projects/e968cc6b-2e79-425a-9150-cce3bc3cf4a1/traces?traceId=24fc22a0e94deff907868394fa1a7c29"
+    }
+  ]
+}

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenomeCare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com/"><link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+:root{--bg:#F3F8F5;--ink:#0B1512;--ink-2:#33413C;--mute:#6B7A74;--hair:rgba(11,21,18,.09);
+--accent:#0FA47F;--deep:#0B6B55;--soft:#DCF5EB;--mint:#6EE7C2;--sea:#2E8B74;--dark:#07231D;
+--red:#D9434A;--red-soft:#FCE9EA;--amber:#B45309;--amber-soft:#FDF0DC;
+--shadow:0 1px 2px rgba(0,0,0,.04),0 18px 40px -18px rgba(7,35,29,.22);--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#DDE7E2;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:1920px;height:1080px;flex:none;background:var(--bg);overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.18)}
+#stage::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(1200px 700px at 88% -12%,rgba(15,164,127,.13),transparent 60%),radial-gradient(900px 600px at -10% 112%,rgba(110,231,194,.16),transparent 60%)}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;transform:scale(1.015);transition:opacity .7s var(--ease),transform .9s var(--ease),visibility 0s .7s}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .7s var(--ease),transform .9s var(--ease)}
+.slide .in{opacity:0;transform:translateY(24px);filter:blur(8px)}
+.slide.active .in{animation:g-rise .95s var(--ease) forwards;animation-delay:calc(var(--d,0) * 1s + .15s)}
+@keyframes g-rise{to{opacity:1;transform:none;filter:none}}
+.eyebrow{position:absolute;top:64px;left:120px;z-index:5;display:inline-flex;align-items:center;gap:12px;padding:10px 18px;border-radius:999px;background:rgba(255,255,255,.8);border:1px solid var(--hair);font:600 20px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(15,164,127,.2)}
+.brand{position:absolute;top:70px;right:120px;z-index:5;font:700 24px/1 'Inter Tight',sans-serif;letter-spacing:-.02em}
+.brand::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;background:linear-gradient(135deg,var(--accent),var(--mint));margin-right:10px;vertical-align:-1px}
+.h{position:absolute;left:120px;top:136px;font:700 100px/1.02 'Inter Tight',sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.hl{color:var(--accent)}
+.card{position:absolute;background:linear-gradient(180deg,#fff,#F8FBF9);border:1px solid var(--hair);border-radius:24px;box-shadow:var(--shadow);overflow:hidden}
+.card.dk{background:var(--dark);border-color:transparent;color:#fff}
+.cap{font:600 20px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.dk .cap{color:var(--mint)}
+.foot{position:absolute;left:120px;top:1006px;font:400 20px/1 Inter,sans-serif;color:var(--mute)}
+.a{opacity:0;transform:translateY(14px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.a.on{opacity:1;transform:none}
+.p{opacity:0;transform:scale(.8);transition:opacity .3s var(--ease),transform .4s cubic-bezier(.3,1.6,.5,1)}
+.p.on{opacity:1;transform:none}
+.flow{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:3 15;opacity:0;transition:opacity .4s;animation:dash 1s linear infinite}
+.flow.on{opacity:1}
+@keyframes dash{to{stroke-dashoffset:-18}}
+.wires{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none;z-index:2}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 15px;border-radius:999px;font:600 20px/1 Inter,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--soft);color:var(--deep)}.chip.no{background:var(--red-soft);color:var(--red)}.chip.am{background:var(--amber-soft);color:var(--amber)}.chip.gry{background:#E6EDE9;color:var(--ink-2)}.chip.mint{background:rgba(110,231,194,.16);color:var(--mint)}
+.num{font-family:'Inter Tight',sans-serif;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1}
+.track{height:14px;border-radius:7px;background:#E6EDE9;overflow:hidden}
+.track b{display:block;height:100%;width:0;border-radius:7px;background:linear-gradient(90deg,var(--mint),var(--accent));transition:width 1.3s var(--ease)}
+.track b.on{width:var(--w)}
+.track b.bad{background:linear-gradient(90deg,#F3A6AA,var(--red))}
+.track b.gr{background:#9DB0A8}
+
+#nav{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(11,21,18,.06);z-index:10}
+#bar{height:100%;width:0;background:var(--accent);transition:width .6s var(--ease)}
+#ctrl{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:rgba(255,255,255,.85);backdrop-filter:blur(14px);border:1px solid var(--hair);box-shadow:0 10px 30px -10px rgba(7,35,29,.3);opacity:0;transition:opacity .3s}
+#ctrl:hover,body.moving #ctrl{opacity:1}
+#ctrl button{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--ink);cursor:pointer;display:grid;place-items:center}
+#ctrl button:hover{background:rgba(11,21,18,.06)}#ctrl button:disabled{opacity:.3;cursor:default;background:transparent}
+#ctrl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#count{min-width:64px;text-align:center;font:600 15px Inter,sans-serif;color:var(--ink-2);font-variant-numeric:tabular-nums}
+aside{display:none}
+#notes{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);width:min(1100px,92vw);z-index:30;display:none;padding:18px 24px;border-radius:16px;background:rgba(7,35,29,.94);color:#EAF6F1;font:400 19px/1.45 Inter,sans-serif}
+#notes.show{display:block}
+
+/* 1 problem */
+#s1 .viz{left:120px;top:385px;width:780px;height:600px}
+#s1 .viz .cap{position:absolute;left:30px;top:28px}
+#s1 .pill{position:absolute;left:180px;top:70px;width:420px;height:68px;border-radius:999px;background:var(--dark);color:#fff;display:grid;place-items:center;font:600 28px/1 Inter,sans-serif}
+#s1 .vw{position:absolute;inset:0;width:780px;height:600px}
+#s1 .pt{position:absolute;top:214px;width:350px;height:284px;border:2px solid var(--hair);border-radius:20px;background:#fff;padding:20px;display:flex;flex-direction:column;align-items:center;transition:opacity .3s var(--ease),transform .4s cubic-bezier(.3,1.6,.5,1),border-color .5s,background .5s,box-shadow .5s}
+#s1 .pt.good.lit{border-color:var(--accent);box-shadow:0 0 0 6px rgba(15,164,127,.12)}
+#s1 .pt.bad.lit{border-color:var(--red);background:var(--red-soft);box-shadow:0 0 0 6px rgba(217,67,74,.1)}
+#s1 .pt svg{width:56px;height:56px;fill:none;stroke:var(--ink-2);stroke-width:1.8;stroke-linecap:round}
+#s1 .pt .nm{font:600 28px/1 Inter,sans-serif;margin-top:10px}
+#s1 .pt .gn{font:500 22px/1 'JetBrains Mono',monospace;color:var(--ink-2);margin-top:10px}
+#s1 .pt .gl{font:500 20px/1 Inter,sans-serif;color:var(--mute);margin-top:18px;align-self:flex-start}
+#s1 .pt .track{width:100%;margin-top:8px}
+#s1 .pt .chip{margin-top:16px}
+#s1 .punch{position:absolute;left:30px;right:30px;top:528px;text-align:center;font:700 30px/1.1 'Inter Tight',sans-serif;letter-spacing:-.02em}
+#s1 .st{left:930px;width:870px;height:180px}
+#s1 .st::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(var(--mint),var(--accent))}
+#s1 .st .num{position:absolute;left:40px;top:46px;font-size:88px;white-space:nowrap}
+#s1 .st .side{position:absolute;left:380px;top:0;bottom:0;width:450px;display:flex;flex-direction:column;justify-content:center}
+#s1 .st .lab{font:500 25px/1.25 Inter,sans-serif;color:var(--ink-2)}
+#s1 .st .track{margin-top:14px}
+#s1 .dots{display:flex;gap:10px;margin-top:14px}
+#s1 .dots i{width:26px;height:26px;border-radius:50%;background:#E6EDE9}
+#s1 .dots i.hit{background:var(--accent);box-shadow:0 0 0 5px rgba(15,164,127,.18)}
+
+/* 2 solution */
+#s2 .phone{left:120px;top:385px;width:540px;height:600px;border-radius:40px;background:var(--dark);border-color:transparent;padding:24px 24px;display:flex;flex-direction:column;gap:10px}
+#s2 .hd{font:600 20px/1 Inter,sans-serif;color:#8FB3A7;text-align:center;margin-bottom:8px}
+#s2 .b{font:500 24px/1.3 Inter,sans-serif;padding:12px 18px;border-radius:22px;max-width:410px}
+#s2 .b.me{align-self:flex-end;background:var(--accent);color:#fff}
+#s2 .b.ai{align-self:flex-start;background:#143F34;color:#EAF6F1}
+#s2 .mini{align-self:flex-start;width:410px;background:#fff;border-radius:18px;padding:16px 18px;color:var(--ink)}
+#s2 .mini div{display:flex;align-items:center;justify-content:space-between;font:700 26px/1 Inter,sans-serif}
+#s2 .mini p{font:500 21px/1 'JetBrains Mono',monospace;color:var(--ink-2);margin-top:12px}
+#s2 .stp{position:absolute;left:690px;width:470px;height:135px;border-radius:20px;background:#fff;border:2px solid var(--hair);box-shadow:var(--shadow);padding:20px 24px;transition:border-color .4s,background .4s,box-shadow .4s}
+#s2 .stp.on{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 6px rgba(15,164,127,.12)}
+#s2 .stp .k{font:600 20px/1 'JetBrains Mono',monospace;color:var(--deep)}
+#s2 .stp h3{font:700 34px/1 'Inter Tight',sans-serif;letter-spacing:-.02em;margin-top:10px}
+#s2 .stp p{font:500 22px/1.2 Inter,sans-serif;color:var(--ink-2);margin-top:10px}
+#s2 .conn{left:1190px;top:385px;width:610px;height:290px;padding:24px 28px}
+#s2 .cr{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+#s2 .cr .chip{font-size:22px;padding:10px 16px}
+#s2 .trio{display:flex;gap:34px;margin-top:22px}
+#s2 .trio .num{font-size:76px}
+#s2 .trio .a>span{display:block;font:500 22px/1 Inter,sans-serif;color:var(--ink-2);margin-top:8px}
+#s2 .rules{left:1190px;top:695px;width:610px;height:290px;padding:24px 28px}
+#s2 .rl{display:flex;align-items:center;gap:14px;font:600 25px/1.2 Inter,sans-serif;color:#EAF6F1;margin-top:20px}
+#s2 .rl i{width:14px;height:14px;border-radius:4px;background:var(--mint);flex:none}
+
+/* 3 loop */
+#s3 .n{position:absolute;top:385px;width:296px;height:140px;border-radius:20px;background:#fff;border:2px solid var(--hair);box-shadow:var(--shadow);padding:20px 22px;transition:border-color .4s,background .4s,box-shadow .4s}
+#s3 .n.on{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 6px rgba(15,164,127,.12)}
+#s3 .n h3{font:700 32px/1 'Inter Tight',sans-serif;letter-spacing:-.02em}
+#s3 .n h3 b{color:var(--accent);margin-right:8px}
+#s3 .n p{font:500 22px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:12px}
+#s3 .tl{left:120px;top:555px;width:1680px;height:430px}
+#s3 .tl svg{position:absolute;left:0;top:0;width:1080px;height:430px}
+#s3 .ln{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1100;stroke-dashoffset:1100;transition:stroke-dashoffset 2.4s linear}
+#s3 .ln.on{stroke-dashoffset:0}
+#s3 .ld{fill:none;stroke:rgba(11,21,18,.2);stroke-width:2;stroke-dasharray:4 6}
+#s3 #tl i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;border:4px solid #B9C7C0}
+#s3 #tl i.k{width:34px;height:34px;margin:-17px 0 0 -17px;background:var(--accent);border-color:#fff;box-shadow:0 0 0 6px rgba(15,164,127,.25)}
+#s3 .lv{position:absolute;font:700 46px/1 'Inter Tight',sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#s3 .lv small{font:600 20px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-left:10px}
+#s3 .lv.big{font-size:84px;color:var(--accent)}
+#s3 .fix{position:absolute;display:flex;align-items:center;gap:12px;height:44px;padding:0 18px 0 6px;border-radius:999px;background:var(--soft);font:600 22px/1 Inter,sans-serif;color:var(--ink);white-space:nowrap}
+#s3 .fix b{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700}
+#s3 .rt{position:absolute;left:1110px;top:0;bottom:0;width:570px;border-left:1px solid var(--hair);padding:40px 44px}
+#s3 .rt .trio{display:flex;gap:44px}
+#s3 .rt .num{font-size:96px}
+#s3 .rt .a>span{display:block;font:500 23px/1.2 Inter,sans-serif;color:var(--ink-2);margin-top:10px}
+#s3 .proof{margin-top:34px;padding:22px 26px;border-radius:18px;background:var(--dark);color:#EAF6F1;font:500 25px/1.3 Inter,sans-serif}
+#s3 .proof b{color:var(--mint)}
+
+/* 4 results */
+#s4 .sc{width:540px;height:285px;padding:30px 40px}
+#s4 .sc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(var(--mint),var(--accent))}
+#s4 .sc .num{font-size:96px;white-space:nowrap}
+#s4 .sc h4{font:700 32px/1.1 'Inter Tight',sans-serif;letter-spacing:-.02em;margin-top:16px}
+#s4 .sc .num em{font-style:normal;color:var(--accent)}
+#s4 .sc p{font:500 23px/1.25 Inter,sans-serif;color:var(--ink-2);margin-top:8px}
+
+/* 5 sponsors */
+#s5 .sp{width:500px;padding:24px 28px;transition:border-color .4s,box-shadow .4s}
+#s5 .sp.on{border-color:var(--accent);box-shadow:0 0 0 6px rgba(15,164,127,.14),var(--shadow)}
+#s5 .sp .t{display:flex;align-items:center;justify-content:space-between}
+#s5 .sp h3{font:700 36px/1 'Inter Tight',sans-serif;letter-spacing:-.02em;color:var(--deep)}
+#s5 .sp p{font:500 23px/1.3 Inter,sans-serif;color:var(--ink-2);margin-top:12px}
+#s5 .sp .big{display:flex;align-items:center;gap:14px;margin-top:18px}
+#s5 .sp .big .num{font-size:66px;white-space:nowrap}
+#s5 .sp .big>span{font:500 22px/1.2 Inter,sans-serif;color:var(--ink-2)}
+#s5 .sp .one{display:flex;align-items:baseline;gap:12px;margin-top:12px}
+#s5 .sp .one .num{font-size:40px;white-space:nowrap}
+#s5 .sp .one>span{font:500 21px/1.2 Inter,sans-serif;color:var(--ink-2)}
+#s5 .hub{left:710px;top:505px;width:500px;height:360px;padding:34px;display:flex;flex-direction:column;justify-content:center;gap:16px;transition:box-shadow .5s}
+#s5 .hub.on{box-shadow:0 0 0 8px rgba(110,231,194,.25),0 30px 60px -24px rgba(7,35,29,.7)}
+#s5 .hub h3{font:700 60px/1 'Inter Tight',sans-serif;letter-spacing:-.03em}
+#s5 .hub p{font:500 25px/1.3 Inter,sans-serif;color:#B7D3C9}
+#s5 .hub .ch{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ---- v2: more air, softer surfaces, small motion ---- */
+#stage{background:#F6FAF8}
+#stage::before{inset:-80px;background:radial-gradient(1100px 650px at 86% -6%,rgba(15,164,127,.17),transparent 60%),radial-gradient(900px 600px at -4% 108%,rgba(110,231,194,.22),transparent 60%);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(-46px,28px,0) scale(1.07)}}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(rgba(11,21,18,.075) 1.5px,transparent 1.5px);background-size:36px 36px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.55),transparent 52%);mask-image:linear-gradient(180deg,rgba(0,0,0,.55),transparent 52%)}
+.slide{transform:scale(.955)}
+.slide.active{transform:scale(.94)}
+.h{font-size:96px;top:140px}
+.hl{background:linear-gradient(100deg,#0B8F6F,#12B48B 45%,#5FDDB8 70%,#12B48B);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheenText 6s ease-in-out infinite alternate}
+@keyframes sheenText{to{background-position:100% 0}}
+.eyebrow{padding:12px 20px;box-shadow:0 8px 20px -12px rgba(7,35,29,.25)}
+.eyebrow i{animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(15,164,127,.45)}100%{box-shadow:0 0 0 12px rgba(15,164,127,0)}}
+.card{border-radius:28px;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 2px 4px rgba(7,35,29,.04),0 26px 50px -26px rgba(7,35,29,.24);transition:opacity .5s var(--ease),transform .5s var(--ease),translate .35s var(--ease),box-shadow .35s var(--ease)}
+.card:hover{translate:0 -5px;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 2px 4px rgba(7,35,29,.04),0 36px 60px -26px rgba(7,35,29,.3)}
+.card.dk::after,#s2 .phone::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(110,231,194,.11) 50%,transparent 58%);background-size:260% 100%;animation:sheen 7s linear infinite}
+@keyframes sheen{from{background-position:120% 0}to{background-position:-140% 0}}
+.float{animation:floaty 7s ease-in-out infinite}
+.slide.active .in.float{animation:g-rise .95s var(--ease) forwards,floaty 7s ease-in-out 1.4s infinite}
+@keyframes floaty{50%{translate:0 -9px}}
+.chip{padding:9px 16px}
+.foot{top:1012px;color:#7C8A84}
+.cap{letter-spacing:.1em}
+#s1 .st::before,#s4 .sc::before{transform:scaleY(0);transform-origin:top;transition:transform .9s var(--ease) .15s}
+#s1 .st.on::before,#s4 .sc.on::before{transform:none}
+#s1 .st .num{left:48px}
+#s1 .st .side{left:396px;width:430px}
+#s1 .viz .cap{left:34px;top:32px}
+#s1 .dots i.hit.on{animation:ring 2.2s ease-out infinite}
+#s2 .stp{padding:22px 28px}
+#s2 .conn,#s2 .rules{padding:30px 34px}
+#s2 .phone{padding:28px 26px}
+#s3 .n{padding:22px 26px}
+#s3 #tl i.k.on{animation:ring 2.2s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(15,164,127,.5)}100%{box-shadow:0 0 0 16px rgba(15,164,127,0)}}
+#s4 .sc{padding:34px 46px}
+#s5 .sp{padding:28px 32px}
+#s5 .sp .one{margin-top:18px}
+#s5 .sp .one .num{font-size:46px}
+#s2 .trio .num{font-size:64px}
+#s2 .trio{margin-top:20px}
+@media (prefers-reduced-motion: reduce){.flow,.float,.hl,.eyebrow i,#stage::before,.card.dk::after{animation:none}}
+</style></head>
+<body>
+<div id="viewport"><div id="stage">
+
+<section class="slide" id="s1">
+<div class="eyebrow"><i></i>01 · The problem</div><div class="brand">GenomeCare</div>
+<h1 class="h in" style="--d:.05">The same medicine can help<br>one person and <span class="hl">harm another.</span></h1>
+<div class="card viz in" style="--d:.2">
+  <div class="cap">One prescription, two patients</div>
+  <div class="pill p" data-at=".6">Clopidogrel 75 mg</div>
+  <svg class="vw" viewBox="0 0 780 600"><path class="flow" data-at="1.3" d="M390 142V176M390 176H205V210M390 176H575V210"/></svg>
+  <div class="pt good p" style="left:30px" data-at="2"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div class="nm">Patient A</div><div class="gn">CYP2C19 *1/*1</div><div class="gl">Drug activated</div><div class="track"><b data-at="3" style="--w:100%"></b></div><span class="chip ok p" data-at="4">Works as intended</span></div>
+  <div class="pt bad p" style="left:400px" data-at="2.4"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div class="nm">Patient B</div><div class="gn">CYP2C19 *2/*2</div><div class="gl">Drug activated</div><div class="track"><b class="bad" data-at="3" style="--w:22%"></b></div><span class="chip no p" data-at="4.6">Far less effective</span></div>
+  <div class="punch a" data-at="11.5">Medication is personal. Prescribing should be too.</div>
+</div>
+<div class="card st a" style="top:385px" data-at="6"><div class="num"><span data-at="6" data-from="0" data-to="1.5" data-dec="1" data-dur="1100">0.0</span>M+</div><div class="side"><div class="lab">US emergency visits a year caused by medication-related harm.</div></div></div>
+<div class="card st a" style="top:595px" data-at="7.8"><div class="num"><span data-at="7.8" data-from="0" data-to="44.8" data-dec="1" data-dur="1200">0.0</span>%</div><div class="side"><div class="lab">of patients were prescribed a medication where genetics can inform treatment.</div><div class="track"><b data-at="8" style="--w:44.8%"></b></div></div></div>
+<div class="card st a" style="top:805px" data-at="9.6"><div class="num">1 in 4</div><div class="side"><div class="lab">adverse drug reactions avoided with DNA-guided prescribing in a clinical trial.</div><div class="dots"><i class="hit p" data-at="10"></i><i class="p" data-at="10.2"></i><i class="p" data-at="10.4"></i><i class="p" data-at="10.6"></i></div></div></div>
+<div class="foot">Sources: CDC; Healthcare (2026, 928,291 patients); The Lancet (2023, 6,944 patients). The two-patient example is illustrative.</div>
+<aside>One prescription, clopidogrel, a common blood thinner. Patient A's body activates it. Patient B has two non-working copies of one gene and activates far less. One and a half million emergency visits a year come from medication harm. Nearly half of patients are on a drug where genetics can inform treatment. In a trial, DNA-guided prescribing avoided about one in four adverse reactions.</aside>
+</section>
+
+<section class="slide" id="s2">
+<div class="eyebrow"><i></i>02 · The solution</div><div class="brand">GenomeCare</div>
+<h1 class="h in" style="--d:.05">An AI agent that checks<br>your meds against <span class="hl">your DNA.</span></h1>
+<div class="card phone in float" style="--d:.2">
+  <div class="hd">iMessage · GenomeCare</div>
+  <div class="b me a" data-at=".8">Check my meds</div>
+  <div class="b ai a" data-at="3.6">2 of your 5 medications need your doctor’s review.</div>
+  <div class="mini a" data-at="4.8"><div>Clopidogrel<span class="chip am">Review</span></div><p>CYP2C19 · poor metabolizer</p></div>
+  <div class="b ai a" data-at="6.4">Want me to ask your doctor? Reply YES.</div>
+  <div class="b me a" data-at="8">YES</div>
+  <div class="b ai a" data-at="9.6">Sent. Reference MSG-589977.</div>
+</div>
+<div class="stp" style="top:385px" data-at=".8" data-off="3.4"><div class="k">01</div><h3>Understand you</h3><p>Genome, records and current meds</p></div>
+<div class="stp" style="top:540px" data-at="3.4" data-off="6.2"><div class="k">02</div><h3>Identify risks</h3><p>CPIC and FDA guidance, not guesses</p></div>
+<div class="stp" style="top:695px" data-at="6.2" data-off="11"><div class="k">03</div><h3>Take action</h3><p>Messages your doctor, with your yes</p></div>
+<div class="stp" style="top:850px" data-at="11"><div class="k">04</div><h3>Keep improving</h3><p>Learns from its own traces</p></div>
+<div class="card conn in" style="--d:.3">
+  <div class="cap">Connected</div>
+  <div class="cr"><span class="chip ok p" data-at="1.2">Genome</span><span class="chip ok p" data-at="1.5">Patient portal</span><span class="chip ok p" data-at="1.8">Pharmacy</span><span class="chip ok p" data-at="2.1">iMessage</span></div>
+  <div class="trio"><div class="a" data-at="2.4"><div class="num"><span data-at="2.4" data-from="0" data-to="19" data-dur="900">0</span></div><span>genes read</span></div><div class="a" data-at="2.7"><div class="num"><span data-at="2.7" data-from="0" data-to="5" data-dur="700">0</span></div><span>medications</span></div><div class="a" data-at="3"><div class="num"><span data-at="3" data-from="0" data-to="4" data-dur="700">0</span></div><span>lab results</span></div></div>
+</div>
+<div class="card dk rules in" style="--d:.4">
+  <div class="cap">Hard rules</div>
+  <div class="rl a" data-at="12"><i></i>Never says stop or change a medication</div>
+  <div class="rl a" data-at="12.6"><i></i>Never diagnoses</div>
+  <div class="rl a" data-at="13.2"><i></i>Nothing is sent without your YES</div>
+</div>
+<div class="foot">Synthetic demo patient; the portal and pharmacy are simulated. GenomeCare does not replace your doctor or pharmacist.</div>
+<aside>The whole product is a text thread. I ask it to check my meds. It already has my genome, my records and my prescriptions. It checks each one against clinical guidance, flags two for my doctor, and offers to send the message. I say yes, it sends it. It never tells me to change a medication, never diagnoses, and never acts without my yes.</aside>
+</section>
+
+<section class="slide" id="s3">
+<div class="eyebrow"><i></i>03 · Self-improvement</div><div class="brand">GenomeCare</div>
+<h1 class="h in" style="--d:.05">The agent improves<br>from <span class="hl">its own traces.</span></h1>
+<svg class="wires" viewBox="0 0 1920 1080"><path class="flow" data-at="1.2" d="M422 455H460"/><path class="flow" data-at="2.2" d="M768 455H806"/><path class="flow" data-at="3.2" d="M1114 455H1152"/><path class="flow" data-at="4.2" d="M1460 455H1498"/></svg>
+<div class="n" style="left:120px" data-at=".6"><h3><b>1</b>Take the exam</h3><p>20 practice questions</p></div>
+<div class="n" style="left:466px" data-at="1.6"><h3><b>2</b>Spot mistakes</h3><p>In its own step-by-step records</p></div>
+<div class="n" style="left:812px" data-at="2.6"><h3><b>3</b>Try one fix</h3><p>Only one change at a time</p></div>
+<div class="n" style="left:1158px" data-at="3.6"><h3><b>4</b>Retake it</h3><p>Several times, with and without</p></div>
+<div class="n" style="left:1504px" data-at="4.6"><h3><b>5</b>Keep or toss</h3><p>A fixed rule decides, not the AI</p></div>
+<div class="card tl a" data-at="5.6">
+  <div class="cap" style="position:absolute;left:40px;top:34px">Every fix it tried, in order. Score out of 100.</div>
+  <svg viewBox="0 0 1080 430"><path class="ln" data-at="6.2" d="M40 250H172V190H396V140H1010"/><path class="ld" d="M172 204V356M396 154V300"/></svg>
+  <div id="tl"></div>
+  <div class="lv a" style="left:40px;top:266px" data-at="6.2">74<small>start</small></div>
+  <div class="lv a" style="left:236px;top:128px" data-at="7.4">84</div>
+  <div class="lv big a" style="left:880px;top:44px" data-at="9.4">92<small>now</small></div>
+  <div class="fix a" style="left:374px;top:300px" data-at="8.2"><b>Fix 2</b>Says the guideline’s action in plain words</div>
+  <div class="fix a" style="left:150px;top:356px" data-at="7"><b>Fix 1</b>Looks the gene result up instead of guessing</div>
+  <div class="rt">
+    <div class="trio"><div class="a" data-at="10.2"><div class="num"><span data-at="10.2" data-from="0" data-to="17" data-dur="800">0</span></div><span>fixes<br>tested</span></div><div class="a" data-at="10.8"><div class="num" style="color:var(--accent)"><span data-at="10.8" data-from="0" data-to="2" data-dur="600">0</span></div><span>made it<br>better</span></div><div class="a" data-at="11.4"><div class="num"><span data-at="11.4" data-from="0" data-to="15" data-dur="800">0</span></div><span>thrown<br>away</span></div></div>
+    <div class="proof a" data-at="12.4">Take a kept fix away and the score drops again. <b>Every time.</b></div>
+  </div>
+</div>
+<div class="foot">The exam is a public set of gene-and-drug questions. Scores here are on the 20 practice questions; 3 more attempts never produced a valid test.</div>
+<aside>Here is how it teaches itself. It takes a practice exam. It reads its own step-by-step records to see where it slipped. It tries one fix and retakes the exam. A fixed rule, not the AI, decides whether the fix stays. Seventeen fixes tested. Fifteen thrown away. Two made it better, and the score went from 74 to 92. Take either one away and the score drops again, every time.</aside>
+</section>
+
+<section class="slide" id="s4">
+<div class="eyebrow"><i></i>04 · Results</div><div class="brand">GenomeCare</div>
+<h1 class="h in" style="--d:.05">What the traces<br><span class="hl">actually fixed.</span></h1>
+<div class="card sc a" style="left:120px;top:385px" data-at="0.6"><div class="num">74 → <em><span data-at="1" data-from="74" data-to="92" data-dur="1000">74</span></em></div><h4>Far more right answers</h4><p>Practice exam score out of 100, before and after.</p></div>
+<div class="card sc a" style="left:690px;top:385px" data-at="2.2"><div class="num">74 → <em><span data-at="2.6" data-from="74" data-to="89" data-dur="1000">74</span></em></div><h4>Holds up on new questions</h4><p>Score on 90 questions it had never seen.</p></div>
+<div class="card sc a" style="left:1260px;top:385px" data-at="3.8"><div class="num"><em><span data-at="4.2" data-from="0" data-to="6" data-dur="800">0</span></em> of 6</div><h4>Beats the plain AI every time</h4><p>Six repeat tests against the same AI without our system.</p></div>
+<div class="card sc a" style="left:120px;top:700px" data-at="5.4"><div class="num">6 → <em><span data-at="5.8" data-from="6" data-to="2" data-dur="900">6</span></em></div><h4>Catches the dangerous cases</h4><p>It missed 6 of 13 risky drug matches before. Now 2.</p></div>
+<div class="card sc a" style="left:690px;top:700px" data-at="7"><div class="num">9 → <em><span data-at="7.4" data-from="9" data-to="2.7" data-dec="1" data-dur="1000">9</span></em></div><h4>Far fewer false alarms</h4><p>Wrongly saying “avoid this drug”: plain AI 9 times, ours under 3.</p></div>
+<div class="card sc a" style="left:1260px;top:700px" data-at="8.6"><div class="num"><span data-at="8.6" data-from="0" data-to="3005" data-sep="1" data-dur="1500">0</span></div><h4>It shows its work</h4><p>Step-by-step records it read back to find its own mistakes.</p></div>
+<div class="foot">The exam: 110 public gene-and-drug questions with an answer key. On dangerous cases the plain AI also averages 2 misses, but swings from 0 to 3; ours is 2 every time.</div>
+<aside>Here is what the loop bought us. On the practice questions, from 74 to 92 out of 100. On ninety questions it never studied, from 74 to 89. We repeated that unseen test six times, and our agent beat the plain model all six. Dangerous cases missed went from six to two. False alarms are under a third of the plain model's. And all of it comes from three thousand real traces the agent read back.</aside>
+</section>
+
+<section class="slide" id="s5">
+<div class="eyebrow"><i></i>05 · Sponsors</div><div class="brand">GenomeCare</div>
+<h1 class="h in" style="--d:.05">Every sponsor<br>does <span class="hl">real work.</span></h1>
+<svg class="wires" viewBox="0 0 1920 1080"><path class="flow" data-at="1.2" d="M624 527H665V685H706"/><path class="flow" data-at="2.6" d="M706 685H665V842H624"/><path class="flow" data-at="3.8" d="M1214 685H1255V475H1296"/><path class="flow" data-at="5" d="M1214 685H1296"/><path class="flow" data-at="6.2" d="M1214 685H1255V895H1296"/></svg>
+<div class="card sp" style="left:120px;top:385px;height:285px" data-at=".6"><div class="t"><h3>Photon</h3><span class="chip gry">iMessage</span></div><p>The whole product lives here: texts, photos and picture cards.</p><div class="big a" data-at="7.6"><div class="num">~<span data-at="7.6" data-from="55" data-to="5" data-dur="1200">55</span> s</div><span>from question to<br>picture card</span></div></div>
+<div class="card sp" style="left:120px;top:700px;height:285px" data-at="2.6"><div class="t"><h3>OpenAI</h3><span class="chip gry">language</span></div><p>Understands requests and writes answers inside fixed safety rules.</p><div class="big a" data-at="3"><div class="num"><span data-at="3" data-from="0" data-to="24" data-dur="900">0</span>/24</div><span>safety tests<br>passing</span></div></div>
+<div class="card dk hub float" data-at="1.8"><div class="cap">The agent</div><h3>GenomeCare</h3><p>Every request passes through here first.</p><div class="ch"><span class="chip mint">Safety check</span><span class="chip mint">Medication rules</span><span class="chip mint">Your yes</span></div></div>
+<div class="card sp" style="left:1300px;top:385px;height:180px" data-at="3.8"><div class="t"><h3>Notte</h3><span class="chip gry">cloud browser</span></div><div class="one a" data-at="4.2"><div class="num"><span data-at="4.2" data-from="0" data-to="6.9" data-dec="1" data-dur="900">0.0</span> s</div><span>to sign in and read records</span></div></div>
+<div class="card sp" style="left:1300px;top:595px;height:180px" data-at="5"><div class="t"><h3>smol machines</h3><span class="chip gry">no internet</span></div><div class="one a" data-at="5.4"><div class="num"><span data-at="5.4" data-from="0" data-to="19" data-dur="900">0</span> of 23</div><span>genes read, sealed sandbox</span></div></div>
+<div class="card sp" style="left:1300px;top:805px;height:180px" data-at="6.2"><div class="t"><h3>traceroot</h3><span class="chip gry">tracing</span></div><div class="one a" data-at="6.6"><div class="num"><span data-at="6.6" data-from="0" data-to="3005" data-sep="1" data-dur="1300">0</span></div><span>records it learns from</span></div></div>
+<div class="foot">Simulated: patient, portal, pharmacy, payments. Real: messaging, browser automation, sandboxes, traces.</div>
+<aside>A text comes in through Photon. It hits our agent, which runs the safety check first. OpenAI understands the request and writes the answer. Notte drives a real cloud browser to read records and file things. smol machines reads the genome and draws every card in a sandbox with no internet. And traceroot records every step, which is what the improvement loop reads back.</aside>
+</section>
+
+</div></div>
+<div id="notes"></div>
+<div id="nav"><div id="bar"></div></div>
+<div id="ctrl"><button id="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span id="count">1 / 5</span><button id="next" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div>
+<script>
+// The 17 scored experiments in order, on the score line. The 3rd and 7th (exp-005, exp-009) were kept.
+(function(){var g=document.getElementById('tl');for(var i=0;i<17;i++){var e=document.createElement('i'),k=(i===2||i===6);e.className='p'+(k?' k':'');e.style.left=(60+i*56)+'px';e.style.top=(i<2?250:i<6?190:140)+'px';e.dataset.at=(6.3+i*0.19).toFixed(2);g.appendChild(e)}})();
+// Plays each slide's builds once, then holds the final state. PACE scales every timing (lower = faster).
+(function(){
+  var PACE=0.65,timers=[],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmt(el,v){var s=(+v).toFixed(+(el.dataset.dec||0));el.textContent=el.dataset.sep?Number(s).toLocaleString('en-US'):s}
+  function count(el){var a=+el.dataset.from,b=+el.dataset.to,d=+(el.dataset.dur||1000)*PACE,t0=performance.now();
+    if(reduced){fmt(el,b);return}
+    (function tick(t){if(!el.closest('.slide.active'))return;var p=Math.min(1,Math.max(0,(t-t0)/d)),e=1-Math.pow(1-p,3);fmt(el,a+(b-a)*e);if(p<1)requestAnimationFrame(tick)})(t0)}
+  function fire(el){el.classList.add('on');if(el.classList.contains('pt'))setTimeout(function(){el.classList.add('lit')},1400*PACE);if(el.dataset.to!==undefined)count(el)}
+  function play(slide){
+    timers.forEach(clearTimeout);timers=[];
+    document.querySelectorAll('[data-at]').forEach(function(e){e.classList.remove('on','lit');if(e.dataset.from!==undefined)fmt(e,e.dataset.from)});
+    slide.querySelectorAll('[data-at]').forEach(function(e){var off=e.dataset.off;
+      if(reduced){if(off===undefined)fire(e);return}
+      timers.push(setTimeout(function(){fire(e)},+e.dataset.at*1000*PACE));
+      if(off!==undefined)timers.push(setTimeout(function(){e.classList.remove('on')},+off*1000*PACE))});
+    var n=document.getElementById('notes'),a=slide.querySelector('aside');n.textContent=a?a.textContent:'';
+  }
+  window.playSlide=play;
+  document.addEventListener('slidechange',function(e){play(document.getElementById(e.detail.id))});
+})();
+(function(){var slides=[].slice.call(document.querySelectorAll('#stage > .slide')),cur=-1,stage=document.getElementById('stage');
+function fit(){stage.style.transform='scale('+Math.min(innerWidth/1920,innerHeight/1080)+')'}
+addEventListener('resize',fit);fit();
+function show(i){i=Math.max(0,Math.min(slides.length-1,i));if(i===cur)return;cur=i;
+  slides.forEach(function(s,k){s.classList.toggle('active',k===cur)});
+  document.getElementById('bar').style.width=((cur+1)/slides.length*100)+'%';document.getElementById('count').textContent=(cur+1)+' / '+slides.length;
+  document.getElementById('prev').disabled=cur===0;document.getElementById('next').disabled=cur===slides.length-1;
+  history.replaceState(null,'','#'+(cur+1));document.dispatchEvent(new CustomEvent('slidechange',{detail:{index:cur,id:slides[cur].id}}))}
+addEventListener('keydown',function(e){if(['ArrowRight','PageDown',' ','Enter'].indexOf(e.key)>-1){e.preventDefault();show(cur+1)}if(['ArrowLeft','PageUp','Backspace'].indexOf(e.key)>-1){e.preventDefault();show(cur-1)}if(e.key==='r')window.playSlide(slides[cur]);if(e.key==='n')document.getElementById('notes').classList.toggle('show')});
+document.getElementById('prev').onclick=function(){show(cur-1)};document.getElementById('next').onclick=function(){show(cur+1)};
+var mt;addEventListener('mousemove',function(){document.body.classList.add('moving');clearTimeout(mt);mt=setTimeout(function(){document.body.classList.remove('moving')},2000)});
+show((parseInt(location.hash.slice(1),10)||1)-1)})();
+</script>
+</body></html>

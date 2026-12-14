@@ -212,40 +212,46 @@ export async function handleUserMessage(text: string, channel: Channel, image?: 
   return answerAsBuddy(text, channel);
 }
 
-/** The full walkthrough, started with one button: genome, records, medication check, doctor, bill, in order. */
-export type DemoState = { active: boolean; startedAt: string; stage: "" | "genome" | "records" | "medications" | "doctor" | "bill" | "done" | "stopped" };
+/** The walkthrough, one step per click: genome, records, medication check, doctor, bill. Each step is unchanged; it only waits to be started. */
+const DEMO_ORDER = ["genome", "records", "medications", "doctor", "bill"] as const;
+export type DemoState = { active: boolean; startedAt: string; stage: "" | "genome" | "records" | "medications" | "doctor" | "bill" | "done" | "stopped"; next: number };
 const demoHolder = globalThis as { __gcDemo?: DemoState };
-export const demoState = (): DemoState => (demoHolder.__gcDemo ??= { active: false, startedAt: "", stage: "" });
+export const demoState = (): DemoState => {
+  const d = (demoHolder.__gcDemo ??= { active: false, startedAt: "", stage: "", next: 0 });
+  d.next ??= 0;
+  return d;
+};
 
+/** Run the next step of the walkthrough, and only that step. */
 export function startDemo(): { ok: boolean; reason?: string } {
   const d = demoState();
-  if (d.active) return { ok: false, reason: "The walkthrough is already running." };
+  if (d.active) return { ok: false, reason: "This step is still running." };
   if (liveRun() || pendingApproval()) return { ok: false, reason: "The agent is busy. Let it finish first." };
-  // Start from a clean slate so every step visibly happens: records disconnected, no dispute or message on file.
-  fs.rmSync(path.resolve(config.dataDir, "records.json"), { force: true });
-  fs.rmSync(path.resolve(config.dataDir, "sim-messages.json"), { force: true });
-  resetKey();
-  Object.assign(d, { active: true, startedAt: now(), stage: "genome" });
+  if (d.next === 0 || d.next >= DEMO_ORDER.length || d.stage === "stopped") {
+    // Start from a clean slate so every step visibly happens: records disconnected, no dispute or message on file.
+    fs.rmSync(path.resolve(config.dataDir, "records.json"), { force: true });
+    fs.rmSync(path.resolve(config.dataDir, "sim-messages.json"), { force: true });
+    resetKey();
+    Object.assign(d, { startedAt: now(), next: 0 });
+  }
+  const step = DEMO_ORDER[d.next];
+  Object.assign(d, { active: true, stage: step });
   const channel: Channel = "console";
   void (async () => {
     try {
-      await say("Starting the full walkthrough: your genome, your records, your medications, your doctor, then your pharmacy bill. I will ask before I send or file anything.", channel);
-      await genomeFlow(channel);
-      d.stage = "records";
-      await say("Next, your records. Signing in to your patient portal now.", channel);
-      if (!(await connectRecords())) throw new Error("portal");
-      d.stage = "medications";
-      await checkMedicationsFlow(channel);
-      d.stage = "doctor";
-      await doctorFlow(channel);
-      d.stage = "bill";
-      await billFlow(channel);
-      d.stage = "done";
-      await say("That is everything. Your genome is processed, your records are connected, your doctor has the review request, and your pharmacy bill is sorted.", channel);
+      if (step === "genome") await genomeFlow(channel);
+      else if (step === "records") {
+        await say("Next, your records. Signing in to your patient portal now.", channel);
+        if (!(await connectRecords())) throw new Error("portal");
+      } else if (step === "medications") await checkMedicationsFlow(channel);
+      else if (step === "doctor") await doctorFlow(channel);
+      else await billFlow(channel);
+      d.next += 1;
+      if (d.next >= DEMO_ORDER.length) d.stage = "done";
     } catch (e) {
       d.stage = "stopped";
       console.error("[demo]", e instanceof Error ? e.message : e);
-      await say("I had to stop the walkthrough part way. Nothing was sent or filed without your yes.", channel).catch(() => {});
+      await say("I had to stop that step part way. Nothing was sent or filed without your yes.", channel).catch(() => {});
     } finally {
       d.active = false;
     }

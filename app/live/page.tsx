@@ -12,7 +12,7 @@ type Step = { at: string; tool: string; input: unknown; output: unknown };
 type Run = { id: string; choreId: string; status: "running" | "waiting_approval" | "succeeded" | "failed"; viewerUrl?: string; traceId?: string; summary?: string; error?: string; steps: Step[]; startedAt: string; result?: { outcome?: string; reference?: string; traceUrl?: string; ms?: number; toolCalls?: number; log?: string[]; genes?: { gene: string; diplotype: string | null; phenotype: string | null }[]; hasReport?: boolean } };
 type Conn = { on: boolean; note: string };
 type Live = {
-  demo: { active: boolean; startedAt: string; stage: string; runs: Run[] };
+  demo: { active: boolean; startedAt: string; stage: string; next: number; runs: Run[] };
   connected: { genome: Conn; portal: Conn; doctor: Conn; pharmacy: Conn; phone: Conn };
   messages: Msg[];
   run: Run | null;
@@ -153,7 +153,8 @@ export default function LivePage() {
     setTimeout(() => setStarting(false), 2500);
   }
   const demo = data?.demo;
-  const stageIdx = demo ? (demo.stage === "done" ? DEMO_STAGES.length : DEMO_STAGES.findIndex((x) => x.key === demo.stage)) : -1;
+  const doneCount = demo?.next ?? 0;
+  const nextStage = DEMO_STAGES[doneCount];
   const demoRuns = demo?.startedAt ? demo.runs : [];
   const actionCount = demoRuns.reduce((n, r) => n + r.steps.length, 0);
 
@@ -173,10 +174,10 @@ export default function LivePage() {
       </header>
 
       <div className="lv-demo">
-        <button className="lv-btn pri" onClick={startDemo} disabled={starting || demo?.active || Boolean(live)}>{demo?.active ? "Walkthrough running…" : demo?.stage === "done" ? "Run the walkthrough again" : "Start the walkthrough"}</button>
+        <button className="lv-btn pri" onClick={startDemo} disabled={starting || demo?.active || Boolean(live)}>{demo?.active || live ? "Working…" : !nextStage ? "Start over" : doneCount === 0 ? `Start: ${nextStage.label}` : `Next: ${nextStage.label}`}</button>
         <ol aria-label="Walkthrough stages">
           {DEMO_STAGES.map((st, i) => {
-            const state = stageIdx > i ? "done" : stageIdx === i && demo?.active ? "active" : "todo";
+            const state = doneCount > i ? "done" : doneCount === i && demo?.active ? "active" : "todo";
             return <li key={st.key} className={state}><span>{state === "done" ? "✓" : i + 1}</span><div><b>{st.label}</b><small>{st.hint}</small></div></li>;
           })}
         </ol>
